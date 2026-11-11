@@ -1,7 +1,8 @@
 # UI Design
 
-Date: 2026-11-11. Status: mockup approved by the owner in chat; **not yet reconciled with
-`docs/superpowers/specs/2026-11-11-pdf-notes-app-design.md`** (see "Differences from the spec").
+Date: 2026-11-11. Status: mockup approved by the owner in chat. The draft spec
+(`docs/superpowers/specs/2026-11-11-pdf-notes-app-design.md`) was amended to match on
+2026-11-11, except the items under "Still open".
 
 Mockups live on a private Claude canvas: https://claude.ai/artifact/Y4LFEbAJ3pqRLbcuAz9P5F
 (owner access only). Treat this file as the durable record; the canvas can disappear.
@@ -52,7 +53,8 @@ with tab stops; the page; a status bar.
 **`@` tags a chapter.** Typing `@` in a note opens a menu of the open textbook's chapters
 (from its table of contents), filtered as you type. Enter inserts a chapter chip such as
 `@4 Receptor kinases`, with its page. The chip jumps to that chapter in the PDF. `@` means
-chapters only; it does not insert highlights.
+chapters only; it does not insert highlights. A tag covers everything below it on the page
+until the next tag.
 
 ### Highlight library (separate from the tree)
 
@@ -102,19 +104,17 @@ amended yet**, so until it is, this file wins where the two disagree.
    page, and the data model must store positions.
 4. **`@` is for chapters only.** The spec's third highlight-insert method (type `@`, pick a
    highlight) is dropped. Drag, **Add to note** and **Clip to note** remain.
+5. **A chapter tag covers everything below it** on the page until the next tag.
 
-Spec text that now needs amending: Goals, Non-goals, Constraints (storage, layout, chapters),
-Travel, Phasing, and the Phase 1 plan. The `feat/spike-phase-1` branch was built to the old
-spec.
+The spec was amended to match on 2026-11-11 (items marked amended). The Phase 1 plan
+(`docs/superpowers/plans/2026-11-11-spike-phase-1.md`) and the `feat/spike-phase-1` branch were
+built to the old spec and have not been revisited.
 
 ## Still open
 
 Mismatches between the mockup and the spec that the owner has not decided yet. Numbering
 continues from the list above.
 
-- **Scope of a chapter tag.** Does `@4 Receptor kinases` tag only its own block, or
-  everything below it until the next tag? Recommended: everything below, since lecture notes
-  run in long stretches. Not confirmed by the owner. Travel depends on this.
 - **Keyboard insert for highlights.** With `@` gone, a shortcut such as "insert the selected
   library highlight at the cursor" would keep a no-mouse path. Not decided.
 
