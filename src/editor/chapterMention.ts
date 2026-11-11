@@ -1,67 +1,73 @@
 import { Extension } from "@tiptap/core";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
-import type { Highlight } from "../core/types";
+import { filterEntries, type ContentsEntry } from "../core/toc";
 
-export interface HighlightMentionOptions {
-  getHighlights: () => Highlight[];
+export interface ChapterMentionOptions {
+  /** The open textbook and its contents entries, or null when no textbook is open. */
+  getBook: () => { bookId: string; entries: ContentsEntry[] } | null;
+  /** Printed page label for a file page. */
   labelOf: (page: number) => string;
 }
 
-/** Typing `@` opens a picker of highlights; Enter or click inserts it as a quote. */
-export const HighlightMention = Extension.create<HighlightMentionOptions>({
-  name: "highlightMention",
+export function chapterSuggestionItems(getBook: ChapterMentionOptions["getBook"], query: string): ContentsEntry[] {
+  const book = getBook();
+  return book ? filterEntries(book.entries, query).slice(0, 12) : [];
+}
+
+/** Typing `@` opens a menu of the open textbook's chapters; Enter or click inserts a chapter tag. */
+export const ChapterMention = Extension.create<ChapterMentionOptions>({
+  name: "chapterMention",
 
   addOptions() {
-    return { getHighlights: () => [], labelOf: (p) => String(p) };
+    return { getBook: () => null, labelOf: (p) => String(p) };
   },
 
   addProseMirrorPlugins() {
-    const { getHighlights, labelOf } = this.options;
+    const { getBook, labelOf } = this.options;
     return [
-      Suggestion<Highlight, Highlight>({
+      Suggestion<ContentsEntry, ContentsEntry>({
         editor: this.editor,
         char: "@",
-        items: ({ query }) => {
-          const q = query.toLowerCase();
-          return getHighlights()
-            .filter((h) => h.text.toLowerCase().includes(q))
-            .slice(0, 8);
-        },
+        allow: () => (getBook()?.entries.length ?? 0) > 0,
+        items: ({ query }) => chapterSuggestionItems(getBook, query),
         command: ({ editor, range, props }) => {
+          const book = getBook();
+          if (!book) return;
           editor
             .chain()
             .focus()
             .deleteRange(range)
-            .insertHighlightQuote({ highlightId: props.id, text: props.text, page: props.page })
+            .insertChapterTag({ bookId: book.bookId, entryId: props.id, title: props.title, page: props.page })
             .run();
         },
         render: () => {
           let el: HTMLDivElement | null = null;
-          let items: Highlight[] = [];
+          let items: ContentsEntry[] = [];
           let selected = 0;
-          let pick: (h: Highlight) => void = () => {};
+          let pick: (e: ContentsEntry) => void = () => {};
 
           const draw = (rect: DOMRect | null | undefined) => {
             if (!el) return;
             el.replaceChildren(
               ...(items.length
-                ? items.map((h, i) => {
+                ? items.map((entry, i) => {
                     const row = document.createElement("div");
                     row.className = "mention-row" + (i === selected ? " on" : "");
-                    row.textContent = `p.${labelOf(h.page)} · ${h.text.slice(0, 80)}`;
-                    row.addEventListener("mousedown", (e) => { e.preventDefault(); pick(h); });
+                    row.textContent = `${entry.title}  ·  p.${labelOf(entry.page)}`;
+                    row.style.paddingLeft = `${8 + entry.level * 12}px`;
+                    row.addEventListener("mousedown", (e) => { e.preventDefault(); pick(entry); });
                     return row;
                   })
-                : [Object.assign(document.createElement("div"), { className: "mention-row", textContent: "No highlights match" })]),
+                : [Object.assign(document.createElement("div"), { className: "mention-row", textContent: "No chapters match" })]),
             );
             if (rect) {
               el.style.left = `${rect.left}px`;
               el.style.top = `${rect.bottom + 4}px`;
             }
           };
-          const sync = (p: SuggestionProps<Highlight, Highlight>) => {
+          const sync = (p: SuggestionProps<ContentsEntry, ContentsEntry>) => {
             items = p.items;
-            pick = (h) => p.command(h);
+            pick = (entry) => p.command(entry);
             selected = 0;
             draw(p.clientRect?.());
           };
@@ -70,6 +76,7 @@ export const HighlightMention = Extension.create<HighlightMentionOptions>({
             onStart: (p) => {
               el = document.createElement("div");
               el.className = "mention-popup";
+              el.setAttribute("role", "listbox");
               document.body.append(el);
               sync(p);
             },
