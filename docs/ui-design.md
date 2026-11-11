@@ -1,0 +1,111 @@
+# UI Design
+
+Date: 2026-11-11. Status: mockup approved by the owner in chat; **not yet reconciled with
+`docs/superpowers/specs/2026-11-11-pdf-notes-app-design.md`** (see "Differences from the spec").
+
+Mockups live on a private Claude canvas: https://claude.ai/artifact/Y4LFEbAJ3pqRLbcuAz9P5F
+(owner access only). Treat this file as the durable record; the canvas can disappear.
+
+## Screen model
+
+Designed for a 1440 px wide window (Mac). Four columns, left to right:
+
+| Column | Width | Job |
+|---|---|---|
+| Notebook tree | 220 | Pick a notebook; pick a textbook or a note |
+| PDF pane | 380 | Read the open textbook |
+| Notes pane | flexible (about 570) | Edit the open note |
+| Highlight library | 290 | Highlights of the open notebook |
+
+There is **no app-wide header**. Each pane carries its own chrome, and all panes share one look
+so the app reads as one thing.
+
+### Notebook = the whole course
+
+A notebook holds its textbooks and its notes together. The tree has two groups: **Textbooks**
+and **Notes**. Clicking a PDF opens it in the PDF pane. Clicking a note opens it in the notes
+pane. Both panes stay visible, so there is no textbook/notes switcher. The tree tags what is
+open (`PDF`, `Note`).
+
+**Notebook switcher:** the dropdown at the top of the tree. It lists notebooks with textbook
+and note counts, a search box, and New notebook. Switching swaps the tree, both panes' open
+tabs and the highlight library together. Each notebook remembers what was open.
+
+### PDF pane
+
+One slim header: file name, and a **Contents** button. No file tabs (the tree already picks
+the textbook) and no Read/Pages/Outline row.
+
+- **Contents:** a drawer over the left of the pane (about 250 px). Filter box; chapter and
+  section titles with page numbers; the current chapter highlighted with its sections
+  expanded. Clicking an entry jumps to that page and closes the drawer.
+- Toolbar: previous/next page, highlight colour swatches, **Clip to note**.
+- Under the toolbar: page position and zoom.
+
+### Notes pane
+
+Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one toolbar row
+(style, size, bold, italic, underline, bullets, numbering, select, text box, pen); the ruler
+with tab stops; the page; a status bar.
+
+### Highlight library (separate from the tree)
+
+A docked right panel, scoped to the open notebook (for example "14 in Biology 101").
+
+- Tabs: All, This page, Unused. Search; colour filters; sort.
+- Cards grouped by textbook and page. Each card: colour chip, page, the quote, and **Go to
+  page** / **Add to note**. A card already in a note shows an "In note" tag.
+- Footer hint: drag a highlight into the note.
+
+## Look
+
+- One light chrome across all panes: tab strips and ribbon tabs on `#EDEFF3`, toolbars on
+  white, working surfaces on `#EEF0F4`, pages white.
+- Accent: teal `#0F766E`; selected tint `#CCEFEA`; selected text `#0B5C55`.
+- Text `#17202E`; secondary text `#4A5568` (4.5:1 or better on the light surfaces).
+- Highlight colours: amber `#F5C542`, teal `#5EEAD4`, pink `#F9A8D4`. Ink/accents: `#B45309`.
+- Type: Atkinson Hyperlegible for UI; JetBrains Mono for page numbers, file names, ruler.
+- Rows line up across panes: tab strip 40, tabs row 30, toolbar 48, strip 26.
+- Icons: the mockups use text labels as placeholders. Build with one icon set (Lucide) at one
+  stroke width. No emoji as icons.
+
+## Rules carried from the owner's global UI rules
+
+- No native `alert`/`confirm`/`prompt`; use in-app dialogs and toasts.
+- Any async action shows visible loading feedback and blocks double submits.
+- Visible focus rings, 44 px targets where a pointer is not the only input, respect
+  reduced motion, full keyboard access.
+
+## Differences from the spec
+
+These are places the mockup does not match the draft spec. None is decided. The owner needs to
+pick, then either the spec or this file changes.
+
+1. **Notebook scope.** Mockup: a notebook holds several textbooks plus notes. Spec: one folder
+   per notebook with a single `book.pdf`, `notes.json`, `decks.json`.
+2. **How notes are organised.** Mockup: a tree of sections and pages the owner creates
+   (Lectures, Labs, Exam prep). Spec: one notes doc per chapter, generated from the PDF's
+   table of contents. These can coexist (chapter docs listed under their textbook), but the
+   mockup does not show that.
+3. **Free-positioned text boxes and pen ink** (Draw tab, Box and Pen tools, dashed text
+   boxes on the note page). The spec has plain WYSIWYG notes and lists a canvas as a
+   non-goal for this version. These look like a canvas.
+4. **Ribbon.** The spec does not mention a ribbon. The tab-stop ruler is Phase 2 in the spec;
+   the mockup shows it from the start.
+5. **Highlight library position.** Spec lists the three panes as Highlights library, PDF,
+   Chapter notes (library first). Mockup puts it on the right, by the owner's choice this
+   session.
+6. **Sticky notes** appear in the library in the spec. Not drawn yet.
+7. **Travel tool** (click the PDF, jump to the matching notes) is a toolbar toggle in the
+   spec. Not drawn yet.
+8. **Page numbers.** The spec uses printed page numbers everywhere. The mockup shows `4 / 18`
+   style positions and contents page numbers; they must be printed numbers.
+9. **Highlight colours.** Mockup shows three; the spec's spike has one colour, and the plugin
+   had six.
+10. **Reverse jump.** The spec has a jump from a highlight to its place in the notes. The
+    cards have Go to page and Add to note but no jump-to-notes control.
+
+## Not designed yet
+
+Flashcards (Phase 3), import/new-notebook flows, empty states, the narrow-window layout
+(the highlight panel should collapse), and dark mode.
