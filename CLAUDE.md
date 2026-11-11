@@ -7,7 +7,7 @@ Mac-only Tauri 2 + React + TypeScript + PDF.js + TipTap notes app. Design and pl
 - Test: `npm test` (Vitest, jsdom)
 - Typecheck: `npm run typecheck`
 - Run: `npm run tauri dev` (needs Rust)
-- Build: `npm run tauri build` (produces a local macOS `.app`)
+- Build: `npm run tauri build -- --bundles app` (a local macOS `.app`; a plain `tauri build` also tries a .dmg, which fails without Finder automation permission)
 
 ## Rules
 
@@ -18,5 +18,5 @@ Mac-only Tauri 2 + React + TypeScript + PDF.js + TipTap notes app. Design and pl
 
 ## Go live
 
-Local only: "go live" means `npm run tauri build` producing a macOS `.app`. There is no GitHub remote;
+Local only: "go live" means `npm run tauri build -- --bundles app` producing a macOS `.app`. There is no GitHub remote;
 never push and nothing is deployed.
