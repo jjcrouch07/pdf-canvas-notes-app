@@ -40,3 +40,9 @@ export function unlinkHighlight(doc: JSONContent, id: string): JSONContent {
   };
   return copy(doc);
 }
+
+/** Cycles through `count` matches: null starts at 0, then +1 modulo count; -1 when there are none. */
+export function nextQuoteIndex(count: number, last: number | null): number {
+  if (count <= 0) return -1;
+  return last === null ? 0 : (last + 1) % count;
+}

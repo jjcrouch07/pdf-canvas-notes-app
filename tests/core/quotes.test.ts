@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { findQuotes, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
+import { findQuotes, nextQuoteIndex, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
 
 const quote = (id: string | null, page: number, text = "t"): JSONContent => ({
   type: "highlightQuote", attrs: { highlightId: id, page, text },
@@ -47,5 +47,17 @@ describe("unlinkHighlight", () => {
   it("returns an equal doc when nothing is quoted", () => {
     const d = doc(para("hi"));
     expect(unlinkHighlight(d, "a")).toEqual(d);
+  });
+});
+
+describe("nextQuoteIndex", () => {
+  it("starts at the first match, then cycles through them", () => {
+    expect(nextQuoteIndex(2, null)).toBe(0);
+    expect(nextQuoteIndex(2, 0)).toBe(1);
+    expect(nextQuoteIndex(2, 1)).toBe(0);
+  });
+  it("returns -1 when there are no matches", () => {
+    expect(nextQuoteIndex(0, null)).toBe(-1);
+    expect(nextQuoteIndex(0, 3)).toBe(-1);
   });
 });
