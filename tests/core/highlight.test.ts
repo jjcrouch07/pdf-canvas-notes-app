@@ -50,7 +50,7 @@ describe("pageOfRects", () => {
 
 describe("hitTest", () => {
   const h = (id: string, page: number, created: number): Highlight => ({
-    id, page, text: id, created, rects: [{ x: 0.1, y: 0.1, w: 0.3, h: 0.05 }],
+    id, bookId: "b1", page, text: id, created, rects: [{ x: 0.1, y: 0.1, w: 0.3, h: 0.05 }],
   });
   it("returns the newest of overlapping highlights", () => {
     expect(hitTest([h("old", 1, 1), h("new", 1, 2)], 1, { x: 0.2, y: 0.12 })?.id).toBe("new");
