@@ -7,9 +7,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "../core/highlight";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, type NotebookFs } from "../core/notebook";
+import { createQueue } from "../core/queue";
 import { pageLabel } from "../core/pageNumbers";
-import { findQuotes, nextQuoteIndex, QUOTE_NODE, quotesOnPage, unlinkHighlight } from "../core/quotes";
-import { buildChapters, chapterForPage, defaultChapterLevel, resolveOutline, tocLevels, type OutlineSource, type TocEntry } from "../core/toc";
+import { locateQuotes, nextQuoteIndex, QUOTE_NODE, quotesOnPage, unlinkHighlight } from "../core/quotes";
+import { buildChapters, chapterForPage, defaultChapterLevel, orphanNoteKeys, resolveOutline, tocLevels, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, NotebookData } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { LibraryPane } from "./LibraryPane";
@@ -24,6 +25,8 @@ interface Session {
   pdf: PDFDocumentProxy;
   labels: (string | null)[] | null;
   entries: TocEntry[];
+  /** Frees the PDF in the worker when this notebook is closed. */
+  release: () => void;
 }
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -58,6 +61,9 @@ export default function App() {
   const dirty = useRef({ notes: false, ann: false });
   const timer = useRef<number | undefined>(undefined);
   const cycle = useRef(new Map<string, number>());
+  const queue = useRef(createQueue()).current;
+  const locked = useRef({ notes: false, ann: false });
+  const busyRef = useRef(false);
 
   const pageCount = session?.pdf.numPages ?? 1;
   const offset = data.settings.pageOffset;
@@ -72,7 +78,12 @@ export default function App() {
   const chaptersRef = useRef(chapters);
   chaptersRef.current = chapters;
   const followKey = chapterForPage(chapters, currentPage).key;
-  const activeKey = pinnedKey ?? followKey;
+  const orphans = useMemo(() => orphanNoteKeys(chapters, data.notes), [chapters, data.notes]);
+  const chapterOptions = useMemo(
+    () => [...chapters.map((c) => ({ key: c.key, title: c.title })), ...orphans.map((k) => ({ key: k, title: `Earlier notes (from p.${labelOf(k)})` }))],
+    [chapters, orphans, labelOf],
+  );
+  const activeKey = pinnedKey !== null && chapterOptions.some((o) => o.key === pinnedKey) ? pinnedKey : followKey;
   const activeKeyRef = useRef(activeKey);
   activeKeyRef.current = activeKey;
   const travelRef = useRef(travel);
@@ -90,29 +101,49 @@ export default function App() {
 
   /* ---------------------------------------------------------------- saving */
 
-  const flush = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    const s = sessionRef.current;
-    if (!s) return;
-    if (live.current) {
-      const { key, doc } = live.current;
-      live.current = null;
-      dataRef.current = { ...dataRef.current, notes: { ...dataRef.current.notes, [String(key)]: doc } };
-      setData(dataRef.current);
-      dirty.current.notes = true;
-    }
-    if (!dirty.current.notes && !dirty.current.ann) return;
-    setSaveState("saving");
-    try {
-      if (dirty.current.notes) { dirty.current.notes = false; await saveNotes(s.fs, dataRef.current); }
-      if (dirty.current.ann) { dirty.current.ann = false; await saveAnnotations(s.fs, dataRef.current); }
-      setSaveState("saved");
-    } catch (err) {
-      dirty.current = { notes: true, ann: true };
-      setSaveState("error");
-      setBanner((b) => [...b, `Could not save: ${err instanceof Error ? err.message : String(err)}`]);
-    }
-  }, []);
+  const warn = useCallback((msg: string) => setBanner((b) => (b.includes(msg) ? b : [...b, msg])), []);
+
+  /** One save at a time. Resolves false when something could not be saved (the window then stays open). */
+  const flush = useCallback(
+    (): Promise<boolean> =>
+      queue(async () => {
+        window.clearTimeout(timer.current);
+        const s = sessionRef.current;
+        if (!s) return true;
+        if (live.current) {
+          const { key, doc } = live.current;
+          live.current = null;
+          dataRef.current = { ...dataRef.current, notes: { ...dataRef.current.notes, [String(key)]: doc } };
+          setData(dataRef.current);
+          dirty.current.notes = true;
+        }
+        const snapshot = dataRef.current;
+        let ok = true;
+        const attempt = async (what: "notes" | "ann", name: string, save: () => Promise<void>) => {
+          if (!dirty.current[what] || locked.current[what]) return;
+          dirty.current[what] = false;
+          setSaveState("saving");
+          try {
+            await save();
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (/newer version/.test(msg)) {
+              locked.current[what] = true;
+              warn(`${name} is from a newer version of this app, so changes to it are not saved.`);
+            } else {
+              dirty.current[what] = true;
+              warn(`Could not save ${name}: ${msg}`);
+              ok = false;
+            }
+          }
+        };
+        await attempt("notes", "notes.json", () => saveNotes(s.fs, snapshot));
+        await attempt("ann", "annotations.json", () => saveAnnotations(s.fs, snapshot));
+        setSaveState(ok ? "saved" : "error");
+        return ok;
+      }),
+    [queue, warn],
+  );
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
@@ -123,8 +154,22 @@ export default function App() {
 
   useEffect(() => {
     let off: (() => void) | undefined;
-    getCurrentWindow().onCloseRequested(async () => { await flushRef.current(); }).then((f) => { off = f; }).catch(() => {});
-    return () => off?.();
+    let cancelled = false;
+    getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        if (!(await flushRef.current())) event.preventDefault(); // keep the window open if notes could not be saved
+      })
+      .then((f) => { if (cancelled) f(); else off = f; })
+      .catch(() => {});
+    return () => { cancelled = true; off?.(); };
+  }, []);
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.(".popover")) setSelection(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelection(null); };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
   }, []);
 
   const update = (fn: (d: NotebookData) => NotebookData, what: { notes?: boolean; ann?: boolean }) => {
@@ -138,11 +183,12 @@ export default function App() {
   /* --------------------------------------------------------- open / create */
 
   const guard = async (label: string, fn: () => Promise<void>) => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(label);
     try { await fn(); }
-    catch (err) { setBanner((b) => [...b, err instanceof Error ? err.message : String(err)]); }
-    finally { setBusy(null); }
+    catch (err) { warn(err instanceof Error ? err.message : String(err)); }
+    finally { busyRef.current = false; setBusy(null); }
   };
 
   const openFolder = async (folder: string) => {
@@ -150,20 +196,34 @@ export default function App() {
     const path = `${folder}/book.pdf`;
     if (!(await exists(path))) throw new Error("That folder has no book.pdf. Choose a notebook folder, or use New notebook.");
     const bytes = await readFile(path);
-    const pdf = await pdfjs.getDocument({ data: bytes }).promise;
-    const labels = await pdf.getPageLabels();
-    const entries = await resolveOutline(pdf as unknown as OutlineSource);
+    const task = pdfjs.getDocument({
+      data: bytes,
+      wasmUrl: "/pdfjs/wasm/",
+      cMapUrl: "/pdfjs/cmaps/",
+      cMapPacked: true,
+      standardFontDataUrl: "/pdfjs/standard_fonts/",
+      iccUrl: "/pdfjs/iccs/",
+    });
+    const pdf = await task.promise;
+    const labels = await pdf.getPageLabels().catch(() => null);
+    let entries: TocEntry[] = [];
+    try { entries = await resolveOutline(pdf as unknown as OutlineSource); } catch { /* a broken outline just means no table of contents */ }
     const fs = tauriFs(folder);
     const loaded = await loadNotebook(fs);
+    await flushRef.current(); // anything typed while this loaded goes to the notebook it belongs to
+    const previous = sessionRef.current;
     live.current = null;
     dirty.current = { notes: false, ann: false };
+    locked.current = { notes: false, ann: false };
+    setSelection(null);
     dataRef.current = loaded.data;
     setData(loaded.data);
     setBanner(loaded.warnings);
     setCurrentPage(1);
     setPinnedKey(null);
-    setSession({ folder, fs, pdf, labels, entries });
+    setSession({ folder, fs, pdf, labels, entries, release: () => void task.destroy() });
     setSaveState("idle");
+    if (previous) window.setTimeout(previous.release, 1000);
   };
 
   const openNotebook = () => guard("Opening notebook…", async () => {
@@ -219,17 +279,18 @@ export default function App() {
     const h = dataRef.current.highlights.find((x) => x.id === id);
     if (!h) return;
     const ch = chapterForPage(chaptersRef.current, h.page);
-    const idxs = findQuotes(docFor(ch.key) ?? { type: "doc" }, id);
-    if (idxs.length === 0) {
+    const merged = { ...dataRef.current.notes, ...(live.current ? { [String(live.current.key)]: live.current.doc } : {}) };
+    const hit = locateQuotes(merged, id, ch.key);
+    if (!hit) {
       setLeftTab("highlights");
       flash(id);
       say("That highlight isn't quoted in your notes yet.");
       return;
     }
-    const pos = nextQuoteIndex(idxs.length, cycle.current.get(id) ?? null);
+    const pos = nextQuoteIndex(hit.indices.length, cycle.current.get(id) ?? null);
     cycle.current.set(id, pos);
-    await openChapter(ch.key);
-    notesRef.current?.scrollToQuote(idxs[pos]);
+    await openChapter(hit.key);
+    notesRef.current?.scrollToQuote(hit.indices[pos]);
   };
 
   const onPageClick = async (page: number) => {
@@ -332,6 +393,7 @@ export default function App() {
 
           <section className="pdf" aria-label="PDF">
             <PdfPane
+              key={session.folder}
               ref={pdfRef}
               pdf={session.pdf}
               highlights={data.highlights}
@@ -345,7 +407,7 @@ export default function App() {
           <section className="notes" aria-label="Chapter notes">
             <div className="notes-head">
               <select value={activeKey} onChange={(e) => void openChapter(Number(e.target.value))} aria-label="Chapter">
-                {chapters.map((c) => <option key={c.key} value={c.key}>{c.title}</option>)}
+                {chapterOptions.map((c) => <option key={c.key} value={c.key}>{c.title}</option>)}
               </select>
               {pinnedKey !== null && <button onClick={() => setPinnedKey(null)}>Follow PDF</button>}
             </div>
@@ -366,6 +428,11 @@ export default function App() {
         <div className="popover" style={{ left: selection.anchor.x, top: selection.anchor.y + 6 }} onMouseDown={(e) => e.preventDefault()}>
           <button onClick={() => addHighlight(selection)}>Highlight</button>
           <button className="primary" onClick={() => insertAtCursor(selection)}>Insert at cursor</button>
+        </div>
+      )}
+      {busy && (
+        <div className="backdrop" role="status" aria-live="polite">
+          <div className="modal busy"><span className="spinner" aria-hidden /> {busy}</div>
         </div>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}

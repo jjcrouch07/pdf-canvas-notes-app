@@ -99,3 +99,4 @@ input, select { background: var(--panel); border: 1px solid var(--line); border-
 .modal h3 { margin: 0 0 6px; }
 .modal .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { .spinner, .flash { animation: none; } }
+.modal.busy { display: flex; gap: 10px; align-items: center; width: auto; }

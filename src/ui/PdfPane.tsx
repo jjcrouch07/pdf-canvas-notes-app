@@ -2,11 +2,13 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
-import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type Ref } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
 import { hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
+import { clipRangeToPage } from "../core/selectionRange";
 import type { Highlight, HlRect } from "../core/types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+const NO_HIGHLIGHTS: Highlight[] = [];
 
 export interface PdfSelection {
   page: number;
@@ -95,27 +97,39 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
     },
   }));
 
+  const byPage = useMemo(() => {
+    const m = new Map<number, Highlight[]>();
+    for (const h of highlights) m.set(h.page, [...(m.get(h.page) ?? []), h]);
+    return m;
+  }, [highlights]);
   const latest = useRef({ highlights, onSelect, onPageClick, onHighlightClick });
   latest.current = { highlights, onSelect, onPageClick, onHighlightClick };
 
-  const onMouseUp = () => {
-    const sel = window.getSelection();
-    const sc = scroller.current;
-    if (!sel || !sc || sel.isCollapsed || !sel.anchorNode || !sc.contains(sel.anchorNode)) return latest.current.onSelect(null);
-    const text = sel.toString().replace(/\s+/g, " ").trim();
-    if (!text) return latest.current.onSelect(null);
-    const pages = Array.from(sc.querySelectorAll<HTMLElement>("[data-page]")).map((el) => {
-      const b = el.getBoundingClientRect();
-      return { page: Number(el.dataset.page), box: { left: b.left, top: b.top, width: b.width, height: b.height } };
-    });
-    const raw = Array.from(sel.getRangeAt(0).getClientRects());
-    const found = pageOfRects(raw, pages);
-    if (!found) return latest.current.onSelect(null);
-    const rects = rectsFromClientRects(found.rects, found.box);
-    if (rects.length === 0) return latest.current.onSelect(null);
-    const last = found.rects[found.rects.length - 1];
-    latest.current.onSelect({ page: found.page, text, rects, anchor: { x: last.left, y: last.top + last.height } });
-  };
+  useEffect(() => {
+    const onMouseUp = () => {
+      const sel = window.getSelection();
+      const sc = scroller.current;
+      if (!sel || !sc || sel.isCollapsed || !sel.anchorNode || !sc.contains(sel.anchorNode)) return latest.current.onSelect(null);
+      const startNode = sel.getRangeAt(0).startContainer;
+      const startEl = (startNode instanceof Element ? startNode : startNode.parentElement)?.closest<HTMLElement>("[data-page]");
+      if (!startEl) return latest.current.onSelect(null);
+      const range = clipRangeToPage(sel.getRangeAt(0), startEl);
+      const text = range.toString().replace(/\s+/g, " ").trim();
+      if (!text) return latest.current.onSelect(null);
+      const pages = Array.from(sc.querySelectorAll<HTMLElement>("[data-page]")).map((el) => {
+        const b = el.getBoundingClientRect();
+        return { page: Number(el.dataset.page), box: { left: b.left, top: b.top, width: b.width, height: b.height } };
+      });
+      const found = pageOfRects(Array.from(range.getClientRects()), pages);
+      if (!found) return latest.current.onSelect(null);
+      const rects = rectsFromClientRects(found.rects, found.box);
+      if (rects.length === 0) return latest.current.onSelect(null);
+      const last = found.rects[found.rects.length - 1];
+      latest.current.onSelect({ page: found.page, text, rects, anchor: { x: last.left, y: last.top + last.height } });
+    };
+    document.addEventListener("mouseup", onMouseUp);
+    return () => document.removeEventListener("mouseup", onMouseUp);
+  }, []);
 
   const onPageClickInner = useCallback((e: MouseEvent<HTMLDivElement>, page: number) => {
     if (!window.getSelection()?.isCollapsed) return; // the end of a drag-select, not a click
@@ -127,7 +141,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
   }, []);
 
   return (
-    <div className="pdf-scroll" ref={scroller} onMouseUp={onMouseUp}>
+    <div className="pdf-scroll" ref={scroller} onScroll={() => latest.current.onSelect(null)}>
       {width > 0 &&
         Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
           <PdfPage
@@ -136,7 +150,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
             pageNumber={n}
             width={width}
             ratio={ratios.current.get(n) ?? ratio}
-            highlights={highlights}
+            highlights={byPage.get(n) ?? NO_HIGHLIGHTS}
             root={scroller}
             onRatio={setPageRatio}
             onVisible={reportVisible}
@@ -165,7 +179,6 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
   const text = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [height, setHeight] = useState(width * ratio);
-  const mine = highlights.filter((h) => h.page === pageNumber);
 
   useEffect(() => {
     const el = box.current;
@@ -215,7 +228,7 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
       <canvas ref={canvas} style={{ width: "100%", height: "100%" }} />
       <div className="textLayer" ref={text} />
       <div className="hl-layer">
-        {mine.flatMap((h) =>
+        {highlights.flatMap((h) =>
           h.rects.map((r, i) => (
             <div key={`${h.id}-${i}`} data-hid={h.id} className="hl" style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }} />
           )),

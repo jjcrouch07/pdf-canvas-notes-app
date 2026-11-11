@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from "react";
 import type { Highlight } from "../core/types";
 import { noteExtensions } from "../editor/extensions";
+import { replaceDocument } from "../editor/replaceDocument";
 
 export const HIGHLIGHT_DRAG_TYPE = "application/x-pdfnotes-highlight";
 
@@ -62,8 +63,7 @@ export function NotesPane(props: Props) {
   // Swap the document when the chapter changes (the parent has already saved the old one).
   useEffect(() => {
     if (!editor) return;
-    editor.commands.setContent(latest.current.doc ?? EMPTY, { emitUpdate: false });
-    editor.commands.setTextSelection(1);
+    replaceDocument(editor, latest.current.doc ?? EMPTY);
     focused.current = false;
   }, [editor, props.resetKey]);
 
