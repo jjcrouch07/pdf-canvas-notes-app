@@ -105,7 +105,9 @@ Typing in the notes should feel like OneNote. Rules, decided by the owner unless
 - **Lists start by typing the marker.** `1. ` makes a numbered list, `- ` a bullet; `A. `, `a. `,
   `I. `, `i. ` make lists in that style.
 - **A marker typed on an empty list item replaces that item's marker/style** with whatever
-  was typed.
+  was typed. The change applies **from that item onward**; items above it keep their style
+  (the list splits there). On the first item it restyles the whole list. An option to apply
+  the change to the whole list may come later; it is not the default.
 - Tab and Shift+Tab indent and outdent. The default ladder by level is 1. then a. then i.
   (my call, taken from the plugin's default scheme).
 - Numbering renumbers itself and never skips. (my call, standard OneNote behavior.)

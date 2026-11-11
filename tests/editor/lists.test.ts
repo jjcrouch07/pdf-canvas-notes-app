@@ -48,22 +48,64 @@ describe("starting lists by typing the marker", () => {
   });
 });
 
-describe("replacing the marker on an empty item", () => {
-  it("a. inside an empty item of a decimal list restyles that list", () => {
-    const e = make();
-    type(e, "1. x"); key(e, "Enter"); type(e, "a. ");
+describe("changing the marker on an empty item", () => {
+  const item = (t?: string): JSONContent => ({ type: "listItem", content: [t ? { type: "paragraph", content: [{ type: "text", text: t }] } : { type: "paragraph" }] });
+  const list = (type: "orderedList" | "bulletList", ...items: JSONContent[]): JSONContent =>
+    type === "orderedList" ? { type, attrs: { start: 1, listStyle: "decimal" }, content: items } : { type, content: items };
+  /** Puts the cursor in the empty paragraph of the n-th list item (0-based). */
+  function cursorInItem(e: Editor, n: number) {
+    let i = 0, at = -1;
+    e.state.doc.descendants((node, pos) => {
+      if (node.type.name === "listItem" && i++ === n) at = pos + 2;
+    });
+    e.commands.setTextSelection(at);
+  }
+  const texts = (l: JSONContent) => (l.content ?? []).map((i) => JSON.stringify(i)).join("");
+
+  it("restyles from that item on and leaves the items before it alone", () => {
+    const e = make({ type: "doc", content: [list("orderedList", item("a"), item("b"), item(), item("d"))] });
+    cursorInItem(e, 2);
+    type(e, "A. ");
+    const l = lists(doc(e));
+    expect(l).toHaveLength(2);
+    expect(l[0].attrs).toMatchObject({ listStyle: "decimal" });
+    expect(l[0].content).toHaveLength(2);
+    expect(l[1].attrs).toMatchObject({ listStyle: "upper-alpha", start: 1 });
+    expect(l[1].content).toHaveLength(2); // the empty item and "d"
+    expect(texts(l[0])).toContain('"b"');
+    expect(texts(l[1])).toContain('"d"');
+  });
+  it("starts the new run at the typed number", () => {
+    const e = make({ type: "doc", content: [list("orderedList", item("a"), item())] });
+    cursorInItem(e, 1);
+    type(e, "c. ");
+    expect(lists(doc(e))[1].attrs).toMatchObject({ listStyle: "lower-alpha", start: 3 });
+  });
+  it("restyles the whole list when the empty item is the first one", () => {
+    const e = make({ type: "doc", content: [list("orderedList", item(), item("b"))] });
+    cursorInItem(e, 0);
+    type(e, "a. ");
     const l = lists(doc(e));
     expect(l).toHaveLength(1);
     expect(l[0].attrs).toMatchObject({ listStyle: "lower-alpha" });
     expect(l[0].content).toHaveLength(2);
   });
-  it("1. inside an empty bullet item converts that list to ordered", () => {
-    const e = make();
-    type(e, "- x"); key(e, "Enter"); type(e, "1. ");
+  it("a numbered marker on an empty bullet item starts a numbered list there and keeps the bullets above", () => {
+    const e = make({ type: "doc", content: [list("bulletList", item("x"), item())] });
+    cursorInItem(e, 1);
+    type(e, "1. ");
     const l = lists(doc(e));
-    expect(l).toHaveLength(1);
-    expect(l[0].type).toBe("orderedList");
-    expect(l[0].content).toHaveLength(2);
+    expect(l.map((n) => n.type)).toEqual(["bulletList", "orderedList"]);
+    expect(l[0].content).toHaveLength(1);
+  });
+  it("keeps the cursor in the new run", () => {
+    const e = make({ type: "doc", content: [list("orderedList", item("a"), item())] });
+    cursorInItem(e, 1);
+    type(e, "a. ");
+    type(e, "typed");
+    const l = lists(doc(e));
+    expect(texts(l[1])).toContain("typed");
+    expect(texts(l[0])).not.toContain("typed");
   });
   it("leaves a non-empty item alone", () => {
     const e = make();

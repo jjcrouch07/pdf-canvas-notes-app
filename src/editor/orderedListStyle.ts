@@ -28,10 +28,23 @@ function markerRule(type: NodeType): InputRule {
         const listDepth = $from.depth - 2;
         const list = $from.node(listDepth);
         const listPos = $from.before(listDepth);
+        if ($from.index(listDepth) === 0) {
+          // First item: there is nothing above to leave alone, so the whole list changes.
+          chain()
+            .deleteRange(range)
+            .command(({ tr }) => {
+              tr.setNodeMarkup(listPos, type, { ...(list.type === type ? list.attrs : {}), ...attrs });
+              return true;
+            })
+            .run();
+          return;
+        }
+        // Later item: the items above keep their style; this item and the ones after start a new run.
+        const itemPos = $from.before(listDepth + 1);
         chain()
           .deleteRange(range)
           .command(({ tr }) => {
-            tr.setNodeMarkup(listPos, type, { ...(list.type === type ? list.attrs : {}), ...attrs });
+            tr.split(itemPos, 1, [{ type, attrs }]);
             return true;
           })
           .run();
