@@ -98,6 +98,32 @@ Calls made by the designer (not the owner; confirm on review):
 - **Spike highlight scope:** single-page selections, one colour, no categories. Multiple
   colours (the plugin has six) and cross-page selections come after the spike.
 
+## Note editing: OneNote-like
+
+Typing in the notes should feel like OneNote. Rules, decided by the owner unless marked:
+
+- **Lists start by typing the marker.** `1. ` makes a numbered list, `- ` a bullet; `A. `, `a. `,
+  `I. `, `i. ` make lists in that style.
+- **A marker typed on an empty list item replaces that item's marker/style** with whatever
+  was typed.
+- Tab and Shift+Tab indent and outdent. The default ladder by level is 1. then a. then i.
+  (my call, taken from the plugin's default scheme).
+- Numbering renumbers itself and never skips. (my call, standard OneNote behavior.)
+- Enter continues the list. Enter on an empty item outdents one level, then leaves the list.
+  Backspace at the start of an item removes its marker. (my call, standard OneNote behavior.)
+- The list style is stored on the list node, never as text in the prose.
+- **Tab stops on a ruler.** A ruler sits above the notes. Click it to add a stop, drag to move
+  it, drag it off to remove it. On a non-list line, Tab jumps to the next stop so text lines
+  up (terms and definitions in a column, for example). Stops belong to a paragraph, and a new
+  paragraph inherits the previous one's stops (my call). Phase 2, not the spike.
+
+The owner said the plugin's `list-style.ts` is imperfect but could not name the flaws. Use it
+as a reference for the rules only. Do not port it. Write the list behavior fresh on TipTap,
+with explicit tests for each rule above, and let the owner try it in the spike to find
+anything still wrong.
+
+Other OneNote behaviors beyond lists and tab stops have not been specified; do not assume them.
+
 ## Reuse from the plugin
 
 Port pure, tested logic into plain TypeScript with their tests:
@@ -107,16 +133,18 @@ Port pure, tested logic into plain TypeScript with their tests:
 - `src/html-to-markdown.ts`
 - Highlight geometry only from `src/highlight-store.ts` (selection to page-relative rects)
 - `src/card-format.ts`: evaluate; port only what TipTap does not already cover.
+- `src/list-style.ts`: reference only (see Note editing); not ported.
 - Do **not** port `canvas-viewport.ts` (no canvas now).
 - Rewrite all UI. Drop anything that touched Obsidian internals.
 
 ## Phasing
 
 1. **Spike (prove the feel).** Open a PDF; printed page numbers; TOC viewer and chapters;
-   highlights that persist; the library; one TipTap doc per chapter; all three insert methods;
+   highlights that persist; the library; one TipTap doc per chapter with OneNote-style lists;
+   all three insert methods;
    pills and highlights that jump to each other in both directions; travel. Minimal tests.
    Throwaway-quality is acceptable, but the data format should be the real one.
-2. **Sticky notes and storage hardening;** markdown export.
+2. **Sticky notes, the tab-stop ruler, and storage hardening;** markdown export.
 3. **Flashcards:** port logic and tests, new UI, chapter on cards, review.
 
 ## What is left to the builder
