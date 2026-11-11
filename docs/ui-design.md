@@ -76,20 +76,31 @@ A docked right panel, scoped to the open notebook (for example "14 in Biology 10
 - Visible focus rings, 44 px targets where a pointer is not the only input, respect
   reduced motion, full keyboard access.
 
-## Differences from the spec
+## Decided against the spec (owner, 2026-11-11)
 
-These are places the mockup does not match the draft spec. None is decided. The owner needs to
-pick, then either the spec or this file changes.
+The owner chose the mockup over the draft spec on three points. **The spec has not been
+amended yet**, so until it is, this file wins where the two disagree.
 
-1. **Notebook scope.** Mockup: a notebook holds several textbooks plus notes. Spec: one folder
-   per notebook with a single `book.pdf`, `notes.json`, `decks.json`.
-2. **How notes are organised.** Mockup: a tree of sections and pages the owner creates
-   (Lectures, Labs, Exam prep). Spec: one notes doc per chapter, generated from the PDF's
-   table of contents. These can coexist (chapter docs listed under their textbook), but the
-   mockup does not show that.
-3. **Free-positioned text boxes and pen ink** (Draw tab, Box and Pen tools, dashed text
-   boxes on the note page). The spec has plain WYSIWYG notes and lists a canvas as a
-   non-goal for this version. These look like a canvas.
+1. **A notebook holds several textbooks plus notes.** Storage can no longer be one `book.pdf`
+   per notebook folder. Highlights, notes and decks are scoped to the notebook.
+2. **Notes are the owner's own sections and pages.** No chapter docs generated from the PDF
+   contents; the contents drawer is for reading only. To resolve: the spec's travel tool
+   resolved a PDF page to a chapter note through the table of contents, and an inserted
+   highlight's reverse jump scans a chapter doc. Both need redefining against pages.
+3. **Free-positioned text boxes and pen ink are kept** (Draw tab, Box and Pen tools, dashed
+   boxes on the note page). This reverses the spec's no-canvas non-goal. To resolve: the
+   spec's stack is TipTap documents, so positioned boxes and ink need a layer on the note
+   page, and the data model must store positions.
+
+Spec text that now needs amending: Goals, Non-goals, Constraints (storage, layout, chapters),
+Travel, Phasing, and the Phase 1 plan. The `feat/spike-phase-1` branch was built to the old
+spec.
+
+## Still open
+
+Mismatches between the mockup and the spec that the owner has not decided yet. Numbering
+continues from the list above.
+
 4. **Ribbon.** The spec does not mention a ribbon. The tab-stop ruler is Phase 2 in the spec;
    the mockup shows it from the start.
 5. **Highlight library position.** Spec lists the three panes as Highlights library, PDF,
