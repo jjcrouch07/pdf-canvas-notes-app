@@ -38,7 +38,8 @@ the textbook) and no Read/Pages/Outline row.
 
 - **Contents:** a drawer over the left of the pane (about 250 px). Filter box; chapter and
   section titles with page numbers; the current chapter highlighted with its sections
-  expanded. Clicking an entry jumps to that page and closes the drawer.
+  expanded. Clicking an entry jumps to that page and closes the drawer. A dot beside a
+  chapter means it is tagged in your notes (legend at the bottom of the drawer).
 - Toolbar: previous/next page, highlight colour swatches, **Clip to note**.
 - Under the toolbar: page position and zoom.
 
@@ -48,6 +49,11 @@ Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one t
 (style, size, bold, italic, underline, bullets, numbering, select, text box, pen); the ruler
 with tab stops; the page; a status bar.
 
+**`@` tags a chapter.** Typing `@` in a note opens a menu of the open textbook's chapters
+(from its table of contents), filtered as you type. Enter inserts a chapter chip such as
+`@4 Receptor kinases`, with its page. The chip jumps to that chapter in the PDF. `@` means
+chapters only; it does not insert highlights.
+
 ### Highlight library (separate from the tree)
 
 A docked right panel, scoped to the open notebook (for example "14 in Biology 101").
@@ -56,6 +62,8 @@ A docked right panel, scoped to the open notebook (for example "14 in Biology 10
 - Cards grouped by textbook and page. Each card: colour chip, page, the quote, and **Go to
   page** / **Add to note**. A card already in a note shows an "In note" tag.
 - Footer hint: drag a highlight into the note.
+- A highlight gets into a note three ways: drag it from the library, **Add to note** on its
+  card, or **Clip to note** in the PDF toolbar. There is no `@` insert for highlights.
 
 ## Look
 
@@ -78,19 +86,22 @@ A docked right panel, scoped to the open notebook (for example "14 in Biology 10
 
 ## Decided against the spec (owner, 2026-11-11)
 
-The owner chose the mockup over the draft spec on three points. **The spec has not been
+The owner chose the mockup over the draft spec on these points. **The spec has not been
 amended yet**, so until it is, this file wins where the two disagree.
 
 1. **A notebook holds several textbooks plus notes.** Storage can no longer be one `book.pdf`
    per notebook folder. Highlights, notes and decks are scoped to the notebook.
 2. **Notes are the owner's own sections and pages.** No chapter docs generated from the PDF
-   contents; the contents drawer is for reading only. To resolve: the spec's travel tool
-   resolved a PDF page to a chapter note through the table of contents, and an inserted
-   highlight's reverse jump scans a chapter doc. Both need redefining against pages.
+   contents; chapters are a label the owner adds with `@` (see Notes pane). To resolve: the
+   spec's travel tool resolved a PDF page to a chapter note through the table of contents.
+   It can now resolve page to chapter to the note text tagged with that chapter. An inserted
+   highlight's reverse jump scans a chapter doc, so it needs redefining against pages.
 3. **Free-positioned text boxes and pen ink are kept** (Draw tab, Box and Pen tools, dashed
    boxes on the note page). This reverses the spec's no-canvas non-goal. To resolve: the
    spec's stack is TipTap documents, so positioned boxes and ink need a layer on the note
    page, and the data model must store positions.
+4. **`@` is for chapters only.** The spec's third highlight-insert method (type `@`, pick a
+   highlight) is dropped. Drag, **Add to note** and **Clip to note** remain.
 
 Spec text that now needs amending: Goals, Non-goals, Constraints (storage, layout, chapters),
 Travel, Phasing, and the Phase 1 plan. The `feat/spike-phase-1` branch was built to the old
@@ -101,19 +112,25 @@ spec.
 Mismatches between the mockup and the spec that the owner has not decided yet. Numbering
 continues from the list above.
 
-4. **Ribbon.** The spec does not mention a ribbon. The tab-stop ruler is Phase 2 in the spec;
+- **Scope of a chapter tag.** Does `@4 Receptor kinases` tag only its own block, or
+  everything below it until the next tag? Recommended: everything below, since lecture notes
+  run in long stretches. Not confirmed by the owner. Travel depends on this.
+- **Keyboard insert for highlights.** With `@` gone, a shortcut such as "insert the selected
+  library highlight at the cursor" would keep a no-mouse path. Not decided.
+
+5. **Ribbon.** The spec does not mention a ribbon. The tab-stop ruler is Phase 2 in the spec;
    the mockup shows it from the start.
-5. **Highlight library position.** Spec lists the three panes as Highlights library, PDF,
+6. **Highlight library position.** Spec lists the three panes as Highlights library, PDF,
    Chapter notes (library first). Mockup puts it on the right, by the owner's choice this
    session.
-6. **Sticky notes** appear in the library in the spec. Not drawn yet.
-7. **Travel tool** (click the PDF, jump to the matching notes) is a toolbar toggle in the
-   spec. Not drawn yet.
-8. **Page numbers.** The spec uses printed page numbers everywhere. The mockup shows `4 / 18`
+7. **Sticky notes** appear in the library in the spec. Not drawn yet.
+8. **Travel tool** (click the PDF, jump to the matching notes) is a toolbar toggle in the
+   spec. Not drawn yet; its logic is described under decided point 2.
+9. **Page numbers.** The spec uses printed page numbers everywhere. The mockup shows `4 / 18`
    style positions and contents page numbers; they must be printed numbers.
-9. **Highlight colours.** Mockup shows three; the spec's spike has one colour, and the plugin
+10. **Highlight colours.** Mockup shows three; the spec's spike has one colour, and the plugin
    had six.
-10. **Reverse jump.** The spec has a jump from a highlight to its place in the notes. The
+11. **Reverse jump.** The spec has a jump from a highlight to its place in the notes. The
     cards have Go to page and Add to note but no jump-to-notes control.
 
 ## Not designed yet
