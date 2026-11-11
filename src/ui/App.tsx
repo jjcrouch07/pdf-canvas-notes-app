@@ -8,12 +8,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "../core/highlight";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addPage, addSection, addTextbook, deleteHighlight, pageTitleFromDoc, setBookOffset, uniqueFileName, updatePageDoc,
+  addManualEntry, addPage, addSection, addTextbook, applyAutoTitle, deleteHighlight, pagesInOrder, setBookOffset, uniqueFileName, updatePageDoc,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
-import { QUOTE_NODE, findQuotesAcross, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { forgetNotebook, loadOpenState, loadRecent, rememberOpenState, touchRecent, type RecentNotebook } from "../core/recent";
+import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
+import { loadOpenState, loadRecent, rememberOpenState, touchRecent, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain, taggedEntryIds } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, NotebookData, Textbook } from "../core/types";
@@ -28,6 +28,8 @@ import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
 interface Session { folder: string; name: string; fs: NotebookFs }
 interface BookRuntime { pdf: PDFDocumentProxy; labels: (string | null)[] | null; entries: TocEntry[]; release: () => void }
 type SaveState = "idle" | "saving" | "saved" | "error";
+/** The notebook was not switched because the current one could not be saved. */
+class SaveBlocked extends Error {}
 interface Toast { text: string; action?: { label: string; run: () => void } }
 
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
@@ -117,7 +119,7 @@ export default function App() {
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
 
-  const pageList = useMemo(() => Object.values(data.pages).map((p) => ({ id: p.id, doc: p.doc })), [data.pages]);
+  const pageList = useMemo(() => pagesInOrder(data).map((p) => ({ id: p.id, doc: p.doc })), [data]);
   const quotedIds = useMemo(() => { const ids = new Set<string>(); pageList.forEach((p) => collectIds(p.doc, ids)); return ids; }, [pageList]);
   const taggedIds = useMemo(() => (book ? taggedEntryIds(pageList, book.id) : new Set<string>()), [pageList, book]);
   const currentEntryId = entryChain(entries, currentPage)[0]?.id ?? null;
@@ -138,10 +140,7 @@ export default function App() {
           live.current = null;
           let next = updatePageDoc(dataRef.current, pageId, doc);
           const page = next.pages[pageId];
-          if (page && page.title === "Untitled") {
-            const title = pageTitleFromDoc(doc);
-            if (title) next = { ...next, pages: { ...next.pages, [pageId]: { ...page, title } } };
-          }
+          if (page) next = { ...next, pages: { ...next.pages, [pageId]: applyAutoTitle(page, doc) } };
           dataRef.current = next;
           setData(next);
           dirty.current.notes = true;
@@ -262,11 +261,15 @@ export default function App() {
     setSelection(null);
   };
 
+  const saveOrStop = async () => {
+    if (!(await flushRef.current())) throw new SaveBlocked("Your latest changes could not be saved, so the notebook was not switched. Fix the problem shown above, then try again.");
+  };
+
   const openFolder = async (folder: string) => {
-    await flushRef.current();
+    await saveOrStop();
     const fs = tauriFs(folder);
     const loaded = await loadNotebook(fs);
-    await flushRef.current();
+    await saveOrStop();
     runtimesRef.current.forEach((r) => window.setTimeout(r.release, 1000));
     runtimesRef.current = new Map();
     setRuntimes(new Map());
@@ -312,9 +315,12 @@ export default function App() {
   const switchNotebook = (folder: string) => guard("Opening notebook…", async () => {
     try { await openFolder(folder); }
     catch (err) {
-      const s = store();
-      if (s) { forgetNotebook(s, folder); setRecent(loadRecent(s)); }
-      throw err;
+      if (err instanceof SaveBlocked) throw err;
+      // The system only lets the app into folders picked in this run, so ask for the folder again.
+      // The notebook stays in the recent list either way.
+      const again = await open({ directory: true, recursive: true, defaultPath: folder, title: `Pick ${folderName(folder)} again to open it` });
+      if (typeof again !== "string") throw err;
+      await openFolder(again);
     }
   });
 
@@ -341,6 +347,11 @@ export default function App() {
     await mkdir(`${s.folder}/textbooks`, { recursive: true });
     await copyFile(pdfPath, `${s.folder}/textbooks/${wanted}`);
     const { data: next, book: added } = addTextbook(dataRef.current, { file: wanted, title: fileStem(pdfPath) });
+    try {
+      await loadBook(s.folder, added); // fails for a damaged or password-protected PDF, before the book is recorded
+    } catch {
+      throw new Error(`${added.title} could not be opened (it may be damaged or password-protected), so it was not added.`);
+    }
     update(() => next, { notes: true });
     await showBook(added);
     await flushRef.current();
@@ -427,14 +438,15 @@ export default function App() {
 
   /** Highlight to notes: the first note page that quotes it (this page first), then cycle on repeat. */
   const jumpToNotes = async (id: string) => {
-    const pagesNow = Object.values(dataRef.current.pages).map((p) => ({ id: p.id, doc: live.current?.pageId === p.id ? live.current.doc : p.doc }));
-    const spots = findQuotesAcross(pagesNow, id, activePageRef.current);
+    const pagesNow = pagesInOrder(dataRef.current).map((p) => ({ id: p.id, doc: live.current?.pageId === p.id ? live.current.doc : p.doc }));
+    const spots = findQuotesAcross(pagesNow, id, null); // one fixed order, so repeated clicks cycle without repeating or skipping
     if (spots.length === 0) {
       flashHighlight(id);
       say("That highlight isn't quoted in your notes yet.");
       return;
     }
-    const pos = nextQuoteIndex(spots.length, cycle.current.get(id) ?? null);
+    const last = cycle.current.get(id);
+    const pos = last === undefined ? firstSpotOnPage(spots, activePageRef.current) : nextQuoteIndex(spots.length, last);
     cycle.current.set(id, pos);
     await openPage(spots[pos].pageId);
     notesRef.current?.scrollToQuote(spots[pos].index);
@@ -470,7 +482,7 @@ export default function App() {
     if (!travelRef.current) return;
     const b = dataRef.current.books.find((x) => x.id === activeBookRef.current);
     if (!b) return;
-    const pagesNow = Object.values(dataRef.current.pages).map((p) => ({ id: p.id, doc: live.current?.pageId === p.id ? live.current.doc : p.doc }));
+    const pagesNow = pagesInOrder(dataRef.current).map((p) => ({ id: p.id, doc: live.current?.pageId === p.id ? live.current.doc : p.doc }));
     const quotes = quotesOnFilePage(pagesNow, b.id, page, dataRef.current.books.length === 1);
     if (quotes.length > 0) {
       const key = `travel-q:${b.id}:${page}`;
@@ -522,6 +534,13 @@ export default function App() {
 
   const saveLabel = saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : saveState === "error" ? "Not saved" : "";
 
+  const bannerEl = banner.length > 0 && (
+    <div className="banner" role="alert">
+      <div style={{ flex: 1 }}>{banner.map((b, i) => <p key={i}>{b}</p>)}</div>
+      <button className="btn" onClick={() => setBanner([])}>Dismiss</button>
+    </div>
+  );
+
   return (
     <div className="app" aria-busy={!!busy}>
       <NotebookTree
@@ -547,6 +566,7 @@ export default function App() {
 
       {!session ? (
         <main className="col welcome" style={{ gridColumn: "2 / 5" }}>
+          {bannerEl}
           <h2>PDF notes</h2>
           <p>Start a notebook for a course, or open one you made earlier.</p>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 8 }}>
@@ -594,12 +614,7 @@ export default function App() {
           )}
 
           <div className="notes-cell">
-            {banner.length > 0 && (
-                <div className="banner" role="alert">
-                  <div style={{ flex: 1 }}>{banner.map((b, i) => <p key={i}>{b}</p>)}</div>
-                  <button className="btn" onClick={() => setBanner([])}>Dismiss</button>
-                </div>
-            )}
+            {bannerEl}
               <NotesPane
                 ref={notesRef}
                 tabs={tabs}
@@ -614,7 +629,7 @@ export default function App() {
                 onSelect={(id) => void openPage(id)}
                 onClose={(id) => void closePage(id)}
                 onNew={newNote}
-                onJump={(id) => pdfRef.current?.toHighlight(id)}
+                onJump={(id) => { const h = dataRef.current.highlights.find((x) => x.id === id); if (h) void goToHighlightPage(h); }}
                 onTagJump={(t) => void jumpToTag(t)}
                 onChange={(doc) => { if (activePageRef.current) { live.current = { pageId: activePageRef.current, doc }; scheduleSave(); } }}
               />

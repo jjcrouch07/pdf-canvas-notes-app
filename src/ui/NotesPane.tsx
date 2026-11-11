@@ -47,7 +47,7 @@ export function NotesPane(props: Props) {
       noteExtensions(
         { onJump: (id) => latest.current.onJump(id), labelOf: (page, bookId) => latest.current.labelFor(bookId, page) },
         { onJump: (t) => latest.current.onTagJump(t), labelOf: (page, bookId) => latest.current.labelFor(bookId, page) },
-        { getBook: () => latest.current.getBook(), labelOf: (page) => String(page) },
+        { getBook: () => latest.current.getBook(), labelOf: (page) => latest.current.labelFor(latest.current.getBook()?.bookId ?? null, page) },
       ),
     [],
   );

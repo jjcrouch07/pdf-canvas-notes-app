@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { findQuotes, findQuotesAcross, nextQuoteIndex, quotesOnFilePage, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
+import { findQuotes, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
 
 const quote = (id: string | null, page: number, text = "t", bookId: string | null = null): JSONContent => ({
   type: "highlightQuote", attrs: { highlightId: id, page, text, bookId },
@@ -117,5 +117,25 @@ describe("quotesOnFilePage", () => {
   });
   it("returns [] for a page with no quotes", () => {
     expect(quotesOnFilePage(pages, "b1", 1)).toEqual([]);
+  });
+});
+
+describe("cycling through quotes of one highlight (stable order)", () => {
+  const pages = [
+    { id: "pA", doc: doc(quote("a", 1), quote("a", 2)) },
+    { id: "pB", doc: doc(quote("a", 3)) },
+  ];
+  const spots = findQuotesAcross(pages, "a", null);
+  it("starts on the current page, then walks the same order without repeating or skipping", () => {
+    const start = firstSpotOnPage(spots, "pB");
+    expect(start).toBe(2);
+    const seen = [start];
+    for (let i = 0; i < 3; i++) seen.push(nextQuoteIndex(spots.length, seen[seen.length - 1]));
+    expect(seen).toEqual([2, 0, 1, 2]);
+  });
+  it("starts at the first spot when the current page has none, or there is no current page", () => {
+    expect(firstSpotOnPage(spots, "other")).toBe(0);
+    expect(firstSpotOnPage(spots, null)).toBe(0);
+    expect(firstSpotOnPage([], "pA")).toBe(-1);
   });
 });

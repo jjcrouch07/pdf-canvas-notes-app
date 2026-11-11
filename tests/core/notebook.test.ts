@@ -143,3 +143,32 @@ describe("textbookPath", () => {
     expect(textbookPath(book)).toBe("textbooks/cell.pdf");
   });
 });
+
+describe("loading files with missing fields", () => {
+  const file = (o: object) => JSON.stringify({ version: 2, ...o });
+  it("treats a section without pageIds and a book without manualEntries as empty lists", async () => {
+    const { fs } = memFs({
+      "notes.json": file({
+        books: [{ id: "b1", file: "c.pdf", title: "C", pageOffset: null }],
+        sections: [{ id: "s1", title: "Lectures" }],
+        pages: {},
+      }),
+    });
+    const { data, warnings } = await loadNotebook(fs);
+    expect(data.sections[0].pageIds).toEqual([]);
+    expect(data.books[0].manualEntries).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
+  it("gives a page with no document an empty one and says so", async () => {
+    const { fs } = memFs({ "notes.json": file({ books: [], sections: [], pages: { p1: { id: "p1", title: "T", created: 1 } } }) });
+    const { data, warnings } = await loadNotebook(fs);
+    expect(data.pages.p1.doc).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
+    expect(warnings).toHaveLength(1);
+  });
+  it("drops highlights that are not objects with a book id, page and text, and says so", async () => {
+    const { fs } = memFs({ "annotations.json": file({ highlights: [{ id: "h1", bookId: "b1", page: 1, text: "ok", rects: [], created: 1 }, { id: "bad" }, 5] }) });
+    const { data, warnings } = await loadNotebook(fs);
+    expect(data.highlights.map((h) => h.id)).toEqual(["h1"]);
+    expect(warnings).toHaveLength(1);
+  });
+});

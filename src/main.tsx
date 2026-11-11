@@ -5,10 +5,13 @@ import "@fontsource/jetbrains-mono/700.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./ui/App";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import "./styles.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

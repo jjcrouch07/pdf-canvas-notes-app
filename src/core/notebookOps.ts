@@ -40,7 +40,7 @@ export function addPage(data: NotebookData, sectionId: string | null, title = "U
   let next = data;
   if (next.sections.length === 0) next = addSection(next, "Notes").data;
   const target = next.sections.find((s) => s.id === sectionId) ?? next.sections[0];
-  const page: NotePage = { id: newId(), title, created: now, doc: EMPTY_DOC() };
+  const page: NotePage = { id: newId(), title, created: now, doc: EMPTY_DOC(), autoTitle: true };
   return {
     data: {
       ...next,
@@ -75,6 +75,13 @@ export function pageTitleFromDoc(doc: JSONContent): string | null {
     if (t) return t.slice(0, 60);
   }
   return null;
+}
+
+/** While a page is auto-titled (it has not been renamed), its title follows the first line of text. */
+export function applyAutoTitle(page: NotePage, doc: JSONContent): NotePage {
+  if (page.autoTitle !== true) return page;
+  const title = pageTitleFromDoc(doc);
+  return title && title !== page.title ? { ...page, title } : page;
 }
 
 /** Removes the highlight and unlinks its quotes on every page; the quotes keep their text and page. */

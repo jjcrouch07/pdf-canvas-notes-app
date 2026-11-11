@@ -72,3 +72,13 @@ export function quotesOnFilePage(pages: NotePageDoc[], bookId: string, filePage:
   }
   return spots;
 }
+
+/**
+ * Where to start cycling through `spots` (from findQuotesAcross with no current page, so the order stays
+ * the same on every click): the first spot on the current page, else the first spot. -1 when there are none.
+ */
+export function firstSpotOnPage(spots: QuoteSpot[], currentPageId: string | null): number {
+  if (spots.length === 0) return -1;
+  const at = currentPageId === null ? -1 : spots.findIndex((s) => s.pageId === currentPageId);
+  return at >= 0 ? at : 0;
+}

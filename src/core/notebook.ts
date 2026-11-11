@@ -72,13 +72,26 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
     const { books, sections, pages } = notes.value;
     if (!Array.isArray(books) || !Array.isArray(sections) || !isObject(pages)) warnings.push(await quarantine(fs, NOTES));
     else {
-      data.books = books as Textbook[];
-      data.pages = pages as Record<string, NotePage>;
+      data.books = (books as Partial<Textbook>[]).filter(isObject).map((b) => ({
+        ...b,
+        manualEntries: Array.isArray(b.manualEntries) ? b.manualEntries : [],
+        pageOffset: typeof b.pageOffset === "number" ? b.pageOffset : null,
+      })) as Textbook[];
+      let noDoc = 0;
+      data.pages = Object.fromEntries(
+        Object.entries(pages as Record<string, NotePage>).map(([id, page]) => {
+          if (isObject(page) && isObject(page.doc)) return [id, page];
+          noDoc++;
+          return [id, { ...(isObject(page) ? page : { id, title: "Untitled", created: 0 }), doc: { type: "doc", content: [{ type: "paragraph" }] } }];
+        }),
+      ) as Record<string, NotePage>;
+      if (noDoc > 0) warnings.push(`${noDoc} note${noDoc === 1 ? " had" : "s had"} no readable content and ${noDoc === 1 ? "was" : "were"} opened empty.`);
       let dropped = 0;
-      data.sections = (sections as NoteSection[]).map((s) => {
-        const pageIds = s.pageIds.filter((id) => id in data.pages);
-        dropped += s.pageIds.length - pageIds.length;
-        return { ...s, pageIds };
+      data.sections = (sections as Partial<NoteSection>[]).filter(isObject).map((s) => {
+        const listed = Array.isArray(s.pageIds) ? s.pageIds : [];
+        const pageIds = listed.filter((id) => id in data.pages);
+        dropped += listed.length - pageIds.length;
+        return { ...s, pageIds } as NoteSection;
       });
       if (dropped > 0) warnings.push(`${dropped} page${dropped === 1 ? "" : "s"} listed in a section could not be found and ${dropped === 1 ? "was" : "were"} left out.`);
     }
@@ -90,7 +103,12 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
   else if (ann.state === "newer") warnings.push(`${ANNOTATIONS} is from a newer version of this app, so it was not loaded and will not be changed.`);
   else if (ann.state === "ok") {
     if (!Array.isArray(ann.value.highlights)) warnings.push(await quarantine(fs, ANNOTATIONS));
-    else data.highlights = ann.value.highlights as Highlight[];
+    else {
+      const all = ann.value.highlights as unknown[];
+      const good = all.filter((h): h is Highlight => isObject(h) && typeof h.id === "string" && typeof h.bookId === "string" && typeof h.page === "number" && typeof h.text === "string" && Array.isArray(h.rects));
+      data.highlights = good;
+      if (good.length < all.length) warnings.push(`${all.length - good.length} highlight${all.length - good.length === 1 ? "" : "s"} in ${ANNOTATIONS} could not be read and ${all.length - good.length === 1 ? "was" : "were"} left out.`);
+    }
   }
 
   return { data, warnings };

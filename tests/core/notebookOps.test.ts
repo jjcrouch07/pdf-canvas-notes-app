@@ -1,7 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import {
-  addManualEntry, addPage, addSection, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
+  addManualEntry, addPage, applyAutoTitle, addSection, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
   setBookOffset, uniqueFileName, updatePageDoc,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
@@ -109,5 +109,23 @@ describe("book settings", () => {
   it("adds a manual contents entry to one book", () => {
     const out = addManualEntry(data, book.id, { title: "Intro", page: 1 });
     expect(out.books[0].manualEntries).toEqual([{ title: "Intro", page: 1 }]);
+  });
+});
+
+describe("auto titles", () => {
+  it("marks a new page as auto-titled", () => {
+    expect(addPage(emptyNotebook(), null).page.autoTitle).toBe(true);
+  });
+  it("keeps following the first line while the page is auto-titled", () => {
+    const { page } = addPage(emptyNotebook(), null);
+    const hel = applyAutoTitle(page, doc({ type: "paragraph", content: [{ type: "text", text: "Hel" }] }));
+    expect(hel.title).toBe("Hel");
+    const full = applyAutoTitle(hel, doc({ type: "paragraph", content: [{ type: "text", text: "Hello world" }] }));
+    expect(full.title).toBe("Hello world");
+  });
+  it("keeps Untitled for an empty page and leaves a page that is not auto-titled alone", () => {
+    const { page } = addPage(emptyNotebook(), null);
+    expect(applyAutoTitle(page, doc({ type: "paragraph" })).title).toBe("Untitled");
+    expect(applyAutoTitle({ ...page, autoTitle: false, title: "Mine" }, doc({ type: "paragraph", content: [{ type: "text", text: "x" }] })).title).toBe("Mine");
   });
 });
