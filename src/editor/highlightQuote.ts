@@ -11,8 +11,8 @@ declare module "@tiptap/core" {
 export interface HighlightQuoteOptions {
   /** Called with the highlight id when the page pill is clicked. */
   onJump: (highlightId: string) => void;
-  /** Printed page label for a file page. */
-  labelOf: (page: number) => string;
+  /** Printed page label for a file page of the quote's textbook (null for older quotes with no book). */
+  labelOf: (page: number, bookId: string | null) => string;
 }
 
 /**
@@ -75,7 +75,7 @@ export const HighlightQuote = Node.create<HighlightQuoteOptions>({
           pill.type = "button";
           pill.className = "quote-pill";
           pill.contentEditable = "false";
-          pill.textContent = `p.${labelOf(Number(attrs.page))}`;
+          pill.textContent = `p.${labelOf(Number(attrs.page), (attrs.bookId as string | null) ?? null)}`;
           pill.addEventListener("click", (event) => {
             event.preventDefault();
             onJump(String(attrs.highlightId));

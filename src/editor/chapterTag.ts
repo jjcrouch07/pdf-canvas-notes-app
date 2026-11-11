@@ -9,10 +9,10 @@ declare module "@tiptap/core" {
 }
 
 export interface ChapterTagOptions {
-  /** Called with the cached book and file page when the chip is clicked. */
-  onJump: (target: { bookId: string; page: number }) => void;
-  /** Printed page label for a file page. */
-  labelOf: (page: number) => string;
+  /** Called with the cached book, file page and contents entry id when the chip is clicked. */
+  onJump: (target: { bookId: string; page: number; entryId: string }) => void;
+  /** Printed page label for a file page of the tag's textbook. */
+  labelOf: (page: number, bookId: string) => string;
 }
 
 /**
@@ -63,12 +63,12 @@ export const ChapterTag = Node.create<ChapterTagOptions>({
       dom.className = "chapter-tag";
       let attrs: Record<string, unknown> = initial.attrs;
       const render = () => {
-        dom.textContent = `@${attrs.title} p.${labelOf(Number(attrs.page))}`;
+        dom.textContent = `@${attrs.title} p.${labelOf(Number(attrs.page), String(attrs.bookId))}`;
       };
       render();
       dom.addEventListener("click", (event) => {
         event.preventDefault();
-        onJump({ bookId: String(attrs.bookId), page: Number(attrs.page) });
+        onJump({ bookId: String(attrs.bookId), page: Number(attrs.page), entryId: String(attrs.entryId) });
       });
       return {
         dom,

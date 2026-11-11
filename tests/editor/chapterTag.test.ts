@@ -13,7 +13,7 @@ const entries: ContentsEntry[] = [
 let editor: Editor | null = null;
 afterEach(() => { editor?.destroy(); editor = null; document.body.replaceChildren(); });
 
-const make = (opts: { entries?: ContentsEntry[]; onJump?: (p: { bookId: string; page: number }) => void; content?: object } = {}) =>
+const make = (opts: { entries?: ContentsEntry[]; onJump?: (p: { bookId: string; page: number; entryId: string }) => void; content?: object } = {}) =>
   (editor = new Editor({
     element: document.body.appendChild(document.createElement("div")),
     extensions: noteExtensions({}, { onJump: opts.onJump ?? (() => {}), labelOf: (p) => String(p) }, {
@@ -44,7 +44,7 @@ describe("chapterTag node", () => {
     const chip = e.view.dom.querySelector<HTMLElement>(".chapter-tag");
     expect(chip?.textContent).toContain("Receptor kinases");
     chip!.click();
-    expect(onJump).toHaveBeenCalledWith({ bookId: "b1", page: 4 });
+    expect(onJump).toHaveBeenCalledWith({ bookId: "b1", page: 4, entryId: "x" });
   });
 });
 
@@ -62,7 +62,7 @@ describe("@ menu", () => {
   const type = (e: Editor, s: string) => {
     for (const ch of s) {
       const { from, to } = e.state.selection;
-      const handled = e.view.someProp("handleTextInput", (f) => f(e.view, from, to, ch));
+      const handled = e.view.someProp("handleTextInput", (f) => f(e.view, from, to, ch, () => e.state.tr.insertText(ch, from, to)));
       if (!handled) e.view.dispatch(e.state.tr.insertText(ch, from, to));
     }
   };

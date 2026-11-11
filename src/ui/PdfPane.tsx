@@ -29,10 +29,14 @@ interface Props {
   onPageClick: (page: number, p: { x: number; y: number }) => void;
   onHighlightClick: (id: string) => void;
   onPageChange: (page: number) => void;
+  /** 1 = fit the column; the column's zoom buttons change it. */
+  zoom?: number;
+  /** Scroll here once the first layout is ready (opening a textbook from a chapter tag). */
+  initialPage?: number;
   ref?: Ref<PdfPaneHandle>;
 }
 
-export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPageClick, onHighlightClick, onPageChange, ref }: Props) {
+export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPageClick, onHighlightClick, onPageChange, zoom = 1, initialPage, ref }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [ratio, setRatio] = useState(1.3);
@@ -42,12 +46,21 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const measure = () => setWidth(Math.max(200, el.clientWidth - 32));
+    const measure = () => setWidth(Math.max(200, (el.clientWidth - 32) * zoom));
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [zoom]);
+
+  const startPage = useRef(initialPage);
+  useEffect(() => {
+    if (width > 0 && startPage.current) {
+      const n = startPage.current;
+      startPage.current = undefined;
+      setTimeout(() => scroller.current?.querySelector<HTMLElement>(`[data-page="${n}"]`)?.scrollIntoView({ block: "start" }), 120);
+    }
+  }, [width]);
 
   useEffect(() => {
     let cancelled = false;
