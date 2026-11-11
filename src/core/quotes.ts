@@ -47,16 +47,28 @@ export function nextQuoteIndex(count: number, last: number | null): number {
   return last === null ? 0 : (last + 1) % count;
 }
 
-/** Finds where a highlight is quoted: the preferred chapter first, then any other. */
-export function locateQuotes(
-  notes: Record<string, JSONContent>,
-  id: string,
-  preferredKey?: number,
-): { key: number; indices: number[] } | null {
-  const keys = Object.keys(notes).sort((a, b) => (Number(a) === preferredKey ? -1 : Number(b) === preferredKey ? 1 : Number(a) - Number(b)));
-  for (const k of keys) {
-    const indices = findQuotes(notes[k], id);
-    if (indices.length) return { key: Number(k), indices };
+export interface QuoteSpot { pageId: string; index: number }
+
+type NotePageDoc = { id: string; doc: JSONContent };
+
+/** Where a highlight is quoted across note pages: the current page first, then page order. `index` is the quote's order within its page. */
+export function findQuotesAcross(pages: NotePageDoc[], id: string, currentPageId: string | null): QuoteSpot[] {
+  const ordered = [...pages.filter((p) => p.id === currentPageId), ...pages.filter((p) => p.id !== currentPageId)];
+  return ordered.flatMap((p) => findQuotes(p.doc, id).map((index) => ({ pageId: p.id, index })));
+}
+
+/**
+ * Linked quotes for one textbook page, in page then document order. A quote made without a book
+ * (older quotes) counts only when `allowUnknownBook` is set, which the caller does for a notebook with one textbook.
+ */
+export function quotesOnFilePage(pages: NotePageDoc[], bookId: string, filePage: number, allowUnknownBook = false): QuoteSpot[] {
+  const spots: QuoteSpot[] = [];
+  for (const p of pages) {
+    quotes(p.doc).forEach((q, index) => {
+      const book = (q.attrs?.bookId as string | null | undefined) ?? null;
+      const rightBook = book === bookId || (book === null && allowUnknownBook);
+      if (rightBook && q.attrs?.page === filePage && typeof q.attrs.highlightId === "string") spots.push({ pageId: p.id, index });
+    });
   }
-  return null;
+  return spots;
 }

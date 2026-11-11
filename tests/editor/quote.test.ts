@@ -17,9 +17,21 @@ describe("highlightQuote node", () => {
     expect(JSON.stringify(e.getJSON())).toContain('"highlightId":"h1"');
   });
   it("round-trips through JSON", () => {
-    const content = { type: "doc", content: [{ type: "highlightQuote", attrs: { highlightId: "h1", text: "x", page: 3 } }] };
+    const content = { type: "doc", content: [{ type: "highlightQuote", attrs: { highlightId: "h1", text: "x", page: 3, bookId: null } }] };
     const e = make(content);
     expect(e.getJSON().content?.[0]).toEqual(content.content[0]);
+  });
+  it("keeps the book id when inserted and when round-tripped", () => {
+    const e = make();
+    e.commands.insertHighlightQuote({ highlightId: "h1", text: "x", page: 3, bookId: "b1" });
+    const json = e.getJSON();
+    expect(json.content?.[0].attrs?.bookId).toBe("b1");
+    e.commands.setContent(json);
+    expect(e.getJSON()).toEqual(json);
+  });
+  it("defaults the book id to null for older quotes", () => {
+    const e = make({ type: "doc", content: [{ type: "highlightQuote", attrs: { highlightId: "h1", text: "x", page: 3 } }] });
+    expect(e.getJSON().content?.[0].attrs?.bookId).toBeNull();
   });
   it("shows a page pill only while the highlight still exists", () => {
     const e = make({ type: "doc", content: [

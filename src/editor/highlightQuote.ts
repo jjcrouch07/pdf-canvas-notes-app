@@ -3,7 +3,7 @@ import { mergeAttributes, Node } from "@tiptap/core";
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     highlightQuote: {
-      insertHighlightQuote: (attrs: { highlightId: string; text: string; page: number }) => ReturnType;
+      insertHighlightQuote: (attrs: { highlightId: string; text: string; page: number; bookId?: string | null }) => ReturnType;
     };
   }
 }
@@ -40,6 +40,11 @@ export const HighlightQuote = Node.create<HighlightQuoteOptions>({
         default: "",
         parseHTML: (el: HTMLElement) => el.getAttribute("data-text") ?? el.textContent ?? "",
         renderHTML: (a: Record<string, unknown>) => ({ "data-text": a.text }),
+      },
+      bookId: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-book-id"),
+        renderHTML: (a: Record<string, unknown>) => (a.bookId ? { "data-book-id": a.bookId } : {}),
       },
       page: {
         default: 1,

@@ -1,9 +1,9 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { findQuotes, locateQuotes, nextQuoteIndex, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
+import { findQuotes, findQuotesAcross, nextQuoteIndex, quotesOnFilePage, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
 
-const quote = (id: string | null, page: number, text = "t"): JSONContent => ({
-  type: "highlightQuote", attrs: { highlightId: id, page, text },
+const quote = (id: string | null, page: number, text = "t", bookId: string | null = null): JSONContent => ({
+  type: "highlightQuote", attrs: { highlightId: id, page, text, bookId },
 });
 const para = (t: string): JSONContent => ({ type: "paragraph", content: [{ type: "text", text: t }] });
 const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
@@ -35,8 +35,8 @@ describe("unlinkHighlight", () => {
   it("nulls the id on every matching quote but keeps text and page", () => {
     const d = doc(quote("a", 1, "kept"), quote("b", 2), quote("a", 3, "also"));
     const out = unlinkHighlight(d, "a");
-    expect(out.content?.[0].attrs).toEqual({ highlightId: null, page: 1, text: "kept" });
-    expect(out.content?.[2].attrs).toEqual({ highlightId: null, page: 3, text: "also" });
+    expect(out.content?.[0].attrs).toEqual({ highlightId: null, page: 1, text: "kept", bookId: null });
+    expect(out.content?.[2].attrs).toEqual({ highlightId: null, page: 3, text: "also", bookId: null });
     expect(out.content?.[1].attrs?.highlightId).toBe("b");
   });
   it("does not modify its input", () => {
@@ -62,19 +62,60 @@ describe("nextQuoteIndex", () => {
   });
 });
 
-describe("locateQuotes", () => {
-  const notes = {
-    "1": doc(quote("a", 1), para("x")),
-    "20": doc(quote("b", 22), quote("a", 23)),
-  };
-  it("finds the chapter holding a highlight, preferring the given chapter", () => {
-    expect(locateQuotes(notes, "a", 20)).toEqual({ key: 20, indices: [1] });
-    expect(locateQuotes(notes, "a", 1)).toEqual({ key: 1, indices: [0] });
+describe("unlinkHighlight across note pages", () => {
+  it("unlinks the highlight on every page, leaving text and page", () => {
+    const pages = [
+      { id: "p1", doc: doc(quote("a", 1, "one"), para("x")) },
+      { id: "p2", doc: doc(quote("b", 2), quote("a", 3, "two")) },
+    ];
+    const out = pages.map((p) => unlinkHighlight(p.doc, "a"));
+    expect(out[0].content?.[0].attrs).toMatchObject({ highlightId: null, page: 1, text: "one" });
+    expect(out[1].content?.[1].attrs).toMatchObject({ highlightId: null, page: 3, text: "two" });
+    expect(out[1].content?.[0].attrs?.highlightId).toBe("b");
   });
-  it("falls back to any other chapter when the preferred one has none", () => {
-    expect(locateQuotes(notes, "b", 1)).toEqual({ key: 20, indices: [0] });
+});
+
+describe("findQuotesAcross", () => {
+  const pages = [
+    { id: "p1", doc: doc(quote("a", 1), quote("b", 1)) },
+    { id: "p2", doc: doc(para("x"), quote("a", 9)) },
+    { id: "p3", doc: doc(quote("a", 4), quote("a", 5)) },
+  ];
+  it("finds the same id on several pages, current page first, then page order", () => {
+    expect(findQuotesAcross(pages, "a", "p2")).toEqual([
+      { pageId: "p2", index: 0 },
+      { pageId: "p1", index: 0 },
+      { pageId: "p3", index: 0 },
+      { pageId: "p3", index: 1 },
+    ]);
   });
-  it("returns null when it is quoted nowhere", () => {
-    expect(locateQuotes(notes, "zzz", 1)).toBeNull();
+  it("uses plain page order when there is no current page", () => {
+    expect(findQuotesAcross(pages, "a", null).map((s) => s.pageId)).toEqual(["p1", "p2", "p3", "p3"]);
+  });
+  it("returns [] when the id is quoted nowhere", () => {
+    expect(findQuotesAcross(pages, "zzz", "p1")).toEqual([]);
+  });
+});
+
+describe("quotesOnFilePage", () => {
+  const pages = [
+    { id: "p1", doc: doc(quote("a", 42, "t", "b1"), quote("b", 7, "t", "b1")) },
+    { id: "p2", doc: doc(quote("c", 42, "t", "b2"), para("x"), quote("d", 42, "t", "b1")) },
+    { id: "p3", doc: doc(quote(null, 42, "t", "b1"), quote("e", 42, "t", null)) },
+  ];
+  it("returns only quotes for that book and file page, in page then document order", () => {
+    expect(quotesOnFilePage(pages, "b1", 42)).toEqual([
+      { pageId: "p1", index: 0 },
+      { pageId: "p2", index: 1 },
+    ]);
+  });
+  it("skips unlinked quotes and, by default, quotes made without a book", () => {
+    expect(quotesOnFilePage(pages, "b1", 42).some((s) => s.pageId === "p3")).toBe(false);
+  });
+  it("counts quotes without a book when the notebook has one textbook", () => {
+    expect(quotesOnFilePage(pages, "b1", 42, true).map((s) => s.pageId)).toEqual(["p1", "p2", "p3"]);
+  });
+  it("returns [] for a page with no quotes", () => {
+    expect(quotesOnFilePage(pages, "b1", 1)).toEqual([]);
   });
 });
