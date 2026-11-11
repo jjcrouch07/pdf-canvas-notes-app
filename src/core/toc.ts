@@ -106,3 +106,15 @@ export function chapterForPage(chapters: Chapter[], filePage: number): Chapter {
   if (hit) return hit;
   return filePage < chapters[0].startPage ? chapters[0] : chapters[chapters.length - 1];
 }
+
+const hasContent = (doc: import("@tiptap/core").JSONContent): boolean =>
+  (doc.content ?? []).some((n) => (n.type !== "paragraph" ? true : (n.content?.length ?? 0) > 0));
+
+/** Note keys that no longer match any chapter (after a TOC level change) but still hold content. */
+export function orphanNoteKeys(chapters: Chapter[], notes: Record<string, import("@tiptap/core").JSONContent>): number[] {
+  const live = new Set(chapters.map((c) => String(c.key)));
+  return Object.entries(notes)
+    .filter(([k, doc]) => !live.has(k) && hasContent(doc))
+    .map(([k]) => Number(k))
+    .sort((a, b) => a - b);
+}

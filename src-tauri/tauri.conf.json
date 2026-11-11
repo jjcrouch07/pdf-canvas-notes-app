@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "pdfnotes",
+  "productName": "PDF Notes",
   "version": "0.1.0",
   "identifier": "com.pdfnotes.app",
   "build": {
@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "pdfnotes",
-        "width": 800,
-        "height": 600
+        "title": "PDF Notes",
+        "width": 1400,
+        "height": 900
       }
     ],
     "security": {

@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { findQuotes, nextQuoteIndex, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
+import { findQuotes, locateQuotes, nextQuoteIndex, quotesOnPage, unlinkHighlight } from "../../src/core/quotes";
 
 const quote = (id: string | null, page: number, text = "t"): JSONContent => ({
   type: "highlightQuote", attrs: { highlightId: id, page, text },
@@ -59,5 +59,22 @@ describe("nextQuoteIndex", () => {
   it("returns -1 when there are no matches", () => {
     expect(nextQuoteIndex(0, null)).toBe(-1);
     expect(nextQuoteIndex(0, 3)).toBe(-1);
+  });
+});
+
+describe("locateQuotes", () => {
+  const notes = {
+    "1": doc(quote("a", 1), para("x")),
+    "20": doc(quote("b", 22), quote("a", 23)),
+  };
+  it("finds the chapter holding a highlight, preferring the given chapter", () => {
+    expect(locateQuotes(notes, "a", 20)).toEqual({ key: 20, indices: [1] });
+    expect(locateQuotes(notes, "a", 1)).toEqual({ key: 1, indices: [0] });
+  });
+  it("falls back to any other chapter when the preferred one has none", () => {
+    expect(locateQuotes(notes, "b", 1)).toEqual({ key: 20, indices: [0] });
+  });
+  it("returns null when it is quoted nowhere", () => {
+    expect(locateQuotes(notes, "zzz", 1)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildChapters, chapterForPage, defaultChapterLevel, resolveOutline, tocLevels,
+  buildChapters, chapterForPage, defaultChapterLevel, orphanNoteKeys, resolveOutline, tocLevels,
   type OutlineSource, type TocEntry,
 } from "../../src/core/toc";
 
@@ -100,5 +100,18 @@ describe("resolveOutline", () => {
       getPageIndex: async () => 0,
     };
     expect(await resolveOutline(doc)).toEqual([]);
+  });
+});
+
+describe("orphanNoteKeys", () => {
+  const text = (t: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] });
+  const chapters = build([e("One", 10, 0), e("Two", 40, 0)]);
+  it("lists note keys that no longer match a chapter, when they have content", () => {
+    const notes = { "10": text("kept"), "20": text("orphaned"), "5": text("also orphaned") };
+    expect(orphanNoteKeys(chapters, notes)).toEqual([5, 20]);
+  });
+  it("ignores empty documents and keys that still match", () => {
+    const notes = { "10": text("kept"), "20": { type: "doc", content: [{ type: "paragraph" }] } };
+    expect(orphanNoteKeys(chapters, notes)).toEqual([]);
   });
 });

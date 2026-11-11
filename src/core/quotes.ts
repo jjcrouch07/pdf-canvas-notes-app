@@ -46,3 +46,17 @@ export function nextQuoteIndex(count: number, last: number | null): number {
   if (count <= 0) return -1;
   return last === null ? 0 : (last + 1) % count;
 }
+
+/** Finds where a highlight is quoted: the preferred chapter first, then any other. */
+export function locateQuotes(
+  notes: Record<string, JSONContent>,
+  id: string,
+  preferredKey?: number,
+): { key: number; indices: number[] } | null {
+  const keys = Object.keys(notes).sort((a, b) => (Number(a) === preferredKey ? -1 : Number(b) === preferredKey ? 1 : Number(a) - Number(b)));
+  for (const k of keys) {
+    const indices = findQuotes(notes[k], id);
+    if (indices.length) return { key: Number(k), indices };
+  }
+  return null;
+}
