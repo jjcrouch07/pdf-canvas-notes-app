@@ -1,76 +1,78 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildChapters, chapterForPage, defaultChapterLevel, orphanNoteKeys, resolveOutline, tocLevels,
-  type OutlineSource, type TocEntry,
-} from "../../src/core/toc";
+import { contentsEntries, entryChain, filterEntries, resolveOutline, type OutlineSource, type TocEntry } from "../../src/core/toc";
 
 const e = (title: string, page: number | null, level: number, hasChildren = false): TocEntry =>
   ({ title, page, level, hasChildren });
-const build = (entries: TocEntry[], level: number | null = null, manual: { title: string; page: number }[] = []) =>
-  buildChapters({ entries, level, manual, pageCount: 120 });
-const spans = (cs: ReturnType<typeof build>) => cs.map((c) => [c.title, c.startPage, c.endPage]);
 
-describe("buildChapters", () => {
-  it("makes chapters from a flat outline and adds front matter before the first one", () => {
-    const cs = build([e("One", 10, 0), e("Two", 40, 0), e("Three", 80, 0)]);
-    expect(spans(cs)).toEqual([["Front matter", 1, 9], ["One", 10, 39], ["Two", 40, 79], ["Three", 80, 120]]);
-    expect(cs.map((c) => c.key)).toEqual([1, 10, 40, 80]);
+const outline = [e("4 Receptor kinases", 4, 0, true), e("4.1 Structure", 4, 1), e("4.2 Activation", 5, 1)];
+
+describe("contentsEntries", () => {
+  it("keeps outline order and gives each entry its page and level", () => {
+    const list = contentsEntries(outline, []);
+    expect(list.map((c) => [c.title, c.page, c.level])).toEqual([
+      ["4 Receptor kinases", 4, 0], ["4.1 Structure", 4, 1], ["4.2 Activation", 5, 1],
+    ]);
   });
 
-  it("uses the chapters inside Parts when every top-level entry is a Part", () => {
-    const entries = [
-      e("Part I", 10, 0, true), e("Ch 1", 12, 1), e("Ch 2", 30, 1),
-      e("Part II", 50, 0, true), e("Ch 3", 52, 1),
-    ];
-    expect(defaultChapterLevel(entries)).toBe(1);
-    expect(build(entries).map((c) => c.title)).toEqual(["Front matter", "Ch 1", "Ch 2", "Ch 3"]);
+  it("drops entries whose page could not be resolved", () => {
+    expect(contentsEntries([e("Broken", null, 0), e("One", 1, 0)], []).map((c) => c.title)).toEqual(["One"]);
   });
 
-  it("keeps level 0 when a top-level entry such as a Preface has no children", () => {
-    const entries = [e("Preface", 5, 0), e("Part I", 10, 0, true), e("Ch 1", 12, 1)];
-    expect(defaultChapterLevel(entries)).toBe(0);
+  it("collapses an exact duplicate (same title and page) to the first", () => {
+    const list = contentsEntries([e("One", 3, 0), e("One", 3, 0), e("One", 4, 0)], []);
+    expect(list.map((c) => c.page)).toEqual([3, 4]);
   });
 
-  it("honours an explicit level", () => {
-    const entries = [e("Part I", 10, 0, true), e("Ch 1", 12, 1)];
-    expect(build(entries, 0).map((c) => c.title)).toEqual(["Front matter", "Part I"]);
+  it("gives entries with the same page and title slug ids ending :0 and :1", () => {
+    const list = contentsEntries([e("Intro!", 2, 0), e("Intro?", 2, 0)], []);
+    expect(list[0].id).toMatch(/^2:intro:0$/);
+    expect(list[1].id).toMatch(/^2:intro:1$/);
   });
 
-  it("falls back to the default level when the saved level has no entries", () => {
-    expect(build([e("One", 10, 0)], 5).map((c) => c.title)).toEqual(["Front matter", "One"]);
+  it("gives stable ids built from page, slug and count", () => {
+    const list = contentsEntries(outline, []);
+    expect(list.map((c) => c.id)).toEqual(["4:4-receptor-kinases:0", "4:4-1-structure:0", "5:4-2-activation:0"]);
+    expect(contentsEntries(outline, []).map((c) => c.id)).toEqual(list.map((c) => c.id));
   });
 
-  it("drops entries whose page could not be resolved and collapses duplicate pages", () => {
-    const cs = build([e("Broken", null, 0), e("One", 1, 0), e("Also one", 1, 0), e("Two", 30, 0)]);
-    expect(spans(cs)).toEqual([["One", 1, 29], ["Two", 30, 120]]);
-  });
-
-  it("gives one Notes chapter when there is no usable outline", () => {
-    expect(spans(build([]))).toEqual([["Notes", 1, 120]]);
-    expect(spans(build([e("Broken", null, 0)]))).toEqual([["Notes", 1, 120]]);
-  });
-
-  it("uses manual chapters when there is no outline", () => {
-    const cs = build([], null, [{ title: "B", page: 30 }, { title: "A", page: 1 }]);
-    expect(spans(cs)).toEqual([["A", 1, 29], ["B", 30, 120]]);
+  it("merges manual entries at level 0 in page order and works with an empty outline", () => {
+    const manual = [{ title: "Appendix", page: 9 }, { title: "Intro", page: 1 }];
+    expect(contentsEntries([], manual).map((c) => [c.title, c.page, c.level])).toEqual([["Intro", 1, 0], ["Appendix", 9, 0]]);
+    const merged = contentsEntries(outline, manual);
+    expect(merged.map((c) => c.title)).toEqual(["Intro", "4 Receptor kinases", "4.1 Structure", "4.2 Activation", "Appendix"]);
   });
 });
 
-describe("chapterForPage", () => {
-  const cs = build([e("One", 10, 0), e("Two", 40, 0)]);
-  it("returns the chapter containing the page", () => {
-    expect(chapterForPage(cs, 1).title).toBe("Front matter");
-    expect(chapterForPage(cs, 39).title).toBe("One");
-    expect(chapterForPage(cs, 40).title).toBe("Two");
+describe("entryChain", () => {
+  const entries = contentsEntries(outline, []);
+  it("returns the deepest entry first, then its ancestors", () => {
+    expect(entryChain(entries, 5).map((c) => c.title)).toEqual(["4.2 Activation", "4 Receptor kinases"]);
   });
-  it("returns the last chapter for the last page", () => {
-    expect(chapterForPage(cs, 120).title).toBe("Two");
+  it("lets the later entry on the same page win", () => {
+    expect(entryChain(entries, 4).map((c) => c.title)).toEqual(["4.1 Structure", "4 Receptor kinases"]);
+  });
+  it("returns [] before the first entry", () => {
+    expect(entryChain(entries, 3)).toEqual([]);
+  });
+  it("stays on the last entry for pages after it", () => {
+    expect(entryChain(entries, 99)[0].title).toBe("4.2 Activation");
+  });
+  it("returns [] for an empty list", () => {
+    expect(entryChain([], 5)).toEqual([]);
   });
 });
 
-describe("tocLevels", () => {
-  it("lists levels that have a resolvable entry, shallowest first", () => {
-    expect(tocLevels([e("a", 1, 1), e("b", 2, 0), e("c", null, 2)])).toEqual([0, 1]);
+describe("filterEntries", () => {
+  const list = contentsEntries([e("Ligands and receptors", 2, 0), e("Receptor kinases", 4, 0), e("Disease", 14, 0)], []);
+  it("ranks titles that start with the query before other matches", () => {
+    expect(filterEntries(list, "rec").map((c) => c.title)).toEqual(["Receptor kinases", "Ligands and receptors"]);
+  });
+  it("matches case-insensitively", () => {
+    expect(filterEntries(list, "DISEASE").map((c) => c.title)).toEqual(["Disease"]);
+  });
+  it("returns everything for an empty query and [] for no match", () => {
+    expect(filterEntries(list, "")).toEqual(list);
+    expect(filterEntries(list, "zzz")).toEqual([]);
   });
 });
 
@@ -100,18 +102,5 @@ describe("resolveOutline", () => {
       getPageIndex: async () => 0,
     };
     expect(await resolveOutline(doc)).toEqual([]);
-  });
-});
-
-describe("orphanNoteKeys", () => {
-  const text = (t: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] });
-  const chapters = build([e("One", 10, 0), e("Two", 40, 0)]);
-  it("lists note keys that no longer match a chapter, when they have content", () => {
-    const notes = { "10": text("kept"), "20": text("orphaned"), "5": text("also orphaned") };
-    expect(orphanNoteKeys(chapters, notes)).toEqual([5, 20]);
-  });
-  it("ignores empty documents and keys that still match", () => {
-    const notes = { "10": text("kept"), "20": { type: "doc", content: [{ type: "paragraph" }] } };
-    expect(orphanNoteKeys(chapters, notes)).toEqual([]);
   });
 });

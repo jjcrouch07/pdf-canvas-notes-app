@@ -1,8 +1,9 @@
-import type { Chapter, Settings } from "./types";
+import type { ManualEntry } from "./types";
 
 /**
- * Table of contents to chapters. resolveOutline/tocLevels are ported from the Obsidian
- * plugin's toc-sections.ts; the chapter rules come from the design spec.
+ * Table of contents to contents entries. resolveOutline is ported from the Obsidian
+ * plugin's toc-sections.ts. Entries are what `@` chapter tags point at; there are no
+ * chapter documents (the owner writes their own note pages).
  */
 
 export interface TocEntry {
@@ -54,67 +55,63 @@ export async function resolveOutline(doc: OutlineSource): Promise<TocEntry[]> {
   return entries;
 }
 
-type Placed = TocEntry & { page: number };
-const placed = (entries: TocEntry[]): Placed[] => entries.filter((x): x is Placed => x.page !== null);
+/** `page` is the 1-based file page. */
+export interface ContentsEntry { id: string; title: string; page: number; level: number }
 
-export function tocLevels(entries: TocEntry[]): number[] {
-  return Array.from(new Set(placed(entries).map((x) => x.level))).sort((a, b) => a - b);
-}
+const slug = (title: string): string =>
+  title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
-/** Level 0, unless every top-level entry is a "Part" wrapper, then level 1. */
-export function defaultChapterLevel(entries: TocEntry[]): number {
-  const all = placed(entries);
-  const top = all.filter((x) => x.level === 0);
-  return top.length > 0 && top.every((x) => x.hasChildren) && all.some((x) => x.level === 1) ? 1 : 0;
-}
-
-function starts(entries: TocEntry[], level: number, pageCount: number): { title: string; page: number }[] {
-  return placed(entries)
-    .filter((x) => x.level === level && x.page >= 1 && x.page <= pageCount)
-    .sort((a, b) => a.page - b.page)
-    .map((x) => ({ title: x.title, page: x.page }));
-}
-
-export function buildChapters(i: {
-  entries: TocEntry[];
-  level: number | null;
-  manual: Settings["manualChapters"];
-  pageCount: number;
-}): Chapter[] {
-  const wanted = i.level ?? defaultChapterLevel(i.entries);
-  let picks = starts(i.entries, wanted, i.pageCount);
-  if (picks.length === 0) picks = starts(i.entries, defaultChapterLevel(i.entries), i.pageCount);
-  if (picks.length === 0) {
-    picks = i.manual
-      .filter((m) => m.page >= 1 && m.page <= i.pageCount)
-      .sort((a, b) => a.page - b.page);
+/**
+ * Outline entries (unresolved ones dropped) merged with manual entries, which sit at level 0
+ * in page order. Exact duplicates (same title and page) collapse to the first. Ids are
+ * `<page>:<slug>:<n>`, n counting earlier entries with the same page and slug.
+ */
+export function contentsEntries(entries: TocEntry[], manual: ManualEntry[]): ContentsEntry[] {
+  const list: { title: string; page: number; level: number }[] = [];
+  for (const x of entries) if (x.page !== null) list.push({ title: x.title, page: x.page, level: x.level });
+  for (const m of [...manual].sort((a, b) => a.page - b.page)) {
+    const at = list.findIndex((x) => x.page > m.page);
+    list.splice(at === -1 ? list.length : at, 0, { title: m.title, page: m.page, level: 0 });
   }
-  const seen = new Set<number>();
-  picks = picks.filter((p) => (seen.has(p.page) ? false : (seen.add(p.page), true)));
-  if (picks.length === 0) picks = [{ title: "Notes", page: 1 }];
-  else if (picks[0].page > 1) picks = [{ title: "Front matter", page: 1 }, ...picks];
-  return picks.map((p, n) => ({
-    key: p.page,
-    title: p.title,
-    startPage: p.page,
-    endPage: n + 1 < picks.length ? picks[n + 1].page - 1 : i.pageCount,
-  }));
+  const seen = new Set<string>();
+  const counts = new Map<string, number>();
+  const out: ContentsEntry[] = [];
+  for (const x of list) {
+    const dup = `${x.page}\u0000${x.title}`;
+    if (seen.has(dup)) continue;
+    seen.add(dup);
+    const key = `${x.page}:${slug(x.title)}`;
+    const n = counts.get(key) ?? 0;
+    counts.set(key, n + 1);
+    out.push({ id: `${key}:${n}`, title: x.title, page: x.page, level: x.level });
+  }
+  return out;
 }
 
-export function chapterForPage(chapters: Chapter[], filePage: number): Chapter {
-  const hit = chapters.find((c) => filePage >= c.startPage && filePage <= c.endPage);
-  if (hit) return hit;
-  return filePage < chapters[0].startPage ? chapters[0] : chapters[chapters.length - 1];
+/**
+ * The entry the page falls under (the last entry starting at or before it), then its ancestors:
+ * deepest first. [] before the first entry.
+ */
+export function entryChain(entries: ContentsEntry[], filePage: number): ContentsEntry[] {
+  let at = -1;
+  for (let i = 0; i < entries.length; i++) if (entries[i].page <= filePage) at = i;
+  if (at === -1) return [];
+  const chain = [entries[at]];
+  let level = entries[at].level;
+  for (let i = at - 1; i >= 0 && level > 0; i--) {
+    if (entries[i].level < level) {
+      chain.push(entries[i]);
+      level = entries[i].level;
+    }
+  }
+  return chain;
 }
 
-const hasContent = (doc: import("@tiptap/core").JSONContent): boolean =>
-  (doc.content ?? []).some((n) => (n.type !== "paragraph" ? true : (n.content?.length ?? 0) > 0));
-
-/** Note keys that no longer match any chapter (after a TOC level change) but still hold content. */
-export function orphanNoteKeys(chapters: Chapter[], notes: Record<string, import("@tiptap/core").JSONContent>): number[] {
-  const live = new Set(chapters.map((c) => String(c.key)));
-  return Object.entries(notes)
-    .filter(([k, doc]) => !live.has(k) && hasContent(doc))
-    .map(([k]) => Number(k))
-    .sort((a, b) => a - b);
+/** For the @ menu: titles starting with the query first, then other substring matches. */
+export function filterEntries(entries: ContentsEntry[], query: string): ContentsEntry[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return entries;
+  const starts = entries.filter((x) => x.title.toLowerCase().startsWith(q));
+  const rest = entries.filter((x) => !x.title.toLowerCase().startsWith(q) && x.title.toLowerCase().includes(q));
+  return [...starts, ...rest];
 }

@@ -27,6 +27,3 @@ export interface NotebookData {
   pages: Record<string, NotePage>;
   highlights: Highlight[];
 }
-
-/** Removed in Task R2 together with the chapter-building code in toc.ts. */
-export interface Chapter { key: number; title: string; startPage: number; endPage: number }
