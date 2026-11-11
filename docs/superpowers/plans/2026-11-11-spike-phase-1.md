@@ -1,5 +1,7 @@
 # PDF Notes App, Phase 1 (Spike) Implementation Plan
 
+> **Partly superseded 2026-11-11.** The spec was amended (several textbooks per notebook, own sections and pages, `@` chapter tags, four-column layout). Tasks 0, 1 and 3 below are done and stand. Everything else, including the Git constraint that merges into `main`, is replaced by `2026-11-11-spike-phase-1-rework.md`. Read that plan first.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A Mac desktop app where you open a PDF textbook, get printed page numbers and a TOC, make persistent highlights listed in a library, type chapter notes in an always-editable OneNote-style doc, insert highlights into notes three ways, and jump between highlights and notes in both directions, including travel.
