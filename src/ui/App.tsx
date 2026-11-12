@@ -18,10 +18,12 @@ import { nextSpotIndex, spotsForChain, taggedEntryIds } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
+import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
 import { NotesPane, type NotesHandle } from "./NotesPane";
+import { PaneShell } from "./panes/PaneShell";
 import { PdfColumn } from "./PdfColumn";
 import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
 
@@ -62,6 +64,12 @@ export default function App() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
+  // Saved widths are range-checked but not fitted to this window: the CSS shrinks the PDF card when the window is narrow, so the saved preference survives a small window.
+  const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
+  const changeLayout = useCallback((l: PaneLayout) => { setLayout(l); const s = store(); if (s) saveLayout(s, l); }, []);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string } | { kind: "section" }>(null);
 
@@ -552,7 +560,14 @@ export default function App() {
 
   return (
     <div className="app" aria-busy={!!busy}>
+      <PaneShell
+        layout={layout}
+        onLayoutChange={changeLayout}
+        treeLabel={session?.name ?? "Notebook"}
+        hlCount={data.highlights.length}
+        tree={({ pin }) => (
       <NotebookTree
+        pin={pin}
         data={data}
         notebookName={session?.name ?? null}
         recent={recent}
@@ -572,9 +587,9 @@ export default function App() {
         onNewSection={() => setNameDialog({ kind: "section" })}
         onAddTextbook={() => void addTextbookFlow()}
       />
-
-      {!session ? (
-        <main className="col welcome" style={{ gridColumn: "2 / 5" }}>
+        )}
+        welcome={!session ? (
+        <main className="col welcome">
           {bannerEl}
           <h2>PDF notes</h2>
           <p>Start a notebook for a course, or open one you made earlier.</p>
@@ -583,9 +598,9 @@ export default function App() {
             <button className="btn" onClick={() => void openNotebookFolder()} disabled={!!busy}>Open a notebook folder</button>
           </div>
         </main>
-      ) : (
-        <>
-          {book && runtime ? (
+        ) : undefined}
+        pdf={session ? (
+          book && runtime ? (
             <PdfColumn
               key={book.id}
               fileName={book.file}
@@ -603,6 +618,8 @@ export default function App() {
               canClip={!!selection}
               initialPage={startPage?.bookId === book.id ? startPage.page : undefined}
               paneRef={pdfRef}
+              zoom={layout.zoomPdf}
+              onZoomCommit={(z) => commitZoom({ zoomPdf: z })}
               onSelect={stableSelect}
               onPageClick={stablePageClick}
               onHighlightClick={stableHighlightClick}
@@ -620,8 +637,9 @@ export default function App() {
               <p>{data.books.length ? "Pick one from the tree." : "Choose the PDF you will take notes on."}</p>
               {data.books.length === 0 && <button className="btn pri" style={{ justifySelf: "center" }} onClick={() => void addTextbookFlow()} disabled={!!busy}>Add textbook</button>}
             </section>
-          )}
-
+          )
+        ) : undefined}
+        notes={session ? (
           <div className="notes-cell">
             {bannerEl}
               <NotesPane
@@ -634,6 +652,8 @@ export default function App() {
                 labelFor={labelFor}
                 getBook={getBook}
                 saveLabel={saveLabel}
+                zoom={layout.zoomNotes}
+                onZoomCommit={(z) => commitZoom({ zoomNotes: z })}
                 busy={!!busy}
                 onSelect={(id) => void openPage(id)}
                 onClose={(id) => void closePage(id)}
@@ -643,8 +663,10 @@ export default function App() {
                 onChange={(doc) => { if (activePageRef.current) { live.current = { pageId: activePageRef.current, doc }; scheduleSave(); } }}
               />
           </div>
-
+        ) : undefined}
+        hl={session ? ({ pin }) => (
           <LibraryPane
+            pin={pin}
             notebookName={session.name}
             books={data.books}
             highlights={data.highlights}
@@ -659,8 +681,8 @@ export default function App() {
             onJumpToNotes={(h) => void jumpToNotes(h.id)}
             onDelete={setConfirmDelete}
           />
-        </>
-      )}
+        ) : undefined}
+      />
 
       {selection && (
         <div className="popover" style={{ left: selection.anchor.x, top: selection.anchor.y + 6 }} onMouseDown={(e) => e.preventDefault()}>

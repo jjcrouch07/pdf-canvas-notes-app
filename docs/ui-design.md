@@ -9,7 +9,11 @@ Mockups live on a private Claude canvas: https://claude.ai/artifact/Y4LFEbAJ3pqR
 
 ## Screen model
 
-Designed for a 1440 px wide window (Mac). Four columns, left to right:
+Designed for a 1440 px wide window (Mac). Four cards, left to right. The widths below are the
+defaults: since 2026-11-12 every boundary is draggable, the notebook tree and highlight library
+can be pinned or collapsed to a strip, and the PDF and notes zoom independently. See
+`docs/superpowers/specs/2026-11-12-fluid-panes-design.md` (and the prototype beside it) for the
+behaviour and exact appearance; it overrides this section where they differ.
 
 | Column | Width | Job |
 |---|---|---|
@@ -135,5 +139,5 @@ continues from the list above.
 
 ## Not designed yet
 
-Flashcards (Phase 3), import/new-notebook flows, empty states, the narrow-window layout
-(the highlight panel should collapse), and dark mode.
+Flashcards (Phase 3), import/new-notebook flows, empty states, and dark mode. (The
+narrow-window layout is covered by the fluid panes design: bars collapse to strips.)

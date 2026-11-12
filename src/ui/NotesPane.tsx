@@ -2,6 +2,9 @@ import type { JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { Bold, Italic, List, ListOrdered, Plus, Underline, X } from "lucide-react";
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from "react";
+import { NOTES_ZOOM_MAX, NOTES_ZOOM_MIN } from "../layout/constants";
+import { useZoom } from "./panes/useZoom";
+import { ZoomControl } from "./panes/ZoomControl";
 import type { ContentsEntry } from "../core/toc";
 import type { Highlight } from "../core/types";
 import { noteExtensions } from "../editor/extensions";
@@ -26,6 +29,9 @@ interface Props {
   labelFor: (bookId: string | null, page: number) => string;
   getBook: () => { bookId: string; entries: ContentsEntry[] } | null;
   saveLabel: string;
+  /** Committed notes zoom, 1 = 100%. */
+  zoom: number;
+  onZoomCommit: (z: number) => void;
   busy: boolean;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
@@ -114,6 +120,28 @@ export function NotesPane(props: Props) {
     },
   }));
 
+  // Zoom scales the note page only (not the tabs, toolbar or status bar). The editor reflows at the live zoom.
+  const pageEl = useRef<HTMLDivElement>(null);
+  const workEl = useRef<HTMLDivElement>(null);
+  const zoomApi = useZoom({
+    key: "zoomNotes",
+    committed: props.zoom,
+    limits: [NOTES_ZOOM_MIN, NOTES_ZOOM_MAX],
+    onCommit: props.onZoomCommit,
+    paint: (live) => { if (pageEl.current) pageEl.current.style.zoom = String(live); },
+  });
+  useEffect(() => {
+    const el = workEl.current;
+    if (!el) return;
+    el.addEventListener("wheel", zoomApi.wheel, { passive: false });
+    const types = ["gesturestart", "gesturechange", "gestureend"];
+    for (const t of types) el.addEventListener(t, zoomApi.gesture, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", zoomApi.wheel);
+      for (const t of types) el.removeEventListener(t, zoomApi.gesture);
+    };
+  }, [zoomApi.wheel, zoomApi.gesture, props.activeId]);
+
   const run = (fn: (c: ReturnType<NonNullable<typeof editor>["chain"]>) => void) => () => { if (editor) fn(editor.chain().focus()); };
   const keep = (e: React.MouseEvent) => e.preventDefault(); // keep the editor's selection when a toolbar button is pressed
 
@@ -141,14 +169,14 @@ export function NotesPane(props: Props) {
         <button className="btn icon" aria-label="Bullets" aria-pressed={ui?.bullets} onMouseDown={keep} onClick={run((c) => c.toggleBulletList().run())} disabled={props.activeId === null}><List size={15} strokeWidth={2.5} /></button>
         <button className="btn icon" aria-label="Numbering" aria-pressed={ui?.numbers} onMouseDown={keep} onClick={run((c) => c.toggleOrderedList().run())} disabled={props.activeId === null}><ListOrdered size={15} strokeWidth={2.5} /></button>
       </div>
-      <div className="notes-work">
+      <div className="notes-work" ref={workEl}>
         {props.activeId === null ? (
           <div className="welcome"><h2>No note open</h2><p>Pick a note in the tree, or start a new one.</p><button className="btn pri" style={{ justifySelf: "center" }} onClick={props.onNew} disabled={props.busy}>New note</button></div>
         ) : (
-          <div className="notes-page"><EditorContent editor={editor} /></div>
+          <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><EditorContent editor={editor} /></div>
         )}
       </div>
-      <div className="statusbar"><span>{props.activeId === null ? "" : `${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span></div>
+      <div className="statusbar"><span>{props.activeId === null ? "" : `${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
     </section>
   );
 }

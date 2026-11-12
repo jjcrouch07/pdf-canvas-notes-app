@@ -39,8 +39,8 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .btn.pri .spinner { border-color: rgba(255,255,255,0.5); border-top-color: #fff; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Layout: four columns, no app header */
-.app { height: 100%; display: grid; grid-template-columns: 220px 380px minmax(0, 1fr) 290px; min-width: 1280px; }
+/* Layout: cards in PaneShell (src/ui/panes), no app header */
+.app { height: 100%; }
 .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); position: relative; }
 .col:last-child { border-right: none; }
 .strip { height: var(--h-strip); flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -78,7 +78,8 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 
 /* PDF column */
 .pdf-col { background: var(--bg); }
-.pdf-scroll { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; align-items: safe center; gap: 12px; background: var(--work); position: relative; }
+.pdf-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 16px; background: var(--work); position: relative; }
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; width: max-content; min-width: 100%; margin: 0 auto; transform-origin: 50% 0; will-change: transform; }
 .pdf-page { position: relative; background: #fff; border: 1px solid #cbd1db; flex: none; }
 .pdf-page canvas { display: block; }
 .hl-layer { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }

@@ -1,0 +1,44 @@
+import { createElement as h, act } from "react";
+import { createRoot } from "react-dom/client";
+import { beforeAll, describe, expect, it } from "vitest";
+import { DEFAULT_LAYOUT, type PaneLayout } from "../../src/layout/layoutState";
+import { PaneShell, type PaneShellProps } from "../../src/ui/panes/PaneShell";
+
+beforeAll(() => {
+  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+});
+
+const unpinned: PaneLayout = { ...DEFAULT_LAYOUT, tree: { pinned: false, width: 220 }, hl: { pinned: false, width: 290 } };
+
+describe("PaneShell", () => {
+  it("paints a bar that mounts after the first render (welcome screen, then a notebook opens)", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const base = { layout: unpinned, onLayoutChange() {}, treeLabel: "x", tree: () => h("div", null, "tree") };
+    act(() => root.render(h(PaneShell, { ...base, welcome: h("div", null, "welcome") } as PaneShellProps)));
+    act(() => root.render(h(PaneShell, { ...base, pdf: h("div"), notes: h("div"), hl: () => h("div", null, "hl"), hlCount: 3 } as PaneShellProps)));
+
+    const slot = el.querySelector(".bar-hl") as HTMLElement;
+    const panel = el.querySelector(".bar-panel-hl") as HTMLElement;
+    expect(slot.style.width).toBe("40px");
+    expect(panel.style.visibility).toBe("hidden");
+    expect(panel.style.transform).toBe("translate3d(250px,0,0)");
+    expect(panel.style.opacity).toBe("0");
+    act(() => root.unmount());
+  });
+
+  it("does not overwrite widths the animator wrote when the layout prop changes", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const base = { onLayoutChange() {}, treeLabel: "x", tree: () => h("div", null, "tree"), pdf: h("div"), notes: h("div"), hl: () => h("div", null, "hl") };
+    act(() => root.render(h(PaneShell, { ...base, layout: DEFAULT_LAYOUT } as PaneShellProps)));
+    const slot = el.querySelector(".bar-tree") as HTMLElement;
+    slot.style.width = "123px"; // what the animator does mid-flight
+    act(() => root.render(h(PaneShell, { ...base, layout: { ...DEFAULT_LAYOUT, tree: { pinned: false, width: 250 } } } as PaneShellProps)));
+    expect(slot.style.width).toBe("123px");
+    act(() => root.unmount());
+  });
+});

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Highlight, Textbook } from "../core/types";
 
 export const HIGHLIGHT_DRAG_TYPE = "application/x-pdfnotes-highlight";
@@ -6,6 +6,8 @@ export const HIGHLIGHT_DRAG_TYPE = "application/x-pdfnotes-highlight";
 type Tab = "all" | "page" | "unused";
 
 interface Props {
+  /** The shell's pin button, shown last in the header. */
+  pin: ReactNode;
   notebookName: string | null;
   books: Textbook[];
   highlights: Highlight[];
@@ -46,6 +48,7 @@ export function LibraryPane(p: Props) {
         <strong>Highlights</strong>
         <span className="spacer" />
         <span className="mono" style={{ fontSize: 11, color: "var(--ink-2)" }}>{p.highlights.length} in {p.notebookName ?? "this notebook"}</span>
+        {p.pin}
       </div>
       <div className="lib-tabs" role="tablist">
         {(["all", "page", "unused"] as Tab[]).map((t) => (

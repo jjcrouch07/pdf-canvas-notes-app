@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { NotebookData } from "../core/types";
 import { NotebookSwitcher } from "./NotebookSwitcher";
 import type { RecentNotebook } from "../core/recent";
@@ -7,6 +7,8 @@ import type { RecentNotebook } from "../core/recent";
 const SECTION_DOTS = ["var(--accent)", "#d99a00", "#6b7a90", "#b45309", "#7c5cc4"];
 
 interface Props {
+  /** The shell's pin button, shown first in the header. */
+  pin: ReactNode;
   data: NotebookData;
   notebookName: string | null;
   recent: RecentNotebook[];
@@ -42,6 +44,7 @@ export function NotebookTree(p: Props) {
   return (
     <nav className="col tree" aria-label="Notebook">
       <div className="strip">
+        {p.pin}
         <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={p.busy} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} />
       </div>
       <div className="tree-search">
