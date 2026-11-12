@@ -2,7 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import {
   addManualEntry, addPage, applyAutoTitle, addSection, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
-  setBookOffset, uniqueFileName, updatePageDoc,
+  registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
 import type { Highlight, NotebookData } from "../../src/core/types";
@@ -127,5 +127,22 @@ describe("auto titles", () => {
     const { page } = addPage(emptyNotebook(), null);
     expect(applyAutoTitle(page, doc({ type: "paragraph" })).title).toBe("Untitled");
     expect(applyAutoTitle({ ...page, autoTitle: false, title: "Mine" }, doc({ type: "paragraph", content: [{ type: "text", text: "x" }] })).title).toBe("Mine");
+  });
+});
+
+describe("registerUnlistedTextbooks", () => {
+  it("adds each PDF in the textbooks folder that the notebook does not list yet", () => {
+    const listed = addTextbook(emptyNotebook(), { file: "a.pdf", title: "A" }).data;
+    const { data, added } = registerUnlistedTextbooks(listed, ["b.pdf", "a.pdf", "notes.txt", "C.PDF", ".DS_Store"]);
+    expect(added.map((b) => b.file)).toEqual(["b.pdf", "C.PDF"]);
+    expect(added.map((b) => b.title)).toEqual(["b", "C"]);
+    expect(data.books.map((b) => b.file)).toEqual(["a.pdf", "b.pdf", "C.PDF"]);
+    expect(added.every((b) => b.pageOffset === null && b.manualEntries.length === 0)).toBe(true);
+  });
+  it("changes nothing when every PDF is already listed", () => {
+    const listed = addTextbook(emptyNotebook(), { file: "a.pdf", title: "A" }).data;
+    const r = registerUnlistedTextbooks(listed, ["a.pdf"]);
+    expect(r.added).toEqual([]);
+    expect(r.data).toBe(listed);
   });
 });

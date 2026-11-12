@@ -30,6 +30,20 @@ export function addTextbook(data: NotebookData, input: { file: string; title: st
   return { data: { ...data, books: [...data.books, book] }, book };
 }
 
+/**
+ * PDFs dropped into the textbooks folder in Finder are on disk but not in notes.json. Lists each
+ * one the notebook doesn't know yet (by file name) so opening the notebook can pick them up.
+ */
+export function registerUnlistedTextbooks(data: NotebookData, filesInTextbooksFolder: string[]): { data: NotebookData; added: Textbook[] } {
+  const known = new Set(data.books.map((b) => b.file));
+  const added: Textbook[] = [];
+  for (const file of [...filesInTextbooksFolder].sort((a, b) => a.localeCompare(b))) {
+    if (!/\.pdf$/i.test(file) || file.startsWith(".") || known.has(file)) continue;
+    added.push({ id: newId(), file, title: file.replace(/\.pdf$/i, ""), pageOffset: null, manualEntries: [] });
+  }
+  return added.length ? { data: { ...data, books: [...data.books, ...added] }, added } : { data, added };
+}
+
 export function addSection(data: NotebookData, title: string): { data: NotebookData; section: NoteSection } {
   const section: NoteSection = { id: newId(), title, pageIds: [] };
   return { data: { ...data, sections: [...data.sections, section] }, section };
