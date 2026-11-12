@@ -51,6 +51,12 @@ export function parseLayout(raw: unknown): PaneLayout {
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const slot = (bar: BarLayout) => (bar.pinned ? bar.width : RAIL);
 
+/** Widest the PDF pane can be while notes keep NOTES_MIN, given the width of each side bar's slot. */
+export function maxPdfWidth(containerWidth: number, treeSlot: number, hlSlot: number): number {
+  if (!Number.isFinite(containerWidth) || containerWidth <= 0) return Number.POSITIVE_INFINITY;
+  return Math.max(PDF_MIN, containerWidth - 2 * WINDOW_PAD - treeSlot - hlSlot - 3 * GAP - NOTES_MIN);
+}
+
 /**
  * Brings a layout inside the limits for a window `containerWidth` wide. The notes pane absorbs the rest;
  * the PDF shrinks only when notes would fall under NOTES_MIN, and never under PDF_MIN.
@@ -58,10 +64,7 @@ const slot = (bar: BarLayout) => (bar.pinned ? bar.width : RAIL);
 export function clampLayout(l: PaneLayout, containerWidth: number): PaneLayout {
   const tree = { ...l.tree, width: clamp(l.tree.width, MIN_OPEN, TREE_MAX) };
   const hl = { ...l.hl, width: clamp(l.hl.width, MIN_OPEN, HL_MAX) };
-  const room = Number.isFinite(containerWidth) && containerWidth > 0
-    ? containerWidth - 2 * WINDOW_PAD - slot(tree) - slot(hl) - 3 * GAP - NOTES_MIN
-    : Number.POSITIVE_INFINITY;
-  return { ...l, tree, hl, pdfWidth: clamp(l.pdfWidth, PDF_MIN, Math.max(PDF_MIN, room)) };
+  return { ...l, tree, hl, pdfWidth: clamp(l.pdfWidth, PDF_MIN, maxPdfWidth(containerWidth, slot(tree), slot(hl))) };
 }
 
 export function loadLayout(store: KeyValueStore): PaneLayout {

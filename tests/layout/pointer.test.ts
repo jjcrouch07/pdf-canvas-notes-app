@@ -56,3 +56,42 @@ describe("nudge", () => {
     expect(nudge("a", true)).toBeNull();
   });
 });
+
+import { releaseVelocity } from "../../src/layout/pointer";
+
+describe("releaseVelocity", () => {
+  it("is zero with fewer than two samples", () => {
+    expect(releaseVelocity([])).toBe(0);
+    expect(releaseVelocity([{ t: 0, x: 5 }])).toBe(0);
+  });
+
+  it("measures steady motion in px per second", () => {
+    const s = [0, 10, 20, 30, 40].map((t) => ({ t, x: t * 0.5 }));
+    expect(releaseVelocity(s)).toBeCloseTo(500, 5);
+  });
+
+  it("is zero when the pointer has been still", () => {
+    const s = [{ t: 0, x: 0 }, { t: 10, x: 100 }, { t: 200, x: 100 }, { t: 210, x: 100 }];
+    expect(releaseVelocity(s)).toBe(0);
+  });
+
+  it("uses only the most recent 90 ms", () => {
+    // the first two samples (t=0, t=50) are older than 90 ms before the last one and must not count
+    const s = [{ t: 0, x: -500 }, { t: 50, x: 0 }, { t: 150, x: 0 }, { t: 190, x: 40 }];
+    expect(releaseVelocity(s)).toBeCloseTo(1000, 5);
+  });
+
+  it("falls back to the previous sample when only the last one is recent", () => {
+    const s = [{ t: 0, x: 0 }, { t: 500, x: 50 }];
+    expect(releaseVelocity(s)).toBeCloseTo(100, 5);
+  });
+
+  it("does not divide by zero when timestamps repeat", () => {
+    expect(releaseVelocity([{ t: 5, x: 0 }, { t: 5, x: 40 }])).toBe(0);
+  });
+
+  it("keeps the sign for leftward motion", () => {
+    const s = [{ t: 0, x: 100 }, { t: 20, x: 80 }];
+    expect(releaseVelocity(s)).toBeCloseTo(-1000, 5);
+  });
+});

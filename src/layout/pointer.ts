@@ -21,3 +21,19 @@ export function nudge(key: string, shift: boolean): number | null {
   if (key === "ArrowRight") return shift ? NUDGE_SHIFT : NUDGE;
   return null;
 }
+
+export interface PointerSample { t: number; x: number }
+
+/**
+ * Pointer velocity in px/s at release, from samples of (timestamp ms, x). Looks at the most recent
+ * `windowMs`; if only the last sample falls inside it, uses the one before. Zero when it cannot tell.
+ */
+export function releaseVelocity(samples: readonly PointerSample[], windowMs = 90): number {
+  const n = samples.length;
+  if (n < 2) return 0;
+  const last = samples[n - 1];
+  let first = samples.find((s) => s.t >= last.t - windowMs) ?? last;
+  if (first === last) first = samples[n - 2];
+  const dt = last.t - first.t;
+  return dt > 0 ? ((last.x - first.x) / dt) * 1000 : 0;
+}

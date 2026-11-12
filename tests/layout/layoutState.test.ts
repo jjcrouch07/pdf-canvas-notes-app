@@ -105,3 +105,20 @@ describe("clampLayout", () => {
     expect(clampLayout({ ...DEFAULT_LAYOUT, pdfWidth: 900 }, 0).pdfWidth).toBe(900);
   });
 });
+
+import { maxPdfWidth } from "../../src/layout/layoutState";
+
+describe("maxPdfWidth", () => {
+  it("leaves notes at their minimum", () => {
+    expect(maxPdfWidth(1500, 220, 290)).toBe(1500 - 16 - 220 - 290 - 24 - 260);
+  });
+
+  it("never goes below the PDF minimum", () => {
+    expect(maxPdfWidth(700, 220, 290)).toBe(240);
+  });
+
+  it("is unlimited when the container width is unusable", () => {
+    expect(maxPdfWidth(Number.NaN, 220, 290)).toBe(Number.POSITIVE_INFINITY);
+    expect(maxPdfWidth(0, 220, 290)).toBe(Number.POSITIVE_INFINITY);
+  });
+});
