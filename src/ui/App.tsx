@@ -18,7 +18,7 @@ import { nextSpotIndex, spotsForChain, taggedEntryIds } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
-import { DEFAULT_LAYOUT, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
+import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
@@ -64,7 +64,8 @@ export default function App() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
-  const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return s ? loadLayout(s) : DEFAULT_LAYOUT; });
+  // Saved widths are range-checked but not fitted to this window: the CSS shrinks the PDF card when the window is narrow, so the saved preference survives a small window.
+  const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
   const changeLayout = useCallback((l: PaneLayout) => { setLayout(l); const s = store(); if (s) saveLayout(s, l); }, []);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string } | { kind: "section" }>(null);

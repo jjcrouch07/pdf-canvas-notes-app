@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useState, type Ref } from "react";
 import type { ContentsEntry } from "../core/toc";
 import type { Highlight } from "../core/types";
+import { usePaneShell } from "./panes/PaneShell";
 import { ContentsDrawer } from "./ContentsDrawer";
 import { PdfPane, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
 
@@ -38,6 +39,7 @@ const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2, 3];
 
 /** One header, one toolbar, a position strip, the pages, and the Contents drawer. No file tabs. */
 export function PdfColumn(p: Props) {
+  const shell = usePaneShell();
   const [drawer, setDrawer] = useState(false);
   const [zi, setZi] = useState(2);
   const zoom = ZOOMS[zi];
@@ -46,7 +48,7 @@ export function PdfColumn(p: Props) {
       <div className="strip">
         <span className="fname">{p.fileName}</span>
         <span className="spacer" />
-        <button className="btn tint" onClick={() => setDrawer((o) => !o)} aria-expanded={drawer}>Contents</button>
+        <button className="btn tint" onClick={() => { if (!drawer) shell.closeFloating("tree"); setDrawer((o) => !o); }} aria-expanded={drawer}>Contents</button>
       </div>
       <div className="toolbar">
         <button className="btn icon" onClick={() => p.onStep(-1)} aria-label="Previous page" disabled={p.currentPage <= 1}><ChevronLeft size={16} strokeWidth={2} /></button>

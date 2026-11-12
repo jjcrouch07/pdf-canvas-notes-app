@@ -1,10 +1,10 @@
 import { PanelLeft, PanelRight, Pin } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Animator } from "../../layout/animator";
 import { CLOSE_MS, MIN_OPEN, PDF_DEFAULT, PDF_MIN, PDF_WIDE, RAIL } from "../../layout/constants";
 import { maxPdfWidth, type PaneLayout } from "../../layout/layoutState";
 import { restingWidth, softClamp } from "../../layout/motion";
-import { nudge, pointInside } from "../../layout/pointer";
+import { isTypingTarget, nudge, pointInside } from "../../layout/pointer";
 import { beginDrag } from "./drag";
 import { ResizeHandle } from "./ResizeHandle";
 import { SIDES, paintSide, type Side, type SideEls } from "./sides";
@@ -28,6 +28,10 @@ export interface PaneShellProps {
   /** Count badge on the highlights strip. */
   hlCount?: number;
 }
+
+/** Lets a card inside the shell ask for a floating bar to close (for example when the Contents drawer opens). */
+const PaneShellContext = createContext<{ closeFloating: (side: Side) => void }>({ closeFloating: () => {} });
+export const usePaneShell = () => useContext(PaneShellContext);
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const SIDE_KEYS: Side[] = ["tree", "hl"];
@@ -201,7 +205,11 @@ export function PaneShell(p: PaneShellProps) {
       }
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") for (const side of SIDE_KEYS) closeFloat(side, true);
+      if (e.key === "Escape") { for (const side of SIDE_KEYS) closeFloat(side, true); return; }
+      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      // [ and ] pin or unpin the left and right bar; keyboard actions are never animated
+      if (e.key === "[") togglePin("tree", true);
+      else if (e.key === "]" && latest.current.hl) togglePin("hl", true);
     };
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerdown", onDown);
@@ -260,7 +268,10 @@ export function PaneShell(p: PaneShellProps) {
 
   const treeBar = bar("tree", p.tree({ pin: pinButton("tree", p.layout.tree.pinned) }), p.treeLabel);
 
+  const shellApi = useMemo(() => ({ closeFloating: (side: Side) => closeFloat(side) }), [closeFloat]);
+
   return (
+    <PaneShellContext.Provider value={shellApi}>
     <div className="panes" ref={root}>
       {treeBar}
       {p.welcome ? (
@@ -279,5 +290,6 @@ export function PaneShell(p: PaneShellProps) {
         </>
       )}
     </div>
+    </PaneShellContext.Provider>
   );
 }
