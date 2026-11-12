@@ -16,6 +16,7 @@
     "fs:allow-rename",
     "fs:allow-mkdir",
     "fs:allow-exists",
+    "fs:allow-read-dir",
     "fs:allow-copy-file",
     "core:window:allow-destroy"
   ]

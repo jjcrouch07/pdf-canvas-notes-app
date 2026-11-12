@@ -1,9 +1,10 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
 
 /** A last resort so a bad file or a rendering bug shows a message instead of a blank window. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error(`App crashed: ${error.message}\n${error.stack ?? "(no stack)"}\n${info.componentStack ?? ""}`); }
   render() {
     if (!this.state.failed) return this.props.children;
     return (

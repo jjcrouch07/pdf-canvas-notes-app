@@ -6,6 +6,7 @@ import type { ContentsEntry } from "../core/toc";
 import type { Highlight } from "../core/types";
 import { noteExtensions } from "../editor/extensions";
 import { replaceDocument } from "../editor/replaceDocument";
+import { toolbarState } from "../editor/toolbarState";
 import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
 
 export interface NotesHandle {
@@ -82,15 +83,7 @@ export function NotesPane(props: Props) {
 
   useEffect(() => { editor?.setEditable(props.activeId !== null); }, [editor, props.activeId]);
 
-  const ui = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({
-      bold: !!e?.isActive("bold"), italic: !!e?.isActive("italic"), underline: !!e?.isActive("underline"),
-      bullets: !!e?.isActive("bulletList"), numbers: !!e?.isActive("orderedList"),
-      style: e?.isActive("heading", { level: 1 }) ? "h1" : e?.isActive("heading", { level: 2 }) ? "h2" : e?.isActive("heading", { level: 3 }) ? "h3" : "p",
-      words: (e?.getText().trim().match(/\S+/g) ?? []).length,
-    }),
-  });
+  const ui = useEditorState({ editor, selector: ({ editor: e }) => toolbarState(e) });
 
   const flashEl = (el: Element | undefined | null) => {
     if (!el) return;

@@ -1,14 +1,14 @@
 import type { JSONContent } from "@tiptap/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import { copyFile, exists, mkdir, readFile } from "@tauri-apps/plugin-fs";
+import { copyFile, exists, mkdir, readDir, readFile } from "@tauri-apps/plugin-fs";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "../core/highlight";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addPage, addSection, addTextbook, applyAutoTitle, deleteHighlight, pagesInOrder, setBookOffset, uniqueFileName, updatePageDoc,
+  addManualEntry, addPage, addSection, addTextbook, applyAutoTitle, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
@@ -269,6 +269,13 @@ export default function App() {
     await saveOrStop();
     const fs = tauriFs(folder);
     const loaded = await loadNotebook(fs);
+    // PDFs put in textbooks/ with Finder are on disk but not in notes.json: list them.
+    let notebook = loaded.data;
+    let found: Textbook[] = [];
+    try {
+      const names = (await readDir(`${folder}/textbooks`)).filter((e) => e.isFile).map((e) => e.name);
+      ({ data: notebook, added: found } = registerUnlistedTextbooks(loaded.data, names));
+    } catch { /* no textbooks folder yet: nothing to pick up */ }
     await saveOrStop();
     runtimesRef.current.forEach((r) => window.setTimeout(r.release, 1000));
     runtimesRef.current = new Map();
@@ -277,9 +284,10 @@ export default function App() {
     dirty.current = { notes: false, ann: false };
     locked.current = { notes: false, ann: false };
     cycle.current.clear();
-    dataRef.current = loaded.data;
-    setData(loaded.data);
-    setBanner(loaded.warnings);
+    dataRef.current = notebook;
+    setData(notebook);
+    if (found.length) { dirty.current.notes = true; scheduleSave(); }
+    setBanner(found.length ? [...loaded.warnings, `${found.length === 1 ? `${found[0].title} was` : `${found.length} textbooks were`} found in the textbooks folder and added.`] : loaded.warnings);
     setSelection(null);
     const name = folderName(folder);
     sessionRef.current = { folder, name, fs };
@@ -287,20 +295,20 @@ export default function App() {
     setSaveState("idle");
     const s = store();
     const remembered = s ? loadOpenState(s, folder) : null;
-    const pageIds = (remembered?.pageIds ?? []).filter((id) => id in loaded.data.pages);
+    const pageIds = (remembered?.pageIds ?? []).filter((id) => id in notebook.pages);
     setOpenPageIds(pageIds);
     const activeP = remembered?.activePageId && pageIds.includes(remembered.activePageId) ? remembered.activePageId : (pageIds[0] ?? null);
     setActivePageId(activeP);
-    setSelectedSectionId(loaded.data.sections.find((sec) => activeP && sec.pageIds.includes(activeP))?.id ?? loaded.data.sections[0]?.id ?? null);
+    setSelectedSectionId(notebook.sections.find((sec) => activeP && sec.pageIds.includes(activeP))?.id ?? notebook.sections[0]?.id ?? null);
     setResetNonce((n) => n + 1);
-    const wanted = loaded.data.books.find((b) => b.id === remembered?.bookId) ?? loaded.data.books[0] ?? null;
+    const wanted = notebook.books.find((b) => b.id === remembered?.bookId) ?? notebook.books[0] ?? null;
     setActiveBookId(null);
     setCurrentPage(1);
     if (wanted) {
       try { await showBook(wanted); } catch (err) { warn(err instanceof Error ? err.message : String(err)); }
     }
     if (s) {
-      touchRecent(s, { folder, name, books: loaded.data.books.length, notes: Object.keys(loaded.data.pages).length });
+      touchRecent(s, { folder, name, books: notebook.books.length, notes: Object.keys(notebook.pages).length });
       setRecent(loadRecent(s));
     }
   };
@@ -316,7 +324,8 @@ export default function App() {
     try { await openFolder(folder); }
     catch (err) {
       if (err instanceof SaveBlocked) throw err;
-      // The system only lets the app into folders picked in this run, so ask for the folder again.
+      // The app remembers folders it was given access to, so this only happens for a notebook it has
+      // never picked on this Mac (or one that moved): ask for the folder again.
       // The notebook stays in the recent list either way.
       const again = await open({ directory: true, recursive: true, defaultPath: folder, title: `Pick ${folderName(folder)} again to open it` });
       if (typeof again !== "string") throw err;
