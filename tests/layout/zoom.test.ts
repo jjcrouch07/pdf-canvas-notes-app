@@ -44,6 +44,12 @@ describe("wheelZoom", () => {
     expect(wheelZoom(1, 10, PDF)).toBeLessThan(1);
   });
 
+  it("caps the effect of one large event so a mouse-wheel notch is not a leap", () => {
+    expect(wheelZoom(1, -500, PDF)).toBeCloseTo(wheelZoom(1, -50, PDF), 10);
+    expect(wheelZoom(1, 500, PDF)).toBeCloseTo(wheelZoom(1, 50, PDF), 10);
+    expect(wheelZoom(1, -100, PDF)).toBeLessThan(2);
+  });
+
   it("clamps to the limits", () => {
     expect(wheelZoom(3.9, -500, PDF)).toBe(4);
     expect(wheelZoom(0.3, 500, PDF)).toBe(0.25);

@@ -2,9 +2,12 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
 import { hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
 import { clipRangeToPage } from "../core/selectionRange";
+import { PDF_ZOOM_MAX, PDF_ZOOM_MIN } from "../layout/constants";
+import { fitZoom } from "../layout/zoom";
+import { useZoom } from "./panes/useZoom";
 import type { Highlight, HlRect } from "../core/types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -20,7 +23,13 @@ export interface PdfSelection {
 export interface PdfPaneHandle {
   toPage(n: number): void;
   toHighlight(id: string): void;
+  /** Zoom to the next button step. */
+  zoomStep(dir: 1 | -1): void;
+  /** Zoom so the page fills the pane width. */
+  zoomFit(): void;
 }
+
+const ZOOM_LIMITS = [PDF_ZOOM_MIN, PDF_ZOOM_MAX] as const;
 
 interface Props {
   pdf: PDFDocumentProxy;
@@ -29,28 +38,63 @@ interface Props {
   onPageClick: (page: number, p: { x: number; y: number }) => void;
   onHighlightClick: (id: string) => void;
   onPageChange: (page: number) => void;
-  /** 1 = fit the column; the column's zoom buttons change it. */
-  zoom?: number;
+  /** Committed zoom, 1 = 100% (one PDF point per CSS px). 0 means "fit the pane once, on first display". */
+  zoom: number;
+  /** Called once a zoom move has settled; the new value is the committed zoom. */
+  onZoomCommit: (z: number) => void;
+  /** Called as the zoom being shown or headed to changes (for the percentage readout). */
+  onZoomShown?: (z: number) => void;
   /** Scroll here once the first layout is ready (opening a textbook from a chapter tag). */
   initialPage?: number;
   ref?: Ref<PdfPaneHandle>;
 }
 
-export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPageClick, onHighlightClick, onPageChange, zoom = 1, initialPage, ref }: Props) {
+export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPageClick, onHighlightClick, onPageChange, zoom, onZoomCommit, onZoomShown, initialPage, ref }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const pages = useRef<HTMLDivElement>(null);
+  /** Width of page 1 at scale 1, in CSS px; 0 until known. */
+  const [baseWidth, setBaseWidth] = useState(0);
+  const width = zoom > 0 && baseWidth > 0 ? baseWidth * zoom : 0;
   const [ratio, setRatio] = useState(1.3);
   const ratios = useRef(new Map<number, number>());
   const visible = useRef(new Map<number, number>());
 
+  // Zoom: previewed with a transform, rendered once when the motion settles.
+  const zoomApi = useZoom({
+    key: "zoomPdf",
+    committed: zoom > 0 ? zoom : 1,
+    limits: ZOOM_LIMITS,
+    onCommit: onZoomCommit,
+    paint: (live, committed) => {
+      const el = pages.current;
+      if (el) el.style.transform = live === committed ? "" : `scale(${live / committed})`;
+    },
+  });
+  const onZoomShownRef = useRef(onZoomShown);
+  onZoomShownRef.current = onZoomShown;
+  useEffect(() => { onZoomShownRef.current?.(zoomApi.shown); }, [zoomApi.shown]);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const measure = () => setWidth(Math.max(200, (el.clientWidth - 32) * zoom));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    el.addEventListener("wheel", zoomApi.wheel, { passive: false });
+    return () => el.removeEventListener("wheel", zoomApi.wheel);
+  }, [zoomApi.wheel]);
+
+  const fitTarget = () => fitZoom((scroller.current?.clientWidth ?? 0) - 32, baseWidth, ZOOM_LIMITS);
+  // First display with no saved zoom: fit the pane once.
+  useEffect(() => {
+    if (zoom === 0 && baseWidth > 0) onZoomCommit(fitTarget());
+  }, [zoom, baseWidth]); // eslint-disable-line react-hooks/exhaustive-deps -- fit once when the page size becomes known
+
+  // After a committed zoom change keep the same place in the document.
+  const prevZoom = useRef(zoom);
+  useLayoutEffect(() => {
+    const sc = scroller.current;
+    if (sc && prevZoom.current > 0 && zoom > 0 && prevZoom.current !== zoom) {
+      sc.scrollTop *= zoom / prevZoom.current;
+      sc.scrollLeft *= zoom / prevZoom.current;
+    }
+    prevZoom.current = zoom;
   }, [zoom]);
 
   const startPage = useRef(initialPage);
@@ -68,6 +112,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
       if (!cancelled) {
         const v = p.getViewport({ scale: 1 });
         setRatio(v.height / v.width);
+        setBaseWidth(v.width);
       }
     });
     return () => { cancelled = true; };
@@ -86,6 +131,8 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
   const setPageRatio = useCallback((n: number, r: number) => { ratios.current.set(n, r); }, []);
 
   useImperativeHandle(ref, () => ({
+    zoomStep(dir) { zoomApi.step(dir); },
+    zoomFit() { zoomApi.to(fitTarget()); },
     toPage(n) {
       const el = scroller.current?.querySelector<HTMLElement>(`[data-page="${n}"]`);
       el?.scrollIntoView({ block: "start" });
@@ -155,6 +202,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
 
   return (
     <div className="pdf-scroll" ref={scroller} onScroll={() => latest.current.onSelect(null)}>
+      <div className="pdf-pages" ref={pages}>
       {width > 0 &&
         Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
           <PdfPage
@@ -170,6 +218,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
             onClick={onPageClickInner}
           />
         ))}
+      </div>
     </div>
   );
 });
@@ -220,10 +269,11 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
       onRatio(pageNumber, base.height / base.width);
       setHeight(viewport.height);
       const dpr = window.devicePixelRatio || 1;
-      const c = canvas.current;
-      c.width = Math.floor(viewport.width * dpr);
-      c.height = Math.floor(viewport.height * dpr);
-      const rendering = page.render({ canvas: c, canvasContext: c.getContext("2d")!, viewport, transform: [dpr, 0, 0, dpr, 0, 0] });
+      // Render off screen and copy over when done, so re-rendering at a new zoom never shows a blank page.
+      const off = document.createElement("canvas");
+      off.width = Math.floor(viewport.width * dpr);
+      off.height = Math.floor(viewport.height * dpr);
+      const rendering = page.render({ canvas: off, canvasContext: off.getContext("2d")!, viewport, transform: [dpr, 0, 0, dpr, 0, 0] });
       task = rendering;
       const tl = text.current;
       tl.replaceChildren();
@@ -232,6 +282,12 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
       const textLayer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport });
       layer = textLayer;
       await Promise.allSettled([rendering.promise, textLayer.render()]);
+      const c = canvas.current;
+      if (!cancelled && c && off.width > 0) {
+        c.width = off.width;
+        c.height = off.height;
+        c.getContext("2d")?.drawImage(off, 0, 0);
+      }
     })().catch(() => {});
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, pdf, pageNumber, width, onRatio]);

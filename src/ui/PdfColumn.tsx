@@ -1,9 +1,10 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import { useState, type Ref } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, type RefObject } from "react";
 import type { ContentsEntry } from "../core/toc";
 import type { Highlight } from "../core/types";
 import { usePaneShell } from "./panes/PaneShell";
+import { ZoomControl } from "./panes/ZoomControl";
 import { ContentsDrawer } from "./ContentsDrawer";
 import { PdfPane, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
 
@@ -22,7 +23,10 @@ interface Props {
   travel: boolean;
   canClip: boolean;
   initialPage?: number;
-  paneRef: Ref<PdfPaneHandle>;
+  paneRef: RefObject<PdfPaneHandle | null>;
+  /** Committed PDF zoom (1 = 100%); 0 means fit once. */
+  zoom: number;
+  onZoomCommit: (z: number) => void;
   onSelect: (s: PdfSelection | null) => void;
   onPageClick: (page: number) => void;
   onHighlightClick: (id: string) => void;
@@ -35,14 +39,12 @@ interface Props {
   onAddEntry: (title: string, printedPage: number) => void;
 }
 
-const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2, 3];
 
 /** One header, one toolbar, a position strip, the pages, and the Contents drawer. No file tabs. */
 export function PdfColumn(p: Props) {
   const shell = usePaneShell();
   const [drawer, setDrawer] = useState(false);
-  const [zi, setZi] = useState(2);
-  const zoom = ZOOMS[zi];
+  const [zoomShown, setZoomShown] = useState(p.zoom > 0 ? p.zoom : 1);
   return (
     <section className="col pdf-col" aria-label="Textbook">
       <div className="strip">
@@ -60,26 +62,23 @@ export function PdfColumn(p: Props) {
         <button className="btn" aria-pressed={p.travel} onClick={() => p.onTravel(!p.travel)} title="With Travel on, clicking a PDF page opens the notes tagged for that chapter">Travel</button>
         <button className="btn pri" onClick={p.onClip} disabled={!p.canClip} title={p.canClip ? undefined : "Select text in the PDF first"}>Clip to note</button>
       </div>
-      <div className="posbar">
-        <span>Page {p.labelOf(p.currentPage)} · file page {p.currentPage} of {p.pdf.numPages}</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <button className="btn ghost icon" style={{ height: 20, width: 22 }} onClick={() => setZi((i) => Math.max(0, i - 1))} aria-label="Zoom out" disabled={zi === 0}><Minus size={12} strokeWidth={2.5} /></button>
-          {Math.round(zoom * 100)}%
-          <button className="btn ghost icon" style={{ height: 20, width: 22 }} onClick={() => setZi((i) => Math.min(ZOOMS.length - 1, i + 1))} aria-label="Zoom in" disabled={zi === ZOOMS.length - 1}><Plus size={12} strokeWidth={2.5} /></button>
-        </span>
-      </div>
       <PdfPane
         ref={p.paneRef}
         pdf={p.pdf}
         highlights={p.highlights}
-        zoom={zoom}
+        zoom={p.zoom}
+        onZoomCommit={p.onZoomCommit}
+        onZoomShown={setZoomShown}
         initialPage={p.initialPage}
         onSelect={p.onSelect}
         onPageClick={p.onPageClick}
         onHighlightClick={p.onHighlightClick}
         onPageChange={p.onPageChange}
       />
-      <div className="statusbar"><span>{p.fileName}</span></div>
+      <div className="statusbar">
+        <span>Page {p.labelOf(p.currentPage)} · file page {p.currentPage} of {p.pdf.numPages}</span>
+        <ZoomControl label="PDF" value={zoomShown} onStep={(d) => p.paneRef.current?.zoomStep(d)} onFit={() => p.paneRef.current?.zoomFit()} />
+      </div>
       <ContentsDrawer
         open={drawer}
         entries={p.entries}

@@ -67,6 +67,9 @@ export default function App() {
   // Saved widths are range-checked but not fitted to this window: the CSS shrinks the PDF card when the window is narrow, so the saved preference survives a small window.
   const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
   const changeLayout = useCallback((l: PaneLayout) => { setLayout(l); const s = store(); if (s) saveLayout(s, l); }, []);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string } | { kind: "section" }>(null);
 
@@ -615,6 +618,8 @@ export default function App() {
               canClip={!!selection}
               initialPage={startPage?.bookId === book.id ? startPage.page : undefined}
               paneRef={pdfRef}
+              zoom={layout.zoomPdf}
+              onZoomCommit={(z) => commitZoom({ zoomPdf: z })}
               onSelect={stableSelect}
               onPageClick={stablePageClick}
               onHighlightClick={stableHighlightClick}
@@ -647,6 +652,8 @@ export default function App() {
                 labelFor={labelFor}
                 getBook={getBook}
                 saveLabel={saveLabel}
+                zoom={layout.zoomNotes}
+                onZoomCommit={(z) => commitZoom({ zoomNotes: z })}
                 busy={!!busy}
                 onSelect={(id) => void openPage(id)}
                 onClose={(id) => void closePage(id)}

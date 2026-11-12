@@ -37,3 +37,10 @@
 .pane-handle.drag::after { opacity: 1; height: 72px; background: var(--accent); }
 body.dragging, body.dragging * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
 @media (prefers-reduced-motion: reduce) { .pane-handle::after { transition: none; } }
+
+/* Zoom control: flat 22 px buttons at the right end of a pane's bottom strip. */
+.zoom-ctl { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; }
+.zoom-ctl button { height: 22px; min-width: 22px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; display: inline-grid; place-items: center; font-size: 12px; transition: background-color 120ms, transform 120ms var(--ease-out); }
+.zoom-ctl button:active { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) { .zoom-ctl button:hover { background: var(--line); } }
+.zoom-val { min-width: 44px; text-align: center; color: var(--ink); font-size: 11px; }

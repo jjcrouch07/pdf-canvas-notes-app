@@ -78,7 +78,8 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 
 /* PDF column */
 .pdf-col { background: var(--bg); }
-.pdf-scroll { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; align-items: safe center; gap: 12px; background: var(--work); position: relative; }
+.pdf-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 16px; background: var(--work); position: relative; }
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; width: max-content; min-width: 100%; margin: 0 auto; transform-origin: 50% 0; will-change: transform; }
 .pdf-page { position: relative; background: #fff; border: 1px solid #cbd1db; flex: none; }
 .pdf-page canvas { display: block; }
 .hl-layer { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }

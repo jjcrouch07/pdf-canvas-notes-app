@@ -14,9 +14,13 @@ export function stepZoom(z: number, dir: 1 | -1, limits: ZoomLimits): number {
   return clamp(next ?? z, limits);
 }
 
+/** Largest wheel delta that counts for one event: a mouse-wheel notch reports 100, which would leap x2.7. */
+const WHEEL_CAP = 50;
+
 /** Smooth zoom for a wheel or pinch event: scroll up (negative delta) zooms in. */
 export function wheelZoom(z: number, deltaY: number, limits: ZoomLimits): number {
-  return clamp(z * Math.exp(-deltaY * 0.01), limits);
+  const d = Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, deltaY));
+  return clamp(z * Math.exp(-d * 0.01), limits);
 }
 
 const usable = (n: number) => Number.isFinite(n) && n > 0;
