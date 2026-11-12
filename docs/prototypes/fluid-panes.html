@@ -1,0 +1,575 @@
+<title>Fluid Panes Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: one desktop window of cards. While a handle is held, the pane IS the pointer (1:1).
+   On release a spring finishes the move with the pointer's velocity. All motion is driven from JS values. */
+:root {
+  --chrome: #EDEFF3;
+  --surface: #EEF0F4;
+  --white: #FFFFFF;
+  --text: #17202E;
+  --text2: #4A5568;
+  --border: #D5D9E1;
+  --accent: #0F766E;
+  --tint: #CCEFEA;
+  --tint-text: #0B5C55;
+  --amber: #F5C542;
+  --teal: #5EEAD4;
+  --pink: #F9A8D4;
+  --ink: #B45309;
+  --ui: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--surface); color: var(--text);
+  font-family: var(--ui); font-size: 13px; line-height: 1.4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px; overflow-x: hidden;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, [tabindex]:focus-visible, [contenteditable]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scroller { height: 100%; overflow-x: auto; }
+.stage { min-width: 1040px; height: 100%; display: flex; flex-direction: column; gap: 10px; }
+
+/* prototype controls (not part of the app) */
+.demo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; background: var(--white); border: 1px solid var(--border); border-radius: 10px; }
+.lab { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
+.seg { display: inline-flex; gap: 4px; }
+.seg button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--white); transition: background-color 120ms, transform 120ms var(--ease); }
+.seg button:hover { background: var(--chrome); }
+.seg button:active { transform: scale(0.97); }
+.seg button[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); color: var(--tint-text); font-weight: 700; }
+.read { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--text2); display: flex; gap: 12px; flex-wrap: wrap; }
+.read b { color: var(--text); font-weight: 500; }
+.tips { flex-basis: 100%; color: var(--text2); font-size: 12px; }
+kbd { font-family: var(--mono); font-size: 11px; background: var(--chrome); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
+
+/* window */
+.app { position: relative; flex: 1; min-height: 540px; display: flex; align-items: stretch; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.pane { background: var(--white); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.pane > header { height: 40px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--chrome); border-bottom: 1px solid var(--border); }
+.ttl { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.grow { flex: 1; min-width: 0; }
+.ibtn { height: 28px; min-width: 28px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; white-space: nowrap; transition: background-color 120ms, transform 120ms var(--ease); }
+.ibtn:hover { background: #E1E5EC; }
+.ibtn:active { transform: scale(0.96); }
+.ibtn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ibtn.on { background: var(--tint); color: var(--tint-text); }
+.bar { height: 48px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid var(--border); background: var(--white); overflow: hidden; }
+.sw { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px var(--border); flex: none; }
+.strip { height: 26px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-top: 1px solid var(--border); background: var(--chrome); color: var(--text2); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.vert { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; color: var(--text2); letter-spacing: .04em; }
+
+/* drag handles: 8px gap, 18px grab zone */
+.split { flex: none; width: 8px; position: relative; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; z-index: 5; }
+.split::before { content: ""; position: absolute; inset: 0 -5px; }
+.split::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 44px; margin: -22px 0 0 -2px; border-radius: 2px; background: #AEB6C4; opacity: 0; transition: opacity 120ms, height 160ms var(--ease), background-color 120ms; }
+@media (hover: hover) and (pointer: fine) { .split:hover::after { opacity: 1; } }
+.split:focus-visible { outline: none; }
+.split:focus-visible::after { opacity: 1; }
+.split.drag::after { opacity: 1; height: 72px; background: var(--accent); }
+.dragging, .dragging * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+
+/* side bars: a rail card in flow, plus a full card that floats above and is moved with transform */
+.rail { flex: none; width: 220px; position: relative; }
+.railin { position: absolute; left: 0; top: 0; width: 38px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 8px; }
+.float { position: absolute; z-index: 30; top: 8px; bottom: 8px; width: 220px; will-change: transform; }
+#tree { left: 8px; }
+#hl { right: 8px; width: 290px; }
+.float > header { padding: 0 6px; }
+.vert { cursor: pointer; }
+#dockBtn svg, #hlDock svg { width: 18px; height: 18px; }
+.float.lift { box-shadow: 0 18px 40px rgba(23, 32, 46, .22), 0 2px 6px rgba(23, 32, 46, .12); }
+.zoom { display: inline-flex; align-items: center; gap: 2px; }
+.zoom button { height: 22px; min-width: 22px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; font-size: 13px; line-height: 1; transition: background-color 120ms, transform 120ms var(--ease); }
+.zoom button:hover { background: #DDE2EA; }
+.zoom button:active { transform: scale(0.94); }
+.zoom .zv { min-width: 44px; text-align: center; color: var(--text); }
+.nb { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--white); font-weight: 700; }
+.tbody { flex: 1; overflow: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.grp { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); padding: 10px 8px 4px; }
+.row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 8px; border: 0; background: transparent; text-align: left; width: 100%; transition: background-color 120ms; }
+.row:hover { background: var(--chrome); }
+.row[aria-current="true"] { background: var(--tint); color: var(--tint-text); font-weight: 700; }
+.row .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { font-family: var(--mono); font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: var(--chrome); color: var(--text2); }
+.row[aria-current="true"] .tag { background: #fff; color: var(--tint-text); }
+
+/* pdf: a fixed-size page scaled by transform, like a canvas */
+.pdf { flex: 0 1 380px; min-width: 240px; }
+.pdfbody { flex: 1; overflow: auto; background: var(--surface); padding: 14px; }
+.pagewrap { position: relative; margin: 0 auto; }
+.page { position: absolute; left: 0; top: 0; width: 600px; transform-origin: 0 0; will-change: transform; background: var(--white); border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(23, 32, 46, .08); padding: 44px 46px 56px; font-family: Georgia, "Times New Roman", serif; font-size: 20px; line-height: 1.5; color: #222; }
+.page h4 { font-family: var(--ui); font-size: 32px; margin: 0 0 10px; line-height: 1.2; }
+.page .ch { font-family: var(--mono); font-size: 15px; color: var(--ink); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; }
+.page p { margin: 0 0 16px; }
+.page mark { background: var(--amber); color: inherit; padding: 0 1px; border-radius: 2px; }
+.page mark.t { background: var(--teal); }
+.page .fig { height: 130px; border: 1px dashed #A9B1BF; border-radius: 4px; display: grid; place-items: center; font: 15px var(--mono); color: var(--text2); margin: 18px 0; }
+
+/* notes */
+.notes { flex: 1 1 0; min-width: 260px; }
+.tabs { display: flex; gap: 2px; align-items: flex-end; height: 40px; padding: 8px 10px 0; background: var(--chrome); border-bottom: 1px solid var(--border); overflow: hidden; }
+.tab { height: 32px; padding: 0 12px; display: flex; align-items: center; border: 1px solid var(--border); border-bottom: 0; border-radius: 8px 8px 0 0; background: #E3E7EE; white-space: nowrap; color: var(--text2); }
+.tab[aria-selected="true"] { background: var(--white); color: var(--text); font-weight: 700; }
+.nbody { flex: 1; overflow: auto; background: var(--surface); padding: 14px; }
+.sheet { background: var(--white); border: 1px solid var(--border); border-radius: 4px; padding: 22px 26px; min-height: 100%; max-width: 760px; margin: 0 auto; outline: none; }
+.sheet h5 { margin: 0 0 8px; font-size: 18px; }
+.sheet ul { margin: 0 0 12px; padding-left: 20px; }
+.sheet li { margin: 3px 0; }
+.chip { display: inline-block; font-family: var(--mono); font-size: 11.5px; background: var(--tint); color: var(--tint-text); border-radius: 5px; padding: 0 6px; }
+.quote { border-left: 3px solid var(--amber); padding: 2px 0 2px 10px; background: #FFF9E6; margin: 8px 0; }
+
+/* highlights */
+.badge { font-family: var(--mono); font-size: 11px; background: var(--accent); color: #fff; border-radius: 999px; padding: 0 7px; }
+.filters { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.pill { height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--white); font-size: 12px; }
+.pill[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); color: var(--tint-text); font-weight: 700; }
+.cards { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
+.card { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.card .meta { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--text2); }
+.chipc { width: 10px; height: 10px; border-radius: 3px; }
+.card q { quotes: none; display: block; overflow-wrap: anywhere; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.acts button { height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--white); font-size: 12px; transition: background-color 120ms; }
+.acts button:hover { background: var(--chrome); }
+.card .in { margin-left: auto; font-size: 11px; background: var(--tint); color: var(--tint-text); padding: 0 6px; border-radius: 5px; }
+</style>
+
+<div class="scroller"><div class="stage">
+
+<div class="demo">
+  <span class="lab">Try a layout</span>
+  <div class="seg" id="presets">
+    <button type="button" data-p="balanced" aria-pressed="true">Balanced</button>
+    <button type="button" data-p="read" aria-pressed="false">Read the textbook</button>
+    <button type="button" data-p="write" aria-pressed="false">Write notes</button>
+  </div>
+  <div class="read" aria-hidden="true">
+    <span>bar <b id="rb"></b></span><span>PDF <b id="rp"></b></span><span>notes <b id="rn"></b></span><span>highlights <b id="rh"></b></span>
+  </div>
+  <div class="tips">
+    Grab any handle and drag: the pane follows your pointer exactly, then settles with the speed you let go at. Flick a side pane shut or open.
+    Each side bar has a pin. Pinned, the bar sits beside its pane. Unpin it and it collapses to a thin strip; click the strip to slide the bar over the PDF or notes, and it closes by itself when you move away. Zoom each pane with its own &minus; + Fit, or pinch / Ctrl+scroll. <kbd>[</kbd> <kbd>]</kbd> toggle instantly. Sample data only.
+  </div>
+</div>
+
+<div class="app" id="app">
+
+  <div class="pane rail" id="rail">
+    <div class="railin" id="railin">
+      <button type="button" class="ibtn" id="railBtn" aria-label="Show bar" title="Show bar">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+      <span class="vert">Biology 101</span>
+    </div>
+  </div>
+
+  <aside class="pane float" id="tree" aria-label="Notebook">
+    <header>
+      <button type="button" class="ibtn on" id="dockBtn" aria-label="Unpin bar" title="Unpin bar (float over the PDF)">
+        <svg viewBox="0 0 24 24" id="dockIcon"><path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3z"/></svg>
+      </button>
+      <button type="button" class="nb" aria-label="Switch notebook"><span class="grow ttl" style="text-align:left">Biology 101</span>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    </header>
+    <div class="tbody">
+      <div class="grp">Textbooks</div>
+      <button type="button" class="row" data-kind="pdf" data-name="campbell-ch1-12.pdf" aria-current="true"><span class="n">Campbell Biology ch 1–12</span><span class="tag">PDF</span></button>
+      <button type="button" class="row" data-kind="pdf" data-name="lab-manual.pdf" aria-current="false"><span class="n">Lab manual</span><span class="tag">PDF</span></button>
+      <div class="grp">Notes</div>
+      <button type="button" class="row" data-kind="note" data-name="Week 4 · Receptor kinases" aria-current="true"><span class="n">Week 4 · Receptor kinases</span><span class="tag">Note</span></button>
+      <button type="button" class="row" data-kind="note" data-name="Lab 2 prep" aria-current="false"><span class="n">Lab 2 prep</span><span class="tag">Note</span></button>
+      <button type="button" class="row" data-kind="note" data-name="Exam 1 review" aria-current="false"><span class="n">Exam 1 review</span><span class="tag">Note</span></button>
+    </div>
+  </aside>
+
+  <div class="split" id="s1" role="separator" aria-orientation="vertical" aria-label="Resize notebook bar" tabindex="0"></div>
+
+  <section class="pane pdf" id="pdf" aria-label="Textbook">
+    <header>
+      <span class="ttl mono" id="pdfName">campbell-ch1-12.pdf</span><span class="grow"></span>
+      <button type="button" class="ibtn">Contents</button>
+    </header>
+    <div class="bar">
+      <button type="button" class="ibtn" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button type="button" class="ibtn" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <span class="sw" style="background:var(--amber)"></span><span class="sw" style="background:var(--teal)"></span><span class="sw" style="background:var(--pink)"></span>
+      <span class="grow"></span><button type="button" class="ibtn on">Clip to note</button>
+    </div>
+    <div class="pdfbody" id="pdfbody">
+      <div class="pagewrap" id="pagewrap">
+        <article class="page" id="page">
+          <div class="ch">Chapter 4 · Signalling</div>
+          <h4>Receptor tyrosine kinases</h4>
+          <p>When a growth factor binds its receptor, two receptor molecules pair up. <mark>Dimerization lets each kinase domain phosphorylate tyrosines on its partner</mark>, which switches the receptor fully on.</p>
+          <p>The phosphorylated tyrosines act as docking sites. Relay proteins bind them and start a cascade, so one signal can trigger <mark class="t">several responses inside the cell at once</mark>.</p>
+          <div class="fig">Figure 4.2 · Dimerization and autophosphorylation</div>
+          <p>Because the response depends on the receptor pairing, a mutation that forces dimerization can leave the pathway permanently active.</p>
+        </article>
+      </div>
+    </div>
+    <div class="strip"><span class="mono">Page 4 of 18</span><span class="grow"></span><span class="zoom" data-zoom="pdf"><button type="button" data-zd="-1" aria-label="Zoom out">&minus;</button><span class="zv mono" data-zv="pdf">100%</span><button type="button" data-zd="1" aria-label="Zoom in">+</button><button type="button" data-zfit>Fit</button></span></div>
+  </section>
+
+  <div class="split" id="s2" role="separator" aria-orientation="vertical" aria-label="Resize PDF and notes" tabindex="0"></div>
+
+  <section class="pane notes" id="notes" aria-label="Notes">
+    <div class="tabs" role="tablist"><div class="tab" role="tab" aria-selected="true" id="noteTab">Week 4 · Receptor kinases</div><div class="tab" role="tab" aria-selected="false">Lab 2 prep</div></div>
+    <div class="bar"><button type="button" class="ibtn"><b>B</b></button><button type="button" class="ibtn"><i>I</i></button><button type="button" class="ibtn"><u>U</u></button><button type="button" class="ibtn">Bullets</button><button type="button" class="ibtn">Numbering</button><span class="grow"></span><button type="button" class="ibtn">Box</button><button type="button" class="ibtn">Pen</button></div>
+    <div class="nbody" id="nbody">
+      <div class="sheet" id="sheet" contenteditable="true" spellcheck="false" aria-label="Note page">
+        <h5>Receptor kinases</h5>
+        <span class="chip">@4 Receptor kinases · p. 4</span>
+        <ul>
+          <li>Ligand binds, then two receptors pair up (dimerize)</li>
+          <li>Each kinase phosphorylates its partner. This is autophosphorylation</li>
+          <li>Phosphotyrosines become docking sites for relay proteins</li>
+        </ul>
+        <div class="quote">Dimerization lets each kinase domain phosphorylate tyrosines on its partner</div>
+        <ul><li>Exam angle: what happens if the receptor is stuck as a dimer?</li></ul>
+      </div>
+    </div>
+    <div class="strip"><span>Saved</span><span class="mono">p. 1</span><span class="grow"></span><span class="zoom" data-zoom="notes"><button type="button" data-zd="-1" aria-label="Zoom out">&minus;</button><span class="zv mono" data-zv="notes">100%</span><button type="button" data-zd="1" aria-label="Zoom in">+</button><button type="button" data-zfit>Fit</button></span></div>
+  </section>
+
+  <div class="split" id="s3" role="separator" aria-orientation="vertical" aria-label="Resize highlights" tabindex="0"></div>
+
+  <div class="pane rail" id="hlrail">
+    <div class="railin" id="hlmini">
+      <button type="button" class="ibtn" id="hlRailBtn" aria-label="Show highlights" title="Show highlights"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+      <span class="badge">14</span><span class="vert">Highlights</span>
+    </div>
+  </div>
+
+  <aside class="pane float" id="hl" aria-label="Highlights">
+    <header>
+      <span class="ttl">Highlights</span><span class="mono" style="color:var(--text2)">14 in Biology 101</span><span class="grow"></span>
+      <button type="button" class="ibtn on" id="hlDock" aria-label="Unpin highlights" title="Unpin highlights (float over the notes)"><svg viewBox="0 0 24 24" id="hlDockIcon"><path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3z"/></svg></button>
+    </header>
+    <div class="filters"><button type="button" class="pill" aria-pressed="true">All</button><button type="button" class="pill" aria-pressed="false">This page</button><button type="button" class="pill" aria-pressed="false">Unused</button></div>
+      <div class="cards">
+        <div class="card"><div class="meta"><span class="chipc" style="background:var(--amber)"></span>p. 4<span class="in">In note</span></div><q>Dimerization lets each kinase domain phosphorylate tyrosines on its partner</q><div class="acts"><button type="button">Go to page</button><button type="button" data-add>Add to note</button></div></div>
+        <div class="card"><div class="meta"><span class="chipc" style="background:var(--teal)"></span>p. 4</div><q>several responses inside the cell at once</q><div class="acts"><button type="button">Go to page</button><button type="button" data-add>Add to note</button></div></div>
+        <div class="card"><div class="meta"><span class="chipc" style="background:var(--pink)"></span>p. 6</div><q>A single ligand can trigger more than one pathway</q><div class="acts"><button type="button">Go to page</button><button type="button" data-add>Add to note</button></div></div>
+        <div class="card"><div class="meta"><span class="chipc" style="background:var(--amber)"></span>p. 9</div><q>Second messengers amplify the signal without further receptor binding</q><div class="acts"><button type="button">Go to page</button><button type="button" data-add>Add to note</button></div></div>
+      </div>
+      <div class="strip">Drag a highlight into the note</div>
+    
+  </aside>
+
+</div>
+</div></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app'), pdf = $('pdf'), notes = $('notes'), s2 = $('s2');
+  var RAIL = 40, MIN_OPEN = 170, PDF_MIN = 240, NOTES_MIN = 260, BASE = 600;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* the two side bars share one definition; dir is which way the bar's open edge faces */
+  var SIDES = {
+    tree: { panel: $('tree'), rail: $('rail'), railin: $('railin'), railBtn: $('railBtn'), dock: $('dockBtn'), dockIcon: $('dockIcon'), handle: $('s1'),
+            dir: 1, max: 360, peek: 'peek', name: 'bar', over: 'PDF', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>' },
+    hl:   { panel: $('hl'), rail: $('hlrail'), railin: $('hlmini'), railBtn: $('hlRailBtn'), dock: $('hlDock'), dockIcon: $('hlDockIcon'), handle: $('s3'),
+            dir: -1, max: 460, peek: 'hpeek', name: 'highlights', over: 'notes', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>' }
+  };
+  var PIN = '<path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3z"/>';
+
+  /* single source of truth: every animated number */
+  var V = {
+    tree:  { x: 220, v: 0, t: 220 },  /* width of the left slot: 40 (rail) .. open width */
+    peek:  { x: 0, v: 0, t: 0 },      /* 0..1: left bar floating over the PDF */
+    hl:    { x: 290, v: 0, t: 290 },
+    hpeek: { x: 0, v: 0, t: 0 },      /* 0..1: highlights floating over the notes */
+    pdf:   { x: 380, v: 0, t: 380 },  /* PDF pane width */
+    zpdf:  { x: 0.58, v: 0, t: 0.58 },  /* PDF zoom, independent of width */
+    znotes:{ x: 1, v: 0, t: 1 }       /* notes zoom, independent of width */
+  };
+  var open = { tree: 220, hl: 290 };
+  var busy = false;
+  var ZLIM = { zpdf: [0.25, 4], znotes: [0.6, 2.2] };
+  var STEPS = [0.25, 0.33, 0.5, 0.6, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function rubber(over, dim) { return (over * dim * 0.55) / (dim + 0.55 * Math.abs(over)); }
+  function soft(w, lo, hi) {
+    if (w > hi) return hi + rubber(w - hi, 300) * 0.5;
+    if (w < lo) return lo - rubber(lo - w, 300) * 0.5;
+    return w;
+  }
+  function maxPdf() { return Math.max(PDF_MIN, app.clientWidth - 16 - V.tree.x - V.hl.x - 24 - NOTES_MIN); }
+
+  /* ---------- spring driver: critically damped; retargets from live position and velocity ---------- */
+  var RESP = 0.34, raf = 0, last = 0;
+  function go(key, target, vel, instant) {
+    var a = V[key];
+    if (instant || reduce) { a.x = target; a.t = target; a.v = 0; apply(); return; }
+    a.t = target; a.v = vel || 0;
+    if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
+  }
+  function stop(key) { V[key].t = V[key].x; V[key].v = 0; }
+  function tick(ts) {
+    var dt = last ? Math.min((ts - last) / 1000, 1 / 30) : 1 / 60; last = ts;
+    var k = Math.pow(2 * Math.PI / RESP, 2), c = 2 * Math.sqrt(k), live = false;
+    for (var key in V) {
+      var a = V[key]; if (a.x === a.t && !a.v) continue;
+      for (var i = 0; i < 2; i++) { var h = dt / 2; a.v += (k * (a.t - a.x) - c * a.v) * h; a.x += a.v * h; }
+      var small = (key === 'peek' || key === 'hpeek' || key.charAt(0) === 'z') ? 0.002 : 0.3;
+      var slow = (key === 'peek' || key === 'hpeek' || key.charAt(0) === 'z') ? 0.05 : 8;
+      if (Math.abs(a.t - a.x) < small && Math.abs(a.v) < slow) { a.x = a.t; a.v = 0; } else live = true;
+    }
+    apply();
+    raf = live ? requestAnimationFrame(tick) : 0;
+  }
+
+  /* ---------- paint: direct writes on the moving elements only ---------- */
+  var pageH = 0, wasOpen = {};
+  function applySide(key) {
+    var c = SIDES[key], w = V[key].x, pk = V[c.peek].x, P = open[key];
+    var r = Math.max(w, RAIL + pk * (P - RAIL));            /* how far the bar is revealed */
+    var vis = clamp((r - RAIL) / 50, 0, 1);
+    c.rail.style.width = w + 'px';
+    c.railin.style.opacity = String(1 - clamp((w - RAIL) / 50, 0, 1));
+    c.panel.style.width = P + 'px';
+    c.panel.style.transform = 'translate3d(' + (c.dir * (r - P)) + 'px,0,0)';
+    c.panel.style.opacity = String(vis);
+    c.panel.style.visibility = vis < 0.02 ? 'hidden' : 'visible';
+    c.panel.inert = vis < 0.02;
+    c.panel.style.pointerEvents = (V[c.peek].t < 0.5 && V[key].t <= RAIL + 1) ? 'none' : '';   /* a closing bar must not catch clicks */
+    c.panel.classList.toggle('lift', pk > 0.02 && w < P - 1);
+    var docked = V[key].t >= P - 1;
+    if (docked !== wasOpen[key]) {
+      wasOpen[key] = docked;
+      c.dock.classList.toggle('on', docked);
+      c.dock.setAttribute('aria-pressed', String(docked));
+      c.dock.setAttribute('aria-label', (docked ? 'Unpin ' : 'Pin ') + c.name);
+      c.dock.title = docked ? 'Unpin ' + c.name + ' (float over the ' + c.over + ')' : 'Pin ' + c.name + ' (dock beside the ' + c.over + ')';
+    }
+  }
+  function apply() {
+    applySide('tree'); applySide('hl');
+    pdf.style.flexBasis = V.pdf.x + 'px';
+    layoutPdf();
+    $('sheet').style.zoom = String(V.znotes.x);
+    document.querySelector('[data-zv="pdf"]').textContent = Math.round(V.zpdf.x * 100) + '%';
+    document.querySelector('[data-zv="notes"]').textContent = Math.round(V.znotes.x * 100) + '%';
+    schedRead();
+  }
+
+  /* PDF page: fixed-size canvas scaled by transform; zoom no longer depends on pane width */
+  function measurePage() { var p = $('page'); p.style.transform = 'none'; pageH = p.offsetHeight; layoutPdf(); }
+  function layoutPdf() {
+    var s = V.zpdf.x;
+    $('page').style.transform = 'scale(' + s + ')';
+    $('pagewrap').style.width = (BASE * s) + 'px';
+    $('pagewrap').style.height = (pageH * s) + 'px';
+  }
+  var readQ = 0;
+  function schedRead() {
+    if (readQ) return;
+    readQ = requestAnimationFrame(function () {
+      readQ = 0;
+      $('rb').textContent = V.tree.x <= RAIL + 1 ? 'rail' : Math.round(V.tree.x) + 'px';
+      $('rp').textContent = Math.round(pdf.getBoundingClientRect().width) + 'px';
+      $('rn').textContent = Math.round(notes.getBoundingClientRect().width) + 'px';
+      $('rh').textContent = V.hl.x <= RAIL + 1 ? 'rail' : Math.round(V.hl.x) + 'px';
+    });
+  }
+  new ResizeObserver(schedRead).observe(pdf);
+  new ResizeObserver(schedRead).observe(notes);
+
+  /* ---------- dragging ---------- */
+  function velocity(samples) {
+    var n = samples.length; if (n < 2) return 0;
+    var b = samples[n - 1], a = samples[0];
+    for (var i = n - 2; i >= 0; i--) { a = samples[i]; if (b.t - a.t > 90) break; }
+    return b.t === a.t ? 0 : (b.x - a.x) / (b.t - a.t) * 1000;
+  }
+  function grab(handle, begin, move, end) {
+    handle.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      busy = true; clearAllTimers();
+      handle.setPointerCapture(e.pointerId);
+      handle.classList.add('drag'); document.body.classList.add('dragging');
+      var x0 = e.clientX, st = begin(), samples = [];
+      var mv = function (ev) {
+        var v = move(ev.clientX - x0, st);
+        samples.push({ t: ev.timeStamp, x: v }); if (samples.length > 12) samples.shift();
+        apply();
+      };
+      var up = function () {
+        handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+        handle.classList.remove('drag'); document.body.classList.remove('dragging');
+        busy = false; unpress();
+        end(velocity(samples), st);
+      };
+      handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+    });
+  }
+
+  /* a side bar follows the pointer 1:1 (never narrower than the rail), then flicks open or shut */
+  function dragSide(key) {
+    var c = SIDES[key];
+    grab(c.handle, function () {
+      stop(key); stop(c.peek); V[c.peek].x = 0; V[c.peek].t = 0; stop('pdf');
+      return { w: V[key].x };
+    }, function (dx, st) {
+      var w = Math.max(RAIL, soft(st.w + c.dir * dx, RAIL, c.max));
+      V[key].x = V[key].t = w;
+      if (w >= MIN_OPEN) open[key] = Math.min(w, c.max + 40);
+      var p = pdf.getBoundingClientRect().width; V.pdf.x = V.pdf.t = p;
+      return w;
+    }, function (v) {
+      var w = V[key].x, proj = w + v * 0.099;
+      var target = proj < 120 ? RAIL : clamp(w, MIN_OPEN, c.max);
+      if (target > RAIL) open[key] = target;
+      go(key, target, v);
+    });
+  }
+  dragSide('tree'); dragSide('hl');
+
+  grab(s2, function () { stop('pdf'); return { w: pdf.getBoundingClientRect().width }; },
+    function (dx, st) { var w = soft(st.w + dx, PDF_MIN, maxPdf()); V.pdf.x = V.pdf.t = w; return w; },
+    function () { var m = maxPdf(); if (V.pdf.x > m || V.pdf.x < PDF_MIN) go('pdf', clamp(V.pdf.x, PDF_MIN, m), 0); });
+
+  /* handle keyboard, double-click and the little toggle buttons */
+  function arrows(h, fn) {
+    h.addEventListener('keydown', function (e) {
+      if (e.target !== h) return;
+      var step = e.shiftKey ? 48 : 16;
+      if (e.key === 'ArrowLeft') { fn(-step); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { fn(step); e.preventDefault(); }
+      else if (e.key === 'Enter') { h.dispatchEvent(new MouseEvent('dblclick')); }
+    });
+  }
+  ['tree', 'hl'].forEach(function (key) {
+    var c = SIDES[key];
+    arrows(c.handle, function (d) { var w = clamp(V[key].x + c.dir * d, RAIL, c.max); if (w >= MIN_OPEN) open[key] = w; go(key, w, 0, true); });
+    c.handle.addEventListener('dblclick', function () { toggleSide(key, false); });
+  });
+  arrows(s2, function (d) { go('pdf', clamp(pdf.getBoundingClientRect().width + d, PDF_MIN, maxPdf()), 0, true); });
+  s2.addEventListener('dblclick', function () { var w = pdf.getBoundingClientRect().width; go('pdf', w > 340 && w < 420 ? 640 : 380); });
+
+  function toggleSide(key, instant) {
+    var c = SIDES[key];
+    go(c.peek, 0, 0, instant);
+    go(key, V[key].t > RAIL + 1 ? RAIL : open[key], 0, instant);
+  }
+
+  /* ---------- floating bars (same behaviour on both sides) ---------- */
+  var hoverT = {}, leaveT = {};
+  function clearAllTimers() { for (var k in SIDES) { clearTimeout(hoverT[k]); clearTimeout(leaveT[k]); } }
+  function peekOpen(key) { var c = SIDES[key]; clearTimeout(leaveT[key]); if (!busy && V[key].t <= RAIL + 1) go(c.peek, 1, V[c.peek].v); }
+  function peekClose(key, instant) { var c = SIDES[key]; clearTimeout(hoverT[key]); clearTimeout(leaveT[key]); leaveT[key] = 0; if (V[c.peek].t > 0) go(c.peek, 0, V[c.peek].v, instant); }
+  Object.keys(SIDES).forEach(function (key) {
+    var c = SIDES[key];
+    c.rail.addEventListener('click', function () { if (V[key].t <= RAIL + 1) { V[c.peek].t > 0.5 ? peekClose(key) : peekOpen(key); } });
+    c.dock.addEventListener('click', function () {
+      if (V[key].t > RAIL + 1) { go(key, RAIL); go(c.peek, 0); }      /* pinned -> unpin: it collapses to the strip */
+      else { go(key, open[key]); go(c.peek, 0); }                      /* floating -> pin: dock beside the pane */
+      unpress();
+    });
+  });
+  /* a floating (unpinned) bar closes by itself once the pointer has been outside it for a moment.
+     Checked against the bar's real bounds on every move, so it never depends on enter/leave events. */
+  var CLOSE_MS = 350;
+  function inside(el, x, y, m) { var r = el.getBoundingClientRect(); return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m; }
+  document.addEventListener('pointermove', function (e) {
+    if (busy) return;
+    Object.keys(SIDES).forEach(function (key) {
+      var c = SIDES[key];
+      if (V[c.peek].t < 0.5 || V[key].t > RAIL + 1) return;          /* not floating */
+      if (inside(c.panel, e.clientX, e.clientY, 6) || inside(c.rail, e.clientX, e.clientY, 0)) { clearTimeout(leaveT[key]); leaveT[key] = 0; }
+      else if (!leaveT[key]) leaveT[key] = setTimeout(function () { leaveT[key] = 0; peekClose(key); }, CLOSE_MS);
+    });
+  });
+  document.addEventListener('pointerdown', function (e) {
+    Object.keys(SIDES).forEach(function (key) {
+      var c = SIDES[key];
+      if (V[c.peek].t > 0.5 && !c.panel.contains(e.target) && !c.rail.contains(e.target)) peekClose(key);
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (e.key === 'Escape') { peekClose('tree', true); peekClose('hl', true); return; }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '[') toggleSide('tree', true);
+    if (e.key === ']') toggleSide('hl', true);
+  });
+
+  /* ---------- zoom: buttons, Fit, and pinch / ctrl+wheel ---------- */
+  function stepZoom(key, dir) {
+    var z = V[key].t, lim = ZLIM[key], out = z, i;
+    if (dir > 0) { for (i = 0; i < STEPS.length; i++) if (STEPS[i] > z + 0.001) { out = STEPS[i]; break; } if (out === z) out = lim[1]; }
+    else { for (i = STEPS.length - 1; i >= 0; i--) if (STEPS[i] < z - 0.001) { out = STEPS[i]; break; } if (out === z) out = lim[0]; }
+    go(key, clamp(out, lim[0], lim[1]));
+  }
+  document.querySelectorAll('.zoom').forEach(function (zm) {
+    var key = zm.dataset.zoom === 'pdf' ? 'zpdf' : 'znotes';
+    zm.querySelectorAll('[data-zd]').forEach(function (b) { b.addEventListener('click', function () { stepZoom(key, +b.dataset.zd); }); });
+    zm.querySelector('[data-zfit]').addEventListener('click', function () {
+      if (key === 'zpdf') go(key, clamp(($('pdfbody').clientWidth - 28) / BASE, ZLIM.zpdf[0], ZLIM.zpdf[1]));
+      else go(key, 1);
+    });
+  });
+  [['pdfbody', 'zpdf'], ['nbody', 'znotes']].forEach(function (p) {
+    $(p[0]).addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      var lim = ZLIM[p[1]], z = clamp(V[p[1]].x * Math.exp(-e.deltaY * 0.01), lim[0], lim[1]);
+      V[p[1]].x = V[p[1]].t = z; V[p[1]].v = 0; apply();
+    }, { passive: false });
+  });
+
+  document.querySelectorAll('.row').forEach(function (r) {
+    r.addEventListener('click', function () {
+      var kind = r.dataset.kind;
+      document.querySelectorAll('.row[data-kind="' + kind + '"]').forEach(function (x) { x.setAttribute('aria-current', x === r ? 'true' : 'false'); });
+      if (kind === 'pdf') $('pdfName').textContent = r.dataset.name; else $('noteTab').textContent = r.dataset.name;
+      if (V.tree.t <= RAIL + 1) peekClose('tree');
+    });
+  });
+  document.querySelectorAll('[data-add]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var card = b.closest('.card'); if (card.querySelector('.in')) return;
+      var q = document.createElement('div'); q.className = 'quote'; q.textContent = card.querySelector('q').textContent; $('sheet').appendChild(q);
+      var tag = document.createElement('span'); tag.className = 'in'; tag.textContent = 'In note'; card.querySelector('.meta').appendChild(tag);
+    });
+  });
+  document.querySelectorAll('.filters .pill').forEach(function (p) {
+    p.addEventListener('click', function () { document.querySelectorAll('.filters .pill').forEach(function (x) { x.setAttribute('aria-pressed', String(x === p)); }); });
+  });
+
+  /* ---------- presets: every pane moves on the same spring ---------- */
+  var P = {
+    balanced: { tree: 220, pdf: 380, hl: 290 },
+    read: { tree: RAIL, pdf: 680, hl: RAIL },
+    write: { tree: 220, pdf: 290, hl: 330 }
+  };
+  document.querySelectorAll('#presets button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = P[b.dataset.p];
+      if (p.tree > RAIL) open.tree = p.tree; if (p.hl > RAIL) open.hl = p.hl;
+      go('peek', 0); go('hpeek', 0); go('tree', p.tree); go('hl', p.hl);
+      go('pdf', Math.min(p.pdf, Math.max(PDF_MIN, app.clientWidth - 16 - p.tree - p.hl - 24 - NOTES_MIN)));
+      document.querySelectorAll('#presets button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    });
+  });
+  function unpress() { document.querySelectorAll('#presets button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); }
+
+  window.addEventListener('resize', function () { apply(); });
+  apply(); measurePage();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { measurePage(); apply(); });
+})();
+</script>
