@@ -171,7 +171,7 @@ export function NotesPane(props: Props) {
           <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><EditorContent editor={editor} /></div>
         )}
       </div>
-      <div className="statusbar"><span>{props.activeId === null ? "" : `${ui?.words ?? 0} words`}</span><span className="spacer" /><span className="status-line" role="status">{props.saveLabel}</span><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
+      <div className="statusbar"><span>{props.activeId === null ? "" : `${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
     </section>
   );
 }

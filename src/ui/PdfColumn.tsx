@@ -77,6 +77,7 @@ export function PdfColumn(p: Props) {
       />
       <div className="statusbar">
         <span>Page {p.labelOf(p.currentPage)} · file page {p.currentPage} of {p.pdf.numPages}</span>
+        <span className="spacer" />
         <ZoomControl label="PDF" value={zoomShown} onStep={(d) => p.paneRef.current?.zoomStep(d)} onFit={() => p.paneRef.current?.zoomFit()} />
       </div>
       <ContentsDrawer

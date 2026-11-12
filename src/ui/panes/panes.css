@@ -44,3 +44,16 @@ body.dragging, body.dragging * { cursor: col-resize !important; user-select: non
 .zoom-ctl button:active { transform: scale(0.94); }
 @media (hover: hover) and (pointer: fine) { .zoom-ctl button:hover { background: var(--line); } }
 .zoom-val { min-width: 44px; text-align: center; color: var(--ink); font-size: 11px; }
+
+/* Card chrome, as in the prototype: headers and tab rows on the chrome tint; pin sits 6 px from the edge. */
+.pane-card .strip, .pane-card .tabs { background: var(--chrome); }
+.bar-panel-tree .strip { padding: 0 6px; gap: 6px; }
+.bar-panel-hl .strip { padding: 0 6px 0 14px; }
+.pane-card .statusbar { justify-content: flex-start; gap: 12px; }
+.pane-card .statusbar .spacer { flex: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* the bar appears with a short fade instead of a slide; positions still change instantly */
+  .bar-panel { transition: opacity 120ms linear; }
+  .rail-btn, .pane-pin, .zoom-ctl button { transition: none; }
+}
