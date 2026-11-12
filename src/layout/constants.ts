@@ -30,3 +30,6 @@ export const PDF_ZOOM_MIN = 0.25;
 export const PDF_ZOOM_MAX = 4;
 export const NOTES_ZOOM_MIN = 0.6;
 export const NOTES_ZOOM_MAX = 2.2;
+
+/** The wide PDF width a double-click on the PDF/notes handle toggles to. */
+export const PDF_WIDE = 640;

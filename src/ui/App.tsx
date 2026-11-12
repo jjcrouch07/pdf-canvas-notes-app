@@ -18,10 +18,12 @@ import { nextSpotIndex, spotsForChain, taggedEntryIds } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
+import { DEFAULT_LAYOUT, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
 import { NotesPane, type NotesHandle } from "./NotesPane";
+import { PaneShell } from "./panes/PaneShell";
 import { PdfColumn } from "./PdfColumn";
 import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
 
@@ -62,6 +64,8 @@ export default function App() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
+  const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return s ? loadLayout(s) : DEFAULT_LAYOUT; });
+  const changeLayout = useCallback((l: PaneLayout) => { setLayout(l); const s = store(); if (s) saveLayout(s, l); }, []);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string } | { kind: "section" }>(null);
 
@@ -552,6 +556,12 @@ export default function App() {
 
   return (
     <div className="app" aria-busy={!!busy}>
+      <PaneShell
+        layout={layout}
+        onLayoutChange={changeLayout}
+        treeLabel={session?.name ?? "Notebook"}
+        hlCount={data.highlights.length}
+        tree={() => (
       <NotebookTree
         data={data}
         notebookName={session?.name ?? null}
@@ -572,9 +582,9 @@ export default function App() {
         onNewSection={() => setNameDialog({ kind: "section" })}
         onAddTextbook={() => void addTextbookFlow()}
       />
-
-      {!session ? (
-        <main className="col welcome" style={{ gridColumn: "2 / 5" }}>
+        )}
+        welcome={!session ? (
+        <main className="col welcome">
           {bannerEl}
           <h2>PDF notes</h2>
           <p>Start a notebook for a course, or open one you made earlier.</p>
@@ -583,9 +593,9 @@ export default function App() {
             <button className="btn" onClick={() => void openNotebookFolder()} disabled={!!busy}>Open a notebook folder</button>
           </div>
         </main>
-      ) : (
-        <>
-          {book && runtime ? (
+        ) : undefined}
+        pdf={session ? (
+          book && runtime ? (
             <PdfColumn
               key={book.id}
               fileName={book.file}
@@ -620,8 +630,9 @@ export default function App() {
               <p>{data.books.length ? "Pick one from the tree." : "Choose the PDF you will take notes on."}</p>
               {data.books.length === 0 && <button className="btn pri" style={{ justifySelf: "center" }} onClick={() => void addTextbookFlow()} disabled={!!busy}>Add textbook</button>}
             </section>
-          )}
-
+          )
+        ) : undefined}
+        notes={session ? (
           <div className="notes-cell">
             {bannerEl}
               <NotesPane
@@ -643,7 +654,8 @@ export default function App() {
                 onChange={(doc) => { if (activePageRef.current) { live.current = { pageId: activePageRef.current, doc }; scheduleSave(); } }}
               />
           </div>
-
+        ) : undefined}
+        hl={session ? () => (
           <LibraryPane
             notebookName={session.name}
             books={data.books}
@@ -659,8 +671,8 @@ export default function App() {
             onJumpToNotes={(h) => void jumpToNotes(h.id)}
             onDelete={setConfirmDelete}
           />
-        </>
-      )}
+        ) : undefined}
+      />
 
       {selection && (
         <div className="popover" style={{ left: selection.anchor.x, top: selection.anchor.y + 6 }} onMouseDown={(e) => e.preventDefault()}>
