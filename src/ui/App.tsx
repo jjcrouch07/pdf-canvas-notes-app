@@ -324,7 +324,8 @@ export default function App() {
     try { await openFolder(folder); }
     catch (err) {
       if (err instanceof SaveBlocked) throw err;
-      // The system only lets the app into folders picked in this run, so ask for the folder again.
+      // The app remembers folders it was given access to, so this only happens for a notebook it has
+      // never picked on this Mac (or one that moved): ask for the folder again.
       // The notebook stays in the recent list either way.
       const again = await open({ directory: true, recursive: true, defaultPath: folder, title: `Pick ${folderName(folder)} again to open it` });
       if (typeof again !== "string") throw err;
