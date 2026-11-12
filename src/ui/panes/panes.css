@@ -1,7 +1,26 @@
 /* The window of cards (docs/superpowers/specs/2026-11-12-fluid-panes-design.md). */
-.panes { height: 100%; display: flex; align-items: stretch; padding: 8px; background: var(--work); overflow: hidden; min-width: 640px; }
+.panes { position: relative; height: 100%; display: flex; align-items: stretch; padding: 8px; background: var(--work); overflow: hidden; min-width: 640px; }
 .pane-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.bar-slot { flex: none; }
+.bar-slot { flex: none; cursor: default; }
+.bar-panel { position: absolute; top: 8px; bottom: 8px; z-index: 30; will-change: transform; }
+.bar-panel-tree { left: 8px; }
+.bar-panel-hl { right: 8px; }
+.bar-panel.lift { box-shadow: 0 18px 40px rgba(23, 32, 46, 0.22), 0 2px 6px rgba(23, 32, 46, 0.12); }
+.bar-panel > .col { flex: 1; min-height: 0; border-right: none; }
+
+/* The strip: what a collapsed bar shows. */
+.rail-in { position: absolute; left: 0; top: 0; width: 38px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 6px; cursor: pointer; }
+.rail-btn { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 7px; background: none; display: grid; place-items: center; transition: background-color 120ms, transform 120ms var(--ease-out); }
+.rail-btn:active { transform: scale(0.96); }
+@media (hover: hover) and (pointer: fine) { .rail-btn:hover { background: var(--line-soft); } }
+.rail-badge { font: 11px var(--font-mono); background: var(--accent); color: #fff; border-radius: 999px; padding: 0 7px; }
+.rail-label { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; color: var(--ink-2); letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 70%; }
+
+/* The pin: one button per bar, in its header. */
+.pane-pin { width: 28px; height: 28px; flex: none; border: 1px solid transparent; border-radius: 7px; background: none; display: grid; place-items: center; transition: background-color 120ms, transform 120ms var(--ease-out); }
+.pane-pin:active { transform: scale(0.96); }
+.pane-pin[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-ink); }
+@media (hover: hover) and (pointer: fine) { .pane-pin:hover { background: var(--line-soft); } .pane-pin[aria-pressed="true"]:hover { background: var(--accent-tint); } }
 .pane-fill { flex: 1; }
 .pane-pdf { flex: 0 1 380px; min-width: 240px; }
 .pane-notes { flex: 1 1 0; min-width: 260px; }

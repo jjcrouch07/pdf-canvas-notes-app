@@ -561,8 +561,9 @@ export default function App() {
         onLayoutChange={changeLayout}
         treeLabel={session?.name ?? "Notebook"}
         hlCount={data.highlights.length}
-        tree={() => (
+        tree={({ pin }) => (
       <NotebookTree
+        pin={pin}
         data={data}
         notebookName={session?.name ?? null}
         recent={recent}
@@ -655,8 +656,9 @@ export default function App() {
               />
           </div>
         ) : undefined}
-        hl={session ? () => (
+        hl={session ? ({ pin }) => (
           <LibraryPane
+            pin={pin}
             notebookName={session.name}
             books={data.books}
             highlights={data.highlights}
