@@ -52,6 +52,8 @@ export function PaneShell(p: PaneShellProps) {
   /** Width each bar opens to; remembered while it is collapsed. */
   const openW = useRef({ tree: first.tree.width, hl: first.hl.width });
   const closeTimers = useRef<Partial<Record<Side, number>>>({});
+  /** A pointer button went down inside this floating bar and is still held: the bar stays open meanwhile. */
+  const heldInside = useRef<Partial<Record<Side, boolean>>>({});
 
   const write = useCallback(() => {
     const a = anim.current;
@@ -193,7 +195,7 @@ export function PaneShell(p: PaneShellProps) {
         if (!isFloating(side)) continue;
         const { panel, slot } = els.current[side];
         if (!panel || !slot) continue;
-        const inside = pointInside(e.clientX, e.clientY, panel.getBoundingClientRect(), 6) || pointInside(e.clientX, e.clientY, slot.getBoundingClientRect(), 0);
+        const inside = heldInside.current[side] || pointInside(e.clientX, e.clientY, panel.getBoundingClientRect(), 6) || pointInside(e.clientX, e.clientY, slot.getBoundingClientRect(), 0);
         if (inside) { window.clearTimeout(closeTimers.current[side]); closeTimers.current[side] = undefined; }
         else if (closeTimers.current[side] === undefined) closeTimers.current[side] = window.setTimeout(() => closeFloat(side), CLOSE_MS);
       }
@@ -201,9 +203,12 @@ export function PaneShell(p: PaneShellProps) {
     const onDown = (e: globalThis.PointerEvent) => {
       for (const side of SIDE_KEYS) {
         const { panel, slot } = els.current[side];
-        if (isFloating(side) && !panel?.contains(e.target as Node) && !slot?.contains(e.target as Node)) closeFloat(side);
+        if (!isFloating(side)) continue;
+        if (!panel?.contains(e.target as Node) && !slot?.contains(e.target as Node)) closeFloat(side);
+        else heldInside.current[side] = true;
       }
     };
+    const onUp = () => { heldInside.current = {}; };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") { for (const side of SIDE_KEYS) closeFloat(side, true); return; }
       if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -213,10 +218,14 @@ export function PaneShell(p: PaneShellProps) {
     };
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerdown", onDown);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onUp);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
       document.removeEventListener("keydown", onKey);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read refs only
