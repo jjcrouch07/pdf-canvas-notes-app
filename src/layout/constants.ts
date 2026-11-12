@@ -24,3 +24,9 @@ export const PROJECTION = 0.099;
 export const CLOSE_MS = 350;
 /** Spring response in seconds (critically damped, so no bounce). */
 export const SPRING_RESPONSE = 0.34;
+
+/** Zoom limits (1 = 100%). */
+export const PDF_ZOOM_MIN = 0.25;
+export const PDF_ZOOM_MAX = 4;
+export const NOTES_ZOOM_MIN = 0.6;
+export const NOTES_ZOOM_MAX = 2.2;
