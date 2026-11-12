@@ -92,6 +92,57 @@ Left bar header order: pin, notebook switcher. Highlights header order: title an
 the pin at the right end. The pin sits in the same screen corner as the strip's button so the
 eye does not move.
 
+## Exact appearance (matches the prototype)
+
+Every item here is what the prototype shows. Build to this; do not restyle.
+
+**Window and cards.** A 12 px-radius window with 8 px inner padding. Cards have a 1 px border and
+a 10 px radius, white, 8 px apart. Card headers are 40 px tall on the chrome tint (`#EDEFF3`)
+with a bottom border; toolbars are 48 px; bottom strips are 26 px on the chrome tint.
+
+**Notebook bar (left, 220 px open).** Header: pin button, then the notebook switcher (name and a
+caret). Body: "Textbooks" and "Notes" groups; rows show the name and a small mono `PDF` or `Note`
+tag; the open row uses the tint background and bold text. Header padding is 6 px so the pin lines
+up with the strip's button.
+
+**PDF card.** Header: file name (mono) left, `Contents` right. Toolbar: previous, next, highlight
+swatches, `Clip to note` right. Page area on the surface tint. Bottom strip: page position left
+(`Page 4 of 18`, in the app's printed-page form), zoom control right. This changes today's
+`PdfColumn`: the `posbar` row under the toolbar and the file name in the bottom `statusbar` are
+removed (the file name is already in the header), and the page position and zoom move to the
+single bottom strip.
+
+**Notes card.** Tab row (40 px), toolbar row (48 px), the page on the surface tint, bottom strip:
+save state and page left, zoom control right.
+
+**Highlights card (right, 290 px open).** Header: title, "14 in Biology 101", then the pin at the
+right end. Filter pills (`All`, `This page`, `Unused`). Cards on the surface tint. Bottom strip:
+"Drag a highlight into the note".
+
+**Strip (collapsed bar), 40 px wide.** A white card with the sidebar-icon button at the top, then
+a vertical label reading bottom to top: the notebook name on the left; on the right a count badge
+(accent fill, white mono text) above the vertical word "Highlights". The strip's contents fade out
+as the bar widens and the bar's contents fade in over the same 50 px of width, so the two read as
+one object. The floating bar is the same card as the docked bar: same width, same contents.
+
+**Pin button.** 18 px pin icon in a 28 px button. Pinned: tint background. Unpinned: no
+background. Tooltip: "Unpin bar (float over the PDF)" / "Pin bar (dock beside the PDF)", and the
+Highlights equivalents with "notes".
+
+**Floating bar.** Shadow `0 18px 40px rgba(23,32,46,.22), 0 2px 6px rgba(23,32,46,.12)`. It slides
+in from its own side while fading in; it is always the full bar width.
+
+**Handles.** 8 px gap with an 18 px grab zone. Grip mark 4 px by 44 px, grey, shown on hover or
+keyboard focus; while dragging it is 72 px tall and teal. Col-resize cursor everywhere during a drag.
+
+**Zoom control.** Flat 22 px buttons: `−`, percentage in mono (minimum width 44 px, centred), `+`,
+`Fit`. Hover darkens slightly; press scales to 0.94.
+
+**Where the real app has controls the prototype leaves out** (the notebook bar's `New note` and
+`Add textbook` buttons, the PDF toolbar's `Travel`, the notes ribbon and ruler, library sort and
+colour filters), keep them in place. The prototype is simplified there; it was not a decision to
+remove them. Only the differences listed above change.
+
 ## Dragging
 
 Handles sit in the 8 px gaps with an 18 px grab zone and a short grip mark on hover or focus.
@@ -116,11 +167,9 @@ of half a frame, clamped frame time. Exact constants are in the prototype's `tic
 
 ## Zoom
 
-Each of the PDF pane and the notes pane has its own controls at the right end of its existing
-bottom `statusbar` (PDF: file name on the left; notes: word count and save state on the left).
-The PDF's current zoom buttons in the `posbar` under the toolbar move there. Controls:
-`−`, the percentage, `+`, `Fit`. Ctrl or Cmd plus wheel (and trackpad pinch, which arrives as
-Ctrl+wheel) zooms the pane under the pointer.
+Each of the PDF pane and the notes pane has its own controls at the right end of its bottom
+strip, exactly as in the prototype: `−`, the percentage, `+`, `Fit`. Ctrl or Cmd plus wheel (and
+trackpad pinch, which arrives as Ctrl+wheel) zooms the pane under the pointer.
 
 - Zoom never changes when a pane is resized, and resizing never changes zoom.
 - PDF: 100% is the page's natural width. Steps: 25, 33, 50, 60, 75, 90, 100, 110, 125, 150,
@@ -196,9 +245,8 @@ prototype, so I settled them; each is easy to reverse.
    close it while the button is held. A floating bar does not auto-close by pointer-out while a
    modal or the contents drawer is open; those layers sit above or below as they do today, and
    opening the contents drawer closes a floating left bar.
-5. **Strips and the contents drawer.** The contents drawer stays inside the PDF card. The
-   floating left bar draws over the PDF card and the drawer. Posbar stays (page position); only
-   its zoom buttons move.
+5. **Contents drawer.** It stays inside the PDF card. The floating left bar draws over the PDF
+   card and the drawer.
 6. **Saved layout on a different window size.** On launch and on every window resize, widths are
    clamped to the minimums and maximums. The notes pane absorbs window size changes; the PDF
    shrinks only when notes would fall under 260 px. Strips never auto-collapse or auto-open.
