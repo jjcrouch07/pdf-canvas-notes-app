@@ -58,6 +58,15 @@ export function maxPdfWidth(containerWidth: number, treeSlot: number, hlSlot: nu
 }
 
 /**
+ * Widest a side bar can be while the PDF keeps PDF_MIN and notes keep NOTES_MIN, given the other bar's slot
+ * width. Never below MIN_OPEN, never above `max`; `max` when the container width is unusable.
+ */
+export function maxBarWidth(containerWidth: number, otherSlot: number, max: number): number {
+  if (!Number.isFinite(containerWidth) || containerWidth <= 0) return max;
+  return clamp(containerWidth - 2 * WINDOW_PAD - otherSlot - 3 * GAP - PDF_MIN - NOTES_MIN, MIN_OPEN, max);
+}
+
+/**
  * Brings a layout inside the limits for a window `containerWidth` wide. The notes pane absorbs the rest;
  * the PDF shrinks only when notes would fall under NOTES_MIN, and never under PDF_MIN.
  */

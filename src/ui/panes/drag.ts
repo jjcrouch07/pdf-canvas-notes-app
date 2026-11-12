@@ -30,13 +30,13 @@ export function beginDrag<S>(e: ReactPointerEvent<HTMLElement>, cb: DragCallback
     samples.push({ t: ev.timeStamp, x });
     if (samples.length > 12) samples.shift();
   };
-  const finish = () => {
+  const finish = (ev: PointerEvent) => {
     handle.removeEventListener("pointermove", onMove);
     handle.removeEventListener("pointerup", finish);
     handle.removeEventListener("pointercancel", finish);
     handle.classList.remove("drag");
     document.body.classList.remove("dragging");
-    cb.end(releaseVelocity(samples), start);
+    cb.end(releaseVelocity(samples, undefined, ev.timeStamp), start);
   };
   handle.addEventListener("pointermove", onMove);
   handle.addEventListener("pointerup", finish);

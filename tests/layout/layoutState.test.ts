@@ -122,3 +122,21 @@ describe("maxPdfWidth", () => {
     expect(maxPdfWidth(0, 220, 290)).toBe(Number.POSITIVE_INFINITY);
   });
 });
+
+import { maxBarWidth } from "../../src/layout/layoutState";
+
+describe("maxBarWidth", () => {
+  it("leaves room for the PDF minimum and the notes minimum", () => {
+    expect(maxBarWidth(1280, 290, 360)).toBe(360);
+    expect(maxBarWidth(1280, 360, 460)).toBe(1280 - 16 - 360 - 24 - 240 - 260);
+  });
+
+  it("never goes below the smallest open width", () => {
+    expect(maxBarWidth(700, 290, 460)).toBe(170);
+  });
+
+  it("is the plain maximum when the container width is unusable", () => {
+    expect(maxBarWidth(Number.NaN, 290, 460)).toBe(460);
+    expect(maxBarWidth(0, 290, 460)).toBe(460);
+  });
+});

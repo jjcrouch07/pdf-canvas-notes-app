@@ -30,7 +30,8 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
  * full bar crossfade over the first 50 px of it.
  */
 export function paintSide(def: SideDef, els: SideEls, a: Animator, open: number): void {
-  const w = a.get(def.slot);
+  // a spring seeded with a fast flick can undershoot; the strip is never narrower than itself
+  const w = Math.max(RAIL, a.get(def.slot));
   const peek = a.get(def.peek);
   const revealed = Math.max(w, RAIL + peek * (open - RAIL));
   const vis = clamp01((revealed - RAIL) / 50);

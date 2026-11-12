@@ -134,8 +134,13 @@ export function NotesPane(props: Props) {
     const el = workEl.current;
     if (!el) return;
     el.addEventListener("wheel", zoomApi.wheel, { passive: false });
-    return () => el.removeEventListener("wheel", zoomApi.wheel);
-  }, [zoomApi.wheel, props.activeId]);
+    const types = ["gesturestart", "gesturechange", "gestureend"];
+    for (const t of types) el.addEventListener(t, zoomApi.gesture, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", zoomApi.wheel);
+      for (const t of types) el.removeEventListener(t, zoomApi.gesture);
+    };
+  }, [zoomApi.wheel, zoomApi.gesture, props.activeId]);
 
   const run = (fn: (c: ReturnType<NonNullable<typeof editor>["chain"]>) => void) => () => { if (editor) fn(editor.chain().focus()); };
   const keep = (e: React.MouseEvent) => e.preventDefault(); // keep the editor's selection when a toolbar button is pressed

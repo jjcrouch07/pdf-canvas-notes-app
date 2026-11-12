@@ -22,6 +22,8 @@ export const COLLAPSE_BELOW = 120;
 export const PROJECTION = 0.099;
 /** A floating bar closes this long after the pointer has left it. */
 export const CLOSE_MS = 350;
+/** Release velocity is capped here (px/s) so a hard flick cannot fling the spring far past its target. */
+export const MAX_RELEASE_VELOCITY = 3000;
 /** Spring response in seconds (critically damped, so no bounce). */
 export const SPRING_RESPONSE = 0.34;
 

@@ -95,3 +95,19 @@ describe("releaseVelocity", () => {
     expect(releaseVelocity(s)).toBeCloseTo(-1000, 5);
   });
 });
+
+describe("releaseVelocity after a pause", () => {
+  const fast = [{ t: 0, x: 300 }, { t: 16, x: 250 }, { t: 32, x: 200 }];
+
+  it("is zero when the pointer was held still before release", () => {
+    expect(releaseVelocity(fast, 90, 32 + 1000)).toBe(0);
+  });
+
+  it("keeps the velocity when the release is right after the last move", () => {
+    expect(releaseVelocity(fast, 90, 32 + 10)).toBeCloseTo(-3125, 0);
+  });
+
+  it("is unchanged when no release time is given", () => {
+    expect(releaseVelocity(fast)).toBeCloseTo(-3125, 0);
+  });
+});

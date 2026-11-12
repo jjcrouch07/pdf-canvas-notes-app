@@ -2,8 +2,8 @@ import { PanelLeft, PanelRight, Pin } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Animator } from "../../layout/animator";
 import { CLOSE_MS, MIN_OPEN, PDF_DEFAULT, PDF_MIN, PDF_WIDE, RAIL } from "../../layout/constants";
-import { maxPdfWidth, type PaneLayout } from "../../layout/layoutState";
-import { restingWidth, softClamp } from "../../layout/motion";
+import { maxBarWidth, maxPdfWidth, type PaneLayout } from "../../layout/layoutState";
+import { clampVelocity, restingWidth, softClamp } from "../../layout/motion";
 import { isTypingTarget, nudge, pointInside } from "../../layout/pointer";
 import { beginDrag } from "./drag";
 import { ResizeHandle } from "./ResizeHandle";
@@ -77,6 +77,28 @@ export function PaneShell(p: PaneShellProps) {
     return () => { a.dispose(); anim.current = null; };
   }, [write]);
 
+  // Bars can mount after the first render (the welcome screen shows first). Paint them as soon as they do, and
+  // make sure the open widths still fit this window.
+  const hasBars = !p.welcome && !!p.hl;
+  useLayoutEffect(() => {
+    const a = anim.current;
+    const el = root.current;
+    if (!a || !el) return;
+    let changed = false;
+    for (const side of SIDE_KEYS) {
+      if (side === "hl" && !hasBars) continue;
+      const def = SIDES[side];
+      const limit = maxBarWidth(el.clientWidth, otherSlot(side), def.max);
+      if (openW.current[side] > limit) {
+        openW.current[side] = limit;
+        if (a.target(def.slot) > RAIL + 1) a.set(def.slot, limit);
+        changed = true;
+      }
+    }
+    write();
+    if (changed) commitBars();
+  }, [hasBars, write]); // eslint-disable-line react-hooks/exhaustive-deps -- commitBars and otherSlot read refs only
+
   const commit = (patch: Partial<PaneLayout>) => latest.current.onLayoutChange({ ...latest.current.layout, ...patch });
   const commitBars = () => {
     const a = anim.current;
@@ -86,6 +108,13 @@ export function PaneShell(p: PaneShellProps) {
       hl: { pinned: a.target("hl") > RAIL + 1, width: openW.current.hl },
     });
   };
+  /** Width of the other bar's slot, which the open bar must leave room for. */
+  const otherSlot = (side: Side) => {
+    const a = anim.current;
+    if (!a) return RAIL;
+    return side === "tree" ? (latest.current.hl && !latest.current.welcome ? a.get("hl") : RAIL) : a.get("tree");
+  };
+  const barLimit = (side: Side) => maxBarWidth(root.current?.clientWidth ?? 0, otherSlot(side), SIDES[side].max);
   const maxPdf = () => maxPdfWidth(root.current?.clientWidth ?? 0, anim.current?.get("tree") ?? 0, anim.current?.get("hl") ?? 0);
   const pdfWidthNow = () => pdfCard.current?.getBoundingClientRect().width ?? latest.current.layout.pdfWidth;
 
@@ -108,6 +137,7 @@ export function PaneShell(p: PaneShellProps) {
       });
     },
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key === "Enter") { e.preventDefault(); pdfHandle.onDoubleClick(); return; }
       const d = nudge(e.key, e.shiftKey);
       if (d !== null) { e.preventDefault(); setPdf(pdfWidthNow() + d, true); }
     },
@@ -159,26 +189,28 @@ export function PaneShell(p: PaneShellProps) {
           },
           move: (dx, s) => {
             // follows the pointer 1:1, never narrower than the strip
-            const w = Math.max(RAIL, softClamp(s.w + def.dir * dx, RAIL, def.max));
+            const limit = barLimit(side);
+            const w = Math.max(RAIL, softClamp(s.w + def.dir * dx, RAIL, limit));
             a.set(def.slot, w);
-            if (w >= MIN_OPEN) openW.current[side] = Math.min(w, def.max + 40);
+            if (w >= MIN_OPEN) openW.current[side] = Math.min(w, limit + 40);
             return w;
           },
           end: (v) => {
             const w = a.get(def.slot);
-            const target = restingWidth(w, v, def.max);
+            const target = restingWidth(w, v, barLimit(side));
             if (target > RAIL) openW.current[side] = target;
-            a.go(def.slot, target, v);
+            a.go(def.slot, target, clampVelocity(v));
             commitBars();
           },
         });
       },
       onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-        const d = nudge(e.key, e.shiftKey);
         const a = anim.current;
+        if (e.key === "Enter") { e.preventDefault(); togglePin(side); return; }
+        const d = nudge(e.key, e.shiftKey);
         if (d === null || !a) return;
         e.preventDefault();
-        const w = clamp(a.get(def.slot) + def.dir * d, RAIL, def.max);
+        const w = clamp(a.get(def.slot) + def.dir * d, RAIL, barLimit(side));
         if (w >= MIN_OPEN) openW.current[side] = w;
         a.go(def.slot, w, 0, true);
         commitBars();
@@ -251,7 +283,9 @@ export function PaneShell(p: PaneShellProps) {
   /** The strip (in flow) and the full bar (floating above), for one side. */
   const bar = (side: Side, content: ReactNode, label: string, badge?: number) => {
     const def = SIDES[side];
-    const layoutBar = p.layout[side];
+    // Inline widths come from the first render only: from then on the animator is the one writer, and React must not
+    // overwrite them when the layout prop changes at the end of a gesture.
+    const init = first[side];
     const Icon = side === "tree" ? PanelLeft : PanelRight;
     const reg = (key: keyof SideEls) => (el: HTMLElement | null) => { if (el) els.current[side][key] = el; else delete els.current[side][key]; };
     return (
@@ -259,7 +293,7 @@ export function PaneShell(p: PaneShellProps) {
         <div
           className={`pane-card bar-slot bar-${side}`}
           ref={reg("slot")}
-          style={{ width: layoutBar.pinned ? layoutBar.width : RAIL }}
+          style={{ width: init.pinned ? init.width : RAIL }}
           onClick={() => { if (isFloating(side)) closeFloat(side); else openFloat(side); }}
         >
           <div className="rail-in" ref={reg("railin")}>
@@ -268,7 +302,7 @@ export function PaneShell(p: PaneShellProps) {
             <span className="rail-label">{label}</span>
           </div>
         </div>
-        <div className={`pane-card bar-panel bar-panel-${side}`} ref={reg("panel")} style={{ width: layoutBar.width }} onClick={(e) => { if ((e.target as HTMLElement).closest(".row") && isFloating(side)) closeFloat(side); }}>
+        <div className={`pane-card bar-panel bar-panel-${side}`} ref={reg("panel")} style={{ width: init.width }} onClick={(e) => { if ((e.target as HTMLElement).closest(".row") && isFloating(side)) closeFloat(side); }}>
           {content}
         </div>
       </>

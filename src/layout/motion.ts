@@ -1,4 +1,4 @@
-import { COLLAPSE_BELOW, MIN_OPEN, PROJECTION, RAIL, SPRING_RESPONSE } from "./constants";
+import { COLLAPSE_BELOW, MAX_RELEASE_VELOCITY, MIN_OPEN, PROJECTION, RAIL, SPRING_RESPONSE } from "./constants";
 
 /** One animated number: current value, velocity (units per second) and the value it is heading to. */
 export interface Spring { x: number; v: number; t: number }
@@ -48,4 +48,10 @@ export function restingWidth(w: number, v: number, max: number): number {
   const projected = w + v * PROJECTION;
   if (projected < COLLAPSE_BELOW) return RAIL;
   return Math.min(max, Math.max(MIN_OPEN, w));
+}
+
+/** Caps a release velocity (px/s) at MAX_RELEASE_VELOCITY in both directions; NaN becomes 0. */
+export function clampVelocity(v: number): number {
+  if (!Number.isFinite(v)) return Number.isNaN(v) ? 0 : Math.sign(v) * MAX_RELEASE_VELOCITY;
+  return Math.max(-MAX_RELEASE_VELOCITY, Math.min(MAX_RELEASE_VELOCITY, v));
 }

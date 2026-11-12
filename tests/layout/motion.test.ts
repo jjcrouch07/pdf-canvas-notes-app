@@ -100,3 +100,21 @@ describe("restingWidth", () => {
     expect(restingWidth(250, 0, 360)).toBe(250);
   });
 });
+
+import { clampVelocity } from "../../src/layout/motion";
+
+describe("clampVelocity", () => {
+  it("passes ordinary velocities through", () => {
+    expect(clampVelocity(1200)).toBe(1200);
+    expect(clampVelocity(-1200)).toBe(-1200);
+  });
+
+  it("caps huge velocities at 3000 px/s in both directions", () => {
+    expect(clampVelocity(1e6)).toBe(3000);
+    expect(clampVelocity(-12000)).toBe(-3000);
+  });
+
+  it("turns NaN into zero", () => {
+    expect(clampVelocity(Number.NaN)).toBe(0);
+  });
+});

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Animator, type AnimKey } from "../../layout/animator";
 import { stepZoom, wheelZoom, type ZoomLimits } from "../../layout/zoom";
 
@@ -8,8 +8,10 @@ export interface ZoomApi {
   step(dir: 1 | -1): void;
   /** Animate to an absolute zoom (clamped to the limits). */
   to(z: number): void;
-  /** Ctrl/Cmd + wheel (and pinch): direct, committed 150 ms after the last event. */
+  /** Ctrl/Cmd + wheel (and Chromium pinch): direct, committed 150 ms after the last event. */
   wheel(e: WheelEvent): void;
+  /** WebKit pinch: `gesturestart`, `gesturechange` and `gestureend` events carrying a `scale`. */
+  gesture(e: Event): void;
 }
 
 interface Options {
@@ -53,7 +55,7 @@ export function useZoom(o: Options): ZoomApi {
   }, []);
 
   // The committed zoom changed (our own commit arriving, or an outside change): line the animator up with it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const a = anim.current;
     if (!a || wheelActive.current) return;
     if (a.target(o.key) === a.get(o.key) || a.target(o.key) === o.committed) {
@@ -91,5 +93,23 @@ export function useZoom(o: Options): ZoomApi {
     wheelTimer.current = window.setTimeout(() => { wheelActive.current = false; onCommit(z); }, WHEEL_SETTLE_MS);
   }, []);
 
-  return { shown, step, to, wheel };
+  const gestureBase = useRef(1);
+  const gesture = useCallback((e: Event) => {
+    e.preventDefault();
+    const a = anim.current;
+    if (!a) return;
+    const { key, limits, onCommit } = opts.current;
+    if (e.type === "gesturestart") {
+      gestureBase.current = a.get(key);
+      wheelActive.current = true;
+      return;
+    }
+    const scale = (e as Event & { scale?: number }).scale;
+    const z = Math.min(limits[1], Math.max(limits[0], gestureBase.current * (Number.isFinite(scale) && scale ? (scale as number) : 1)));
+    a.set(key, z);
+    setShown(z);
+    if (e.type === "gestureend") { wheelActive.current = false; onCommit(z); }
+  }, []);
+
+  return { shown, step, to, wheel, gesture };
 }

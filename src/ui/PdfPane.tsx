@@ -59,15 +59,41 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
   const ratios = useRef(new Map<number, number>());
   const visible = useRef(new Map<number, number>());
 
-  // Zoom: previewed with a transform, rendered once when the motion settles.
+  // Zoom: previewed with a transform, rendered once when the motion settles. The reading position (the page at the
+  // top of the viewport and how far down it, plus the horizontal centre) is remembered at commit and restored after.
+  const previewing = useRef(false);
+  const anchor = useRef<{ page: number; frac: number; cx: number } | null>(null);
+  const readAnchor = () => {
+    const sc = scroller.current;
+    if (!sc) return null;
+    for (const el of sc.querySelectorAll<HTMLElement>("[data-page]")) {
+      if (el.offsetTop + el.offsetHeight > sc.scrollTop) {
+        return { page: Number(el.dataset.page), frac: (sc.scrollTop - el.offsetTop) / Math.max(1, el.offsetHeight), cx: (sc.scrollLeft + sc.clientWidth / 2) / Math.max(1, sc.scrollWidth) };
+      }
+    }
+    return null;
+  };
   const zoomApi = useZoom({
     key: "zoomPdf",
     committed: zoom > 0 ? zoom : 1,
     limits: ZOOM_LIMITS,
-    onCommit: onZoomCommit,
+    onCommit: (z) => { anchor.current = readAnchor(); onZoomCommit(z); },
     paint: (live, committed) => {
       const el = pages.current;
-      if (el) el.style.transform = live === committed ? "" : `scale(${live / committed})`;
+      const sc = scroller.current;
+      if (!el) return;
+      if (live === committed) {
+        el.style.transform = "";
+        el.style.transformOrigin = "";
+        previewing.current = false;
+        return;
+      }
+      if (!previewing.current) {
+        // scale about the point at the top and centre of the viewport, so what you are reading stays put
+        previewing.current = true;
+        if (sc) el.style.transformOrigin = `${sc.scrollLeft + sc.clientWidth / 2 - el.offsetLeft}px ${sc.scrollTop - el.offsetTop}px`;
+      }
+      el.style.transform = `scale(${live / committed})`;
     },
   });
   const onZoomShownRef = useRef(onZoomShown);
@@ -77,8 +103,13 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
     const el = scroller.current;
     if (!el) return;
     el.addEventListener("wheel", zoomApi.wheel, { passive: false });
-    return () => el.removeEventListener("wheel", zoomApi.wheel);
-  }, [zoomApi.wheel]);
+    const types = ["gesturestart", "gesturechange", "gestureend"];
+    for (const t of types) el.addEventListener(t, zoomApi.gesture, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", zoomApi.wheel);
+      for (const t of types) el.removeEventListener(t, zoomApi.gesture);
+    };
+  }, [zoomApi.wheel, zoomApi.gesture]);
 
   const fitTarget = () => fitZoom((scroller.current?.clientWidth ?? 0) - 32, baseWidth, ZOOM_LIMITS);
   // First display with no saved zoom: fit the pane once.
@@ -86,15 +117,15 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
     if (zoom === 0 && baseWidth > 0) onZoomCommit(fitTarget());
   }, [zoom, baseWidth]); // eslint-disable-line react-hooks/exhaustive-deps -- fit once when the page size becomes known
 
-  // After a committed zoom change keep the same place in the document.
-  const prevZoom = useRef(zoom);
+  // After a committed zoom change, put the remembered reading position back.
   useLayoutEffect(() => {
     const sc = scroller.current;
-    if (sc && prevZoom.current > 0 && zoom > 0 && prevZoom.current !== zoom) {
-      sc.scrollTop *= zoom / prevZoom.current;
-      sc.scrollLeft *= zoom / prevZoom.current;
-    }
-    prevZoom.current = zoom;
+    const a = anchor.current;
+    anchor.current = null;
+    if (!sc || !a) return;
+    const el = sc.querySelector<HTMLElement>(`[data-page="${a.page}"]`);
+    if (el) sc.scrollTop = el.offsetTop + a.frac * el.offsetHeight;
+    sc.scrollLeft = a.cx * sc.scrollWidth - sc.clientWidth / 2;
   }, [zoom]);
 
   const startPage = useRef(initialPage);
@@ -240,7 +271,8 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const [height, setHeight] = useState(width * ratio);
+  // The page's own height-to-width ratio (known once it has rendered), so its box scales with the zoom at once.
+  const [own, setOwn] = useState<number | null>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -267,7 +299,7 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
       const base = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: width / base.width });
       onRatio(pageNumber, base.height / base.width);
-      setHeight(viewport.height);
+      setOwn(base.height / base.width);
       const dpr = window.devicePixelRatio || 1;
       // Render off screen and copy over when done, so re-rendering at a new zoom never shows a blank page.
       const off = document.createElement("canvas");
@@ -293,7 +325,7 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
   }, [near, pdf, pageNumber, width, onRatio]);
 
   return (
-    <div className="pdf-page" data-page={pageNumber} ref={box} style={{ width, height: near ? height : width * ratio }} onClick={(e) => onClick(e, pageNumber)}>
+    <div className="pdf-page" data-page={pageNumber} ref={box} style={{ width, height: width * (own ?? ratio) }} onClick={(e) => onClick(e, pageNumber)}>
       <canvas ref={canvas} style={{ width: "100%", height: "100%" }} />
       <div className="textLayer" ref={text} />
       <div className="hl-layer">
