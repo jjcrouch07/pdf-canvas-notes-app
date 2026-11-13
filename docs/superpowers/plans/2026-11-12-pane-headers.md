@@ -45,6 +45,7 @@
 | `src/core/types.ts`, `src/core/highlight.ts` | `HlColor`, `Highlight.color`, `HL_COLORS`, `colorOf`, `colorVar` |
 | `src/editor/indent.ts` (new) | `Indent` extension: paragraph and heading indent attribute; `indentMore` / `indentLess` / `setIndent` commands |
 | `src/editor/tabStops.ts` (new) | `TabStops` extension: per-paragraph tab-stop list; `addTabStop` / `removeTabStop` commands |
+| `src/editor/tabNode.ts` (new) | Inline `tab` node, Tab key, `nextTabStop`, post-layout width plugin |
 | `src/editor/extensions.ts`, `src/editor/toolbarState.ts` | Register new extensions (including the table nodes); widen `ToolbarState` |
 | `src/editor/palette.ts` (new) | `TEXT_COLORS`, `MARK_COLORS` for the ribbon colour menus |
 | `src/ui/ribbon/NotesRibbon.tsx`, `ColorMenu.tsx`, `ribbon.css` (new) | The Home / Insert / View ribbon |
@@ -245,11 +246,30 @@ And in `notebook.test.ts`, next to the existing annotations-load cases (reuse th
 
 ---
 
-### Task 10: Verify and finish
+### Task 10: Tab key aligns to tab stops
+
+**Files:**
+- Create: `src/editor/tabNode.ts`
+- Modify: `src/editor/extensions.ts`, `src/styles.css`
+- Test: `tests/editor/tabNode.test.ts`
+
+**Interfaces:**
+- Consumes: the `tabStops` paragraph attribute and `TAB_SNAP_PX` (Task 4); the `Indent` attribute and `INDENT_PX` (Task 2).
+- Produces: `DEFAULT_TAB_PX = 48` (0.5 in at 96 dpi); `nextTabStop(x: number, stops: readonly number[], every?: number): number` (the first stop greater than `x`; with no stop beyond `x`, the next multiple of `every` greater than `x`; positions are unzoomed px measured from the paragraph's content-box left edge); a `Tab` inline atom node (`group: "inline"`, `renderText: () => "\t"`, renders `<span class="tab-char" data-tab>`); command `insertTab()`. The node's width is set after layout by a ProseMirror plugin view (see Step 3).
+
+- [ ] **Step 1: Write the failing tests.** `nextTabStop(0, [])` is 48; `nextTabStop(47, [])` is 48; `nextTabStop(48, [])` is 96; `nextTabStop(10, [96, 192])` is 96; `nextTabStop(96, [96, 192])` is 192; `nextTabStop(200, [96, 192])` is 240 (falls back to the 48 px grid). Editor tests: with the caret in an ordinary paragraph, `keyboardShortcut("Tab")` inserts one `tab` node and the document round-trips through `getJSON`; `getText()` shows a tab character and the word count in `toolbarState` is unchanged by it; in a bullet list item, Tab nests the item and inserts no tab node; with the caret in a table cell, Tab moves to the next cell and inserts no tab node; a note saved before this work (no tab nodes) loads unchanged.
+- [ ] **Step 2: Run** `npx vitest run tests/editor/tabNode.test.ts`. Expected: FAIL.
+- [ ] **Step 3: Implement.** `Tab` keyboard shortcut returns `false` inside a list item or table cell so their own handlers run, otherwise runs `insertTab()`. The plugin view, after every update and after notes zoom changes, measures each `.tab-char` in a `requestAnimationFrame`: the x of its left edge relative to its paragraph's content box, divided by the current notes zoom, gives `x`; set `style.width = (nextTabStop(x, stops) - x) * zoom px` where `stops` come from the paragraph's `tabStops`. Read all positions first and write all widths after, so one pass does not thrash layout. A tab that lands past the line end simply wraps with the browser's normal behaviour. Style `.tab-char { display: inline-block; min-width: 4px; }` in `styles.css`.
+- [ ] **Step 4: Verify** `npm test && npm run typecheck && npm run build`. Expected: pass. Visual alignment (text starting exactly on the ruler's stop, at several zooms and after wrapping) is checked in Task 11, because jsdom has no layout.
+- [ ] **Step 5: Commit** `feat: Tab key aligns text to the ruler's tab stops`.
+
+---
+
+### Task 11: Verify and finish
 
 **Files:** none new.
 
 - [ ] **Step 1: Full checks.** `npm test` (expect more than 255 passing, none failing), `npm run typecheck`, `npm run build`. Report the real output.
 - [ ] **Step 2: Compare with the mockup.** Run `npm run tauri dev` from the work worktree (if port 1420 is busy, quit the other window first). Side by side with `docs/prototypes/pane-headers.html`, confirm: row heights, 30 px controls, left and right edges aligned in all three PDF rows, ribbon groups and labels, Home ending at Paragraph, ruler. The headless-Chrome harness from the fluid-panes work is gone; WKWebView behaviour can only be confirmed by the owner, so say what was and was not checked.
-- [ ] **Step 3: Owner checklist** (list, do not assume): ribbon buttons keep the selection; colour menus; Link modal; Insert > Table and its row and column buttons; Insert > Chapter tag and Highlight quote; View > Ruler, the indent marker, adding and removing a tab stop; page box with a textbook that has a page offset; thumbnails on a 600-page PDF; Highlight tool with each colour; library cards in all three colours; search with marks landing on the right words, a phrase that spans two lines, and the marks following a zoom change; reload and reopen an older notebook.
+- [ ] **Step 3: Owner checklist** (list, do not assume): ribbon buttons keep the selection; colour menus; Link modal; Insert > Table and its row and column buttons; Insert > Chapter tag and Highlight quote; View > Ruler, the indent marker, adding and removing a tab stop, then Tab landing text exactly on a stop at 80, 100 and 125 % and after the line wraps; page box with a textbook that has a page offset; thumbnails on a 600-page PDF; Highlight tool with each colour; library cards in all three colours; search with marks landing on the right words, a phrase that spans two lines, and the marks following a zoom change; reload and reopen an older notebook.
 - [ ] **Step 4: Finish the branch** per the repo rules: merge `feat/pane-headers` into `dev` with `git merge --no-ff feat/pane-headers -m "Merge feat/pane-headers: Word-style notes ribbon and PDF viewer header"`, remove the worktree folder, rebuild if the app loads from a build output, and ask the owner to confirm deleting `feat/pane-headers` locally (no remote). Do not rebuild or replace `~/Applications/PDF Notes.app` without the owner's OK.

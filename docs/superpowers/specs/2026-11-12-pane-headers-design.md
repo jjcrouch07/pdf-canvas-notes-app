@@ -35,8 +35,10 @@ look like, so the mockup is the answer.
    for a tab-stop ruler (see `docs/ui-design.md`). View > Ruler toggles it. Default on.
    **Tab stops are drawn** on the ruler for the paragraph the caret is in. Clicking the ruler
    adds a stop (snapped to 1/8 in); dragging a stop off the ruler or double-clicking it removes
-   it. Stops are stored on the paragraph and round-trip through the saved note. The Tab key does
-   not yet jump to a stop (see Non-goals).
+   it. Stops are stored on the paragraph and round-trip through the saved note. **The Tab key
+   jumps to the next stop**: in an ordinary paragraph or heading it inserts a tab that stretches
+   to the next stop (or the next 0.5 in when the paragraph has no stops). In a list item Tab still
+   nests the item, and in a table cell it still moves to the next cell.
 3. **PDF header, three rows plus the existing status bar.**
    - Strip (unchanged position): filename on the left; Search and Contents on the right.
    - Navigation row: page-thumbnails toggle; previous, page box, "/ total", next; a pill with
@@ -67,8 +69,7 @@ look like, so the mockup is the answer.
 - Dark mode. The app is light-only and so is the mockup.
 - A Styles gallery or any heading-level control on the ribbon (the owner removed it). Heading
   keyboard shortcuts that already work in the editor are untouched.
-- The Tab key aligning text to a tab stop. Stops are drawn, stored and editable on the ruler in
-  this version; making Tab honour them is a follow-up and the owner has not asked for it yet.
+- Tab leaders (dotted fill), right, centre or decimal tab stops. All stops are left tabs.
 - Table features beyond the basics (merge cells, column resizing, cell colours).
 - Changes to the fluid-pane layout, the tree, the highlight library's layout and behaviour
   (only the card colour is added), or the editor's saved document shape beyond the new
@@ -129,8 +130,9 @@ look like, so the mockup is the answer.
 4. **Search** is built after the header and can be dropped without affecting the rest. Its page
    marks use pdf.js's own text-layer text so a mark lands on the words it found; if a page's
    text layer is not drawn yet, marks appear when it is.
-8. **Tab stops without Tab-key alignment** is what I understood "draw tab stops" to mean. If you
-   want Tab to move to the next stop, that is a separate, larger piece of work.
+8. **Tab key aligns to stops.** The owner said yes to this after I flagged it as larger work.
+   A tab is an inline node whose width is measured after layout, so it follows zoom and
+   wrapping. All stops are left tabs.
 5. **Removed from the notes header:** the Paragraph / Heading select that exists today. Headings
    lose their only UI. If the owner wants a compact style dropdown back, it goes in the
    Paragraph group.
