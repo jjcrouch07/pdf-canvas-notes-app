@@ -26,11 +26,17 @@ look like, so the mockup is the answer.
      italic, underline, strikethrough, highlight colour, text colour); Paragraph (bullets,
      numbering, decrease indent, increase indent, align left, centre, right). **Home ends at
      Paragraph.** The owner removed the Styles gallery and the Textbook group.
-   - Insert: Table, Divider, Link; Chapter tag, Highlight quote (the Textbook group).
+   - Insert: Table (3 × 3 with a header row; while the caret is in a table the group also offers
+     add or delete row, add or delete column, delete table), Divider, Link; Chapter tag,
+     Highlight quote (the Textbook group).
    - View: Ruler on or off; notes zoom presets 80, 100, 125 %.
 2. **Ruler.** A strip under the ribbon showing the page width in inches with a first-line
    indent marker, a left-indent marker and tab stops. It follows the owner's earlier request
    for a tab-stop ruler (see `docs/ui-design.md`). View > Ruler toggles it. Default on.
+   **Tab stops are drawn** on the ruler for the paragraph the caret is in. Clicking the ruler
+   adds a stop (snapped to 1/8 in); dragging a stop off the ruler or double-clicking it removes
+   it. Stops are stored on the paragraph and round-trip through the saved note. The Tab key does
+   not yet jump to a stop (see Non-goals).
 3. **PDF header, three rows plus the existing status bar.**
    - Strip (unchanged position): filename on the left; Search and Contents on the right.
    - Navigation row: page-thumbnails toggle; previous, page box, "/ total", next; a pill with
@@ -48,6 +54,11 @@ look like, so the mockup is the answer.
    popover). Highlight (selecting text highlights it at once, in the chosen colour). The
    swatches choose the colour for new highlights and switch to the Highlight tool.
 7. **Search.** The Search button opens a find box over the PDF with next and previous result.
+   **Matches are highlighted on the pages** (all matches in a soft colour, the current one
+   stronger) and the current one scrolls into view. Marks are drawn over the page and never
+   change the textbook's highlights or the notebook data. They clear when the box closes.
+8. **Highlight library cards show the highlight's colour** (the card's colour chip and a
+   coloured left edge), so a yellow, teal or pink highlight is recognisable in the list.
 8. Zoom and Fit stay in each pane's status bar, exactly as built in fluid panes. The PDF
    header has no zoom controls.
 
@@ -56,10 +67,12 @@ look like, so the mockup is the answer.
 - Dark mode. The app is light-only and so is the mockup.
 - A Styles gallery or any heading-level control on the ribbon (the owner removed it). Heading
   keyboard shortcuts that already work in the editor are untouched.
-- Real tab stops that change how text lays out beyond what TipTap and CSS give cheaply; see
-  "Left to the builder".
-- Changes to the fluid-pane layout, the tree, the highlight library or the editor's saved
-  document shape (existing notes must still open unchanged).
+- The Tab key aligning text to a tab stop. Stops are drawn, stored and editable on the ruler in
+  this version; making Tab honour them is a follow-up and the owner has not asked for it yet.
+- Table features beyond the basics (merge cells, column resizing, cell colours).
+- Changes to the fluid-pane layout, the tree, the highlight library's layout and behaviour
+  (only the card colour is added), or the editor's saved document shape beyond the new
+  optional attributes and the table nodes (existing notes must still open unchanged).
 - Printing, export, page rotation, annotation tools other than highlight.
 
 ## Anti-goals (a failure even if it technically works)
@@ -98,22 +111,26 @@ look like, so the mockup is the answer.
 - Whether font family and size are stored as TipTap marks (text-style) or another mechanism.
   They must round-trip through the saved note JSON.
 - How indent maps to the editor: list indent for lists; a block-level indent for paragraphs.
-- How tab stops and the ruler markers are stored and drawn. The minimum is a ruler that shows
-  the current paragraph's indent and lets the reader drag it; tab-stop drawing can follow.
+- How tab stops are stored (a per-paragraph attribute is the plan's choice) and how the ruler
+  markers are drawn, within the behaviour above.
 - Search implementation (pdf.js text content per page, incremental), as long as it never
   blocks scrolling.
 - Thumbnail rendering (low scale, lazy, cached).
 
 ## Calls I made (check these)
 
-1. **Table is deferred.** It needs a new TipTap package; I left it out of the first build and
-   will keep the button out of the ribbon until it works. Divider and Link use StarterKit.
+1. **Table** uses the TipTap table extension (a new dependency, `@tiptap/extension-table`). The
+   default is 3 × 3 with a header row. Divider and Link use StarterKit.
 2. **Insert > Chapter tag and Highlight quote** reuse the existing editor commands
    (`insertChapterTag`, `insertHighlightQuote`).
 3. **Highlight colour is new data.** Add an optional `color` ("yellow" | "teal" | "pink") to
-   `Highlight`; missing means yellow. The highlight library cards keep their current look for
-   now; showing the colour there is not in this work.
-4. **Search** is built last and can be dropped without affecting the rest.
+   `Highlight`; missing means yellow. Library cards show it (goal 8); the quote blocks inside
+   notes keep their current yellow edge for now.
+4. **Search** is built after the header and can be dropped without affecting the rest. Its page
+   marks use pdf.js's own text-layer text so a mark lands on the words it found; if a page's
+   text layer is not drawn yet, marks appear when it is.
+8. **Tab stops without Tab-key alignment** is what I understood "draw tab stops" to mean. If you
+   want Tab to move to the next stop, that is a separate, larger piece of work.
 5. **Removed from the notes header:** the Paragraph / Heading select that exists today. Headings
    lose their only UI. If the owner wants a compact style dropdown back, it goes in the
    Paragraph group.
