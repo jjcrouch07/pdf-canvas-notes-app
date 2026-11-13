@@ -1,7 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { Bold, Italic, List, ListOrdered, Plus, Underline, X } from "lucide-react";
-import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from "react";
+import { Plus, X } from "lucide-react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { NOTES_ZOOM_MAX, NOTES_ZOOM_MIN } from "../layout/constants";
 import { useZoom } from "./panes/useZoom";
 import { ZoomControl } from "./panes/ZoomControl";
@@ -11,6 +11,8 @@ import { noteExtensions } from "../editor/extensions";
 import { replaceDocument } from "../editor/replaceDocument";
 import { toolbarState } from "../editor/toolbarState";
 import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
+import { NotesRibbon } from "./ribbon/NotesRibbon";
+import { Ruler } from "./ribbon/Ruler";
 
 export interface NotesHandle {
   insertQuote(h: Highlight): boolean;
@@ -39,9 +41,14 @@ interface Props {
   onJump: (highlightId: string) => void;
   onTagJump: (target: { bookId: string; page: number; entryId: string }) => void;
   onChange: (doc: JSONContent) => void;
+  onInsertTag: () => void;
+  onInsertQuote: () => void;
+  /** There is selected text in the PDF to quote. */
+  canQuote: boolean;
   ref?: Ref<NotesHandle>;
 }
 
+const NO_STOPS: number[] = [];
 const EMPTY: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 export function NotesPane(props: Props) {
@@ -89,6 +96,9 @@ export function NotesPane(props: Props) {
 
   useEffect(() => { editor?.setEditable(props.activeId !== null); }, [editor, props.activeId]);
 
+  const [ruler, setRuler] = useState(() => { try { return localStorage.getItem("pdfnotes.ruler") !== "off"; } catch { return true; } });
+  const setRulerOn = (on: boolean) => { setRuler(on); try { localStorage.setItem("pdfnotes.ruler", on ? "on" : "off"); } catch { /* storage unavailable: the choice just lasts this session */ } };
+
   const ui = useEditorState({ editor, selector: ({ editor: e }) => toolbarState(e) });
 
   const flashEl = (el: Element | undefined | null) => {
@@ -123,6 +133,16 @@ export function NotesPane(props: Props) {
   // Zoom scales the note page only (not the tabs, toolbar or status bar). The editor reflows at the live zoom.
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
+  const [viewPx, setViewPx] = useState(0);
+  useEffect(() => {
+    const el = workEl.current;
+    if (!el) return;
+    const measure = () => setViewPx(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [props.activeId]);
   const zoomApi = useZoom({
     key: "zoomNotes",
     committed: props.zoom,
@@ -142,8 +162,6 @@ export function NotesPane(props: Props) {
     };
   }, [zoomApi.wheel, zoomApi.gesture, props.activeId]);
 
-  const run = (fn: (c: ReturnType<NonNullable<typeof editor>["chain"]>) => void) => () => { if (editor) fn(editor.chain().focus()); };
-  const keep = (e: React.MouseEvent) => e.preventDefault(); // keep the editor's selection when a toolbar button is pressed
 
   return (
     <section className="col notes-col" aria-label="Notes">
@@ -156,19 +174,14 @@ export function NotesPane(props: Props) {
         ))}
         <button className="btn ghost icon" style={{ alignSelf: "center" }} onClick={props.onNew} aria-label="New note" disabled={props.busy}><Plus size={16} strokeWidth={2.5} /></button>
       </div>
-      <div className="toolbar" role="toolbar" aria-label="Text formatting">
-        <select className="field" aria-label="Paragraph style" style={{ width: 120 }} value={ui?.style ?? "p"} disabled={props.activeId === null}
-          onChange={(e) => { const v = e.target.value; const c = editor?.chain().focus(); if (!c) return; (v === "p" ? c.setParagraph() : c.setHeading({ level: Number(v[1]) as 1 | 2 | 3 })).run(); }}>
-          <option value="p">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option>
-        </select>
-        <span className="sep" />
-        <button className="btn icon" aria-label="Bold" aria-pressed={ui?.bold} onMouseDown={keep} onClick={run((c) => c.toggleBold().run())} disabled={props.activeId === null}><Bold size={15} strokeWidth={2.5} /></button>
-        <button className="btn icon" aria-label="Italic" aria-pressed={ui?.italic} onMouseDown={keep} onClick={run((c) => c.toggleItalic().run())} disabled={props.activeId === null}><Italic size={15} strokeWidth={2.5} /></button>
-        <button className="btn icon" aria-label="Underline" aria-pressed={ui?.underline} onMouseDown={keep} onClick={run((c) => c.toggleUnderline().run())} disabled={props.activeId === null}><Underline size={15} strokeWidth={2.5} /></button>
-        <span className="sep" />
-        <button className="btn icon" aria-label="Bullets" aria-pressed={ui?.bullets} onMouseDown={keep} onClick={run((c) => c.toggleBulletList().run())} disabled={props.activeId === null}><List size={15} strokeWidth={2.5} /></button>
-        <button className="btn icon" aria-label="Numbering" aria-pressed={ui?.numbers} onMouseDown={keep} onClick={run((c) => c.toggleOrderedList().run())} disabled={props.activeId === null}><ListOrdered size={15} strokeWidth={2.5} /></button>
-      </div>
+      <NotesRibbon editor={editor} state={ui} disabled={props.activeId === null} ruler={ruler} onRuler={setRulerOn} onZoomPreset={(z) => zoomApi.to(z)}
+        onInsertTag={props.onInsertTag} onInsertQuote={props.onInsertQuote} canQuote={props.canQuote} />
+      {ruler && props.activeId !== null && (
+        <Ruler zoom={zoomApi.shown} viewPx={viewPx} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} disabled={!editor}
+          onIndent={(l) => editor?.chain().focus().setIndent(l).run()}
+          onAddTab={(px) => editor?.chain().focus().addTabStop(px).run()}
+          onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()} />
+      )}
       <div className="notes-work" ref={workEl}>
         {props.activeId === null ? (
           <div className="welcome"><h2>No note open</h2><p>Pick a note in the tree, or start a new one.</p><button className="btn pri" style={{ justifySelf: "center" }} onClick={props.onNew} disabled={props.busy}>New note</button></div>

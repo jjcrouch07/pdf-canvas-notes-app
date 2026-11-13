@@ -82,8 +82,13 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; width: max-content; min-width: 100%; margin: 0 auto; transform-origin: 50% 0; will-change: transform; }
 .pdf-page { position: relative; background: #fff; border: 1px solid #cbd1db; flex: none; }
 .pdf-page canvas { display: block; }
+.search-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.sm { position: absolute; background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid var(--accent); border-radius: 2px; }
+.sm.active { background: color-mix(in srgb, var(--accent) 55%, transparent); outline-width: 2px; }
 .hl-layer { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
 .hl { position: absolute; background: color-mix(in srgb, var(--hl) 55%, transparent); border-bottom: 2px solid var(--hl); border-radius: 2px; }
+.hl[data-color="teal"] { background: color-mix(in srgb, var(--hl-teal) 55%, transparent); border-bottom-color: var(--hl-teal); }
+.hl[data-color="pink"] { background: color-mix(in srgb, var(--hl-pink) 55%, transparent); border-bottom-color: var(--hl-pink); }
 .hl.flash { animation: flash 1.2s var(--ease-out); }
 .textLayer { z-index: 1; }
 .swatches { display: flex; gap: 6px; }
@@ -111,10 +116,18 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .notes-work { flex: 1; min-height: 0; overflow: auto; background: var(--work); padding: 16px 20px 40px; }
 .notes-page { background: var(--surface); border: 1px solid #cbd1db; min-height: 100%; padding: 26px 30px 60px; }
 .notes-editor { outline: none; min-height: 60vh; line-height: 1.7; font-size: 15px; }
+.notes-editor { position: relative; }
+.tab-char { display: inline-block; min-width: 4px; height: 1em; vertical-align: baseline; }
 .notes-editor p { margin: 0 0 6px; }
 .notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
 .notes-editor h1, .notes-editor h2, .notes-editor h3 { margin: 14px 0 6px; line-height: 1.3; color: var(--accent-ink); }
 .notes-editor h1 { font-size: 26px; } .notes-editor h2 { font-size: 20px; } .notes-editor h3 { font-size: 16px; }
+.notes-editor table { border-collapse: collapse; width: 100%; margin: 8px 0; table-layout: fixed; }
+.notes-editor th, .notes-editor td { border: 1px solid var(--line-strong); padding: 6px 8px; vertical-align: top; text-align: left; }
+.notes-editor th { background: var(--chrome); font-weight: 700; }
+.notes-editor .selectedCell { background: var(--accent-tint); }
+.notes-editor hr { border: 0; border-top: 1px solid var(--line-strong); margin: 14px 0; }
+.notes-editor a { color: var(--accent-ink); text-decoration: underline; }
 .highlight-quote { margin: 8px 0; padding: 7px 10px; border-left: 3px solid var(--hl); background: var(--note-tint); border-radius: 0 4px 4px 0; font-size: 13.5px; }
 .highlight-quote.flash, .highlight-quote.ProseMirror-selectednode, .chapter-tag.flash { animation: flash 1.2s var(--ease-out); }
 .quote-pill { font: 700 11px var(--font-mono); color: var(--hl-ink); border: 1px solid var(--hl-ink); border-radius: 99px; padding: 0 7px; background: none; margin-right: 4px; line-height: 1.6; }
@@ -129,10 +142,10 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .lib-tabs button[aria-selected="true"] { color: var(--accent-ink); font-weight: 700; border-bottom-color: var(--accent); }
 .lib-scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .lib-group { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); padding: 6px 2px 0; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; cursor: grab; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--card-hl, var(--hl)); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; cursor: grab; }
 .card.flash { animation: flash 1.2s var(--ease-out); }
 .card .meta { display: flex; align-items: center; gap: 8px; font: 11px var(--font-mono); color: var(--ink-2); }
-.card .chip { width: 10px; height: 10px; border-radius: 3px; background: var(--hl); display: inline-block; }
+.card .chip { width: 10px; height: 10px; border-radius: 3px; background: var(--card-hl, var(--hl)); display: inline-block; }
 .card .q { font-size: 13px; }
 .card .acts { display: flex; gap: 6px; }
 .card .acts .btn { height: 28px; }

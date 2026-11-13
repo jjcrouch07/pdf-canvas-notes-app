@@ -6,6 +6,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "../core/highlight";
+import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
   addManualEntry, addPage, addSection, addTextbook, applyAutoTitle, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
@@ -16,7 +17,7 @@ import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOn
 import { loadOpenState, loadRecent, rememberOpenState, touchRecent, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain, taggedEntryIds } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
-import type { Highlight, NotebookData, Textbook } from "../core/types";
+import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import { LibraryPane } from "./LibraryPane";
@@ -92,6 +93,12 @@ export default function App() {
   activeBookRef.current = activeBookId;
   const activePageRef = useRef(activePageId);
   activePageRef.current = activePageId;
+  const [pdfTool, setPdfTool] = useState<"select" | "highlight">("select");
+  const [hlColor, setHlColor] = useState<HlColor>("yellow");
+  const pdfToolRef = useRef(pdfTool);
+  pdfToolRef.current = pdfTool;
+  const hlColorRef = useRef(hlColor);
+  hlColorRef.current = hlColor;
   const travelRef = useRef(travel);
   travelRef.current = travel;
   const currentPageRef = useRef(currentPage);
@@ -208,7 +215,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.(".popover, .toolbar")) setSelection(null); };
+    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.(".popover, .toolbar, .tb2, .ribbon, .rtabs")) setSelection(null); };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelection(null); };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
@@ -422,10 +429,10 @@ export default function App() {
     window.setTimeout(() => setFlashHighlightId((f) => (f === id ? null : f)), 1300);
   };
 
-  const addHighlight = (sel: PdfSelection): Highlight | null => {
+  const addHighlight = (sel: PdfSelection, color: HlColor = hlColorRef.current): Highlight | null => {
     const bookId = activeBookRef.current;
     if (!bookId) return null;
-    const h: Highlight = { id: newId(), bookId, page: sel.page, text: sel.text, rects: sel.rects, created: Date.now() };
+    const h: Highlight = { id: newId(), bookId, page: sel.page, text: sel.text, rects: sel.rects, created: Date.now(), color };
     update((d) => ({ ...d, highlights: [...d.highlights, h] }), { ann: true });
     setSelection(null);
     window.getSelection()?.removeAllRanges();
@@ -439,6 +446,17 @@ export default function App() {
     if (activePageRef.current === null) return needNote();
     const h = addHighlight(sel);
     if (h) notesRef.current?.insertQuote(h);
+  };
+
+  /** Ribbon: tag the note with the chapter the PDF is on (the same chapter the "Tag here" toast uses). */
+  const insertChapterTag = () => {
+    const b = dataRef.current.books.find((x) => x.id === activeBookRef.current);
+    if (!b) return say("Open a textbook first.");
+    if (activePageRef.current === null) return needNote();
+    const chain = entryChain(entriesRef.current, currentPageRef.current);
+    const top = chain[chain.length - 1];
+    if (!top) return say("No contents entry covers this page, so there is nothing to tag.");
+    notesRef.current?.insertTag({ bookId: b.id, entryId: top.id, title: top.title, page: top.page });
   };
 
   const addToNote = (h: Highlight) => {
@@ -541,7 +559,18 @@ export default function App() {
     return at >= 0 ? at + 1 : printed;
   };
 
-  const stableSelect = useCallback((s: PdfSelection | null) => setSelection(s), []);
+  const applyToolChange = (r: { state: { tool: "select" | "highlight"; color: HlColor }; dropSelection: boolean }) => {
+    setPdfTool(r.state.tool);
+    setHlColor(r.state.color);
+    if (r.dropSelection) { setSelection(null); window.getSelection()?.removeAllRanges(); }
+  };
+  const addHighlightRef = useRef(addHighlight);
+  addHighlightRef.current = addHighlight;
+  // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
+  const stableSelect = useCallback((s: PdfSelection | null) => {
+    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current(s);
+    else setSelection(s);
+  }, []);
   const stableHighlightClick = useCallback((id: string) => { void jumpToNotes(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const stablePageClick = useCallback((page: number) => { void onPageClick(page); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const getBook = useCallback(() => {
@@ -620,6 +649,11 @@ export default function App() {
               paneRef={pdfRef}
               zoom={layout.zoomPdf}
               onZoomCommit={(z) => commitZoom({ zoomPdf: z })}
+              tool={pdfTool}
+              color={hlColor}
+              onTool={(t) => applyToolChange(chooseTool({ tool: pdfTool, color: hlColor }, t))}
+              onColor={(c) => applyToolChange(chooseColor({ tool: pdfTool, color: hlColor }, c))}
+              onGoto={(pg) => pdfRef.current?.toPage(pg)}
               onSelect={stableSelect}
               onPageClick={stablePageClick}
               onHighlightClick={stableHighlightClick}
@@ -660,6 +694,9 @@ export default function App() {
                 onNew={newNote}
                 onJump={(id) => { const h = dataRef.current.highlights.find((x) => x.id === id); if (h) void goToHighlightPage(h); }}
                 onTagJump={(t) => void jumpToTag(t)}
+                onInsertTag={insertChapterTag}
+                onInsertQuote={() => clipToNote(selection)}
+                canQuote={!!selection}
                 onChange={(doc) => { if (activePageRef.current) { live.current = { pageId: activePageRef.current, doc }; scheduleSave(); } }}
               />
           </div>

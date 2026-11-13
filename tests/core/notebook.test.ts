@@ -49,6 +49,16 @@ describe("loadNotebook", () => {
     expect(loaded.data.highlights[0].bookId).toBe("b1");
   });
 
+  it("keeps a highlight's colour and loads highlights saved without one", async () => {
+    const teal: Highlight = { ...hl, id: "h2", color: "teal" };
+    const { fs, files } = memFs({ "annotations.json": JSON.stringify({ version: 2, highlights: [teal, hl] }) });
+    const { data, warnings } = await loadNotebook(fs);
+    expect(warnings).toEqual([]);
+    expect(data.highlights.map((h) => h.color)).toEqual(["teal", undefined]);
+    await saveAnnotations(fs, data);
+    expect(JSON.parse(files.get("annotations.json")!).highlights[0].color).toBe("teal");
+  });
+
   it("moves a corrupt notes.json aside, warns, and still loads the other file", async () => {
     const { fs, files } = memFs({
       "notes.json": "{ not json",

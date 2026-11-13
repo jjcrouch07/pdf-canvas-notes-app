@@ -3,7 +3,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
-import { hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
+import { ClickGuard } from "../core/clickGuard";
+import { colorOf, hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
+import type { SearchHit } from "../core/pdfSearch";
+import { locateMatches } from "../core/searchMarks";
 import { clipRangeToPage } from "../core/selectionRange";
 import { PDF_ZOOM_MAX, PDF_ZOOM_MIN } from "../layout/constants";
 import { fitZoom } from "../layout/zoom";
@@ -46,10 +49,12 @@ interface Props {
   onZoomShown?: (z: number) => void;
   /** Scroll here once the first layout is ready (opening a textbook from a chapter tag). */
   initialPage?: number;
+  /** The live search, so matches can be marked on the pages. */
+  search?: { query: string; active: SearchHit | null };
   ref?: Ref<PdfPaneHandle>;
 }
 
-export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPageClick, onHighlightClick, onPageChange, zoom, onZoomCommit, onZoomShown, initialPage, ref }: Props) {
+export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPageClick, onHighlightClick, onPageChange, zoom, onZoomCommit, onZoomShown, initialPage, search, ref }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const pages = useRef<HTMLDivElement>(null);
   /** Width of page 1 at scale 1, in CSS px; 0 until known. */
@@ -193,6 +198,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
     for (const h of highlights) m.set(h.page, [...(m.get(h.page) ?? []), h]);
     return m;
   }, [highlights]);
+  const clickGuard = useRef(new ClickGuard());
   const latest = useRef({ highlights, onSelect, onPageClick, onHighlightClick });
   latest.current = { highlights, onSelect, onPageClick, onHighlightClick };
 
@@ -216,13 +222,17 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
       const rects = rectsFromClientRects(found.rects, found.box);
       if (rects.length === 0) return latest.current.onSelect(null);
       const last = found.rects[found.rects.length - 1];
+      clickGuard.current.selected();
       latest.current.onSelect({ page: found.page, text, rects, anchor: { x: last.left, y: last.top + last.height } });
     };
+    const onMouseDown = () => clickGuard.current.pressed();
+    document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("mouseup", onMouseUp);
-    return () => document.removeEventListener("mouseup", onMouseUp);
+    return () => { document.removeEventListener("mousedown", onMouseDown); document.removeEventListener("mouseup", onMouseUp); };
   }, []);
 
   const onPageClickInner = useCallback((e: MouseEvent<HTMLDivElement>, page: number) => {
+    if (clickGuard.current.consume()) return; // the click that ends a drag-select, already handled
     if (!window.getSelection()?.isCollapsed) return; // the end of a drag-select, not a click
     const b = e.currentTarget.getBoundingClientRect();
     const p = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height };
@@ -243,6 +253,8 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
             width={width}
             ratio={ratios.current.get(n) ?? ratio}
             highlights={byPage.get(n) ?? NO_HIGHLIGHTS}
+            query={search?.query ?? ""}
+            activeIndex={search?.active?.page === n ? search.active.index : null}
             root={scroller}
             onRatio={setPageRatio}
             onVisible={reportVisible}
@@ -260,19 +272,26 @@ interface PageProps {
   width: number;
   ratio: number;
   highlights: Highlight[];
+  /** The search text to mark on this page ("" for none), and which of its matches is the current hit. */
+  query: string;
+  activeIndex: number | null;
   root: React.RefObject<HTMLDivElement | null>;
   onRatio: (page: number, r: number) => void;
   onVisible: (page: number, ratio: number) => void;
   onClick: (e: MouseEvent<HTMLDivElement>, page: number) => void;
 }
 
-const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlights, root, onRatio, onVisible, onClick }: PageProps) {
+const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlights, query, activeIndex, root, onRatio, onVisible, onClick }: PageProps) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   // The page's own height-to-width ratio (known once it has rendered), so its box scales with the zoom at once.
   const [own, setOwn] = useState<number | null>(null);
+  // The text layer's own spans and strings (they line up one to one), kept so search matches can be located in them.
+  const layerInfo = useRef<{ divs: HTMLElement[]; strs: string[] } | null>(null);
+  const [textTick, setTextTick] = useState(0);
+  const [marks, setMarks] = useState<{ index: number; rects: HlRect[] }[]>([]);
 
   useEffect(() => {
     const el = box.current;
@@ -288,6 +307,8 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
     if (!near) {
       if (canvas.current) { canvas.current.width = 0; canvas.current.height = 0; }
       text.current?.replaceChildren();
+      layerInfo.current = null;
+      setTextTick((t) => t + 1);
       return;
     }
     let cancelled = false;
@@ -320,18 +341,64 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
         c.height = off.height;
         c.getContext("2d")?.drawImage(off, 0, 0);
       }
+      if (!cancelled) {
+        layerInfo.current = { divs: textLayer.textDivs, strs: textLayer.textContentItemsStr };
+        setTextTick((t) => t + 1);
+      }
     })().catch(() => {});
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, pdf, pageNumber, width, onRatio]);
+
+  // Mark the search matches that are on this page, as rects drawn over it. They are never saved with the notebook.
+  useEffect(() => {
+    const info = layerInfo.current;
+    const el = box.current;
+    if (!query || !info || !el) { setMarks((m) => (m.length ? [] : m)); return; }
+    const pageBox = el.getBoundingClientRect();
+    if (pageBox.width === 0) return;
+    const found = locateMatches(info.strs, query).map((pieces, index) => {
+      const client: DOMRect[] = [];
+      for (const pc of pieces) {
+        const node = info.divs[pc.span]?.firstChild;
+        if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+        const len = node.textContent?.length ?? 0;
+        const r = document.createRange();
+        r.setStart(node, Math.min(pc.from, len));
+        r.setEnd(node, Math.min(pc.to, len));
+        client.push(...Array.from(r.getClientRects()));
+      }
+      return { index, rects: rectsFromClientRects(client, { left: pageBox.left, top: pageBox.top, width: pageBox.width, height: pageBox.height }) };
+    });
+    setMarks(found.filter((m) => m.rects.length > 0));
+  }, [query, textTick, width]);
+
+  // Bring the current hit into view. Waits a moment so it lands after the jump to this page has settled.
+  const scrolledFor = useRef("");
+  useEffect(() => {
+    if (activeIndex === null || !marks.some((m) => m.index === activeIndex)) return;
+    const key = `${query}:${activeIndex}`;
+    if (scrolledFor.current === key) return;
+    const t = window.setTimeout(() => {
+      scrolledFor.current = key;
+      box.current?.querySelector(".sm.active")?.scrollIntoView({ block: "center", inline: "nearest" });
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [activeIndex, marks, query]);
+  useEffect(() => { if (activeIndex === null) scrolledFor.current = ""; }, [activeIndex]);
 
   return (
     <div className="pdf-page" data-page={pageNumber} ref={box} style={{ width, height: width * (own ?? ratio) }} onClick={(e) => onClick(e, pageNumber)}>
       <canvas ref={canvas} style={{ width: "100%", height: "100%" }} />
       <div className="textLayer" ref={text} />
+      <div className="search-layer" aria-hidden>
+        {marks.flatMap((m) => m.rects.map((r, i) => (
+          <div key={`${m.index}-${i}`} className={"sm" + (m.index === activeIndex ? " active" : "")} style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }} />
+        )))}
+      </div>
       <div className="hl-layer">
         {highlights.flatMap((h) =>
           h.rects.map((r, i) => (
-            <div key={`${h.id}-${i}`} data-hid={h.id} className="hl" style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }} />
+            <div key={`${h.id}-${i}`} data-hid={h.id} data-color={colorOf(h)} className="hl" style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }} />
           )),
         )}
       </div>

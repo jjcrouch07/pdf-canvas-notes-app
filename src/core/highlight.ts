@@ -1,4 +1,15 @@
-import type { Highlight, HlRect } from "./types";
+import type { Highlight, HlColor, HlRect } from "./types";
+
+export const HL_COLORS: readonly HlColor[] = ["yellow", "teal", "pink"];
+
+/** A highlight's colour; anything missing or unrecognised reads as yellow. */
+export function colorOf(h: { color?: unknown }): HlColor {
+  return HL_COLORS.find((c) => c === h.color) ?? "yellow";
+}
+
+const VARS: Record<HlColor, string> = { yellow: "var(--hl)", teal: "var(--hl-teal)", pink: "var(--hl-pink)" };
+/** The CSS token for a colour. */
+export const colorVar = (c: HlColor): string => VARS[c];
 
 /**
  * Highlight geometry. Rect merging and ids are ported from the Obsidian plugin's
