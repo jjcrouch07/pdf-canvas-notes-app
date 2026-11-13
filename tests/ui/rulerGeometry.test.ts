@@ -23,9 +23,13 @@ describe("ruler geometry", () => {
     expect(snapTabStop(-20, 576)).toBeNull();
     expect(snapTabStop(9999, 576)).toBeNull();
   });
-  it("lines the ruler up with the note page's text at 100% and 200%", () => {
-    expect(rulerLayout(1000, 1)).toEqual({ left: 51, widthPx: 898, contentPx: 898 });
-    expect(rulerLayout(1000, 2)).toEqual({ left: 82, widthPx: 836, contentPx: 418 });
+  it("keeps the page a fixed 8.5 in sheet with 1 in margins: the ruler is always 6.5 in of text", () => {
+    expect(rulerLayout(1000, 1)).toEqual({ left: 188, widthPx: 624, contentPx: 624 });
+    expect(rulerLayout(1600, 1)).toEqual({ left: 488, widthPx: 624, contentPx: 624 });
+    expect(rulerLayout(1000, 2)).toEqual({ left: 214, widthPx: 1248, contentPx: 624 });
   });
-  it("never reports a negative width in a very narrow pane", () => expect(rulerLayout(60, 2).widthPx).toBe(0));
+  it("starts at the work area's padding when the pane is narrower than the page, and follows horizontal scroll", () => {
+    expect(rulerLayout(400, 1)).toEqual({ left: 117, widthPx: 624, contentPx: 624 });
+    expect(rulerLayout(400, 1, 50).left).toBe(67);
+  });
 });

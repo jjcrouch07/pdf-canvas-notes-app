@@ -3,8 +3,12 @@ import { TAB_SNAP_PX } from "../../editor/tabStops";
 
 /** The notes work area pads the page by this much on each side (`.notes-work`), in screen px. */
 export const WORK_PAD_X = 20;
-/** The note page's own border plus left padding (`.notes-page`), in unzoomed px. */
-export const PAGE_INSET_PX = 31;
+/** The note page is a fixed US Letter sheet (8.5 in at 96 dpi) with 1 in side margins and a 1 px border, in unzoomed px. */
+export const PAGE_W_PX = 818;
+export const PAGE_MARGIN_X = 96;
+export const PAGE_BORDER_PX = 1;
+/** The text column: 6.5 in. */
+export const TEXT_W_PX = PAGE_W_PX - 2 * (PAGE_MARGIN_X + PAGE_BORDER_PX);
 
 export interface RulerTick { x: number; major: boolean; label?: number }
 
@@ -31,10 +35,11 @@ export function snapTabStop(px: number, contentPx: number): number | null {
 }
 
 /**
- * Where the note page's text sits inside the work area, so the ruler can line up with it. The page always fills the
- * work area (CSS `zoom` reflows it), so only its fixed padding scales: `viewPx` is the work area's client width.
+ * Where the note page's text sits inside the work area, so the ruler can line up with it. The page is a fixed-size
+ * sheet centred in the work area (left-aligned and scrollable when the pane is narrower), and CSS `zoom` scales it
+ * whole. `viewPx` is the work area's client width, `scrollLeft` how far it is scrolled sideways.
  */
-export function rulerLayout(viewPx: number, zoom: number): { left: number; widthPx: number; contentPx: number } {
-  const widthPx = Math.max(0, viewPx - 2 * WORK_PAD_X - 2 * PAGE_INSET_PX * zoom);
-  return { left: WORK_PAD_X + PAGE_INSET_PX * zoom, widthPx, contentPx: widthPx / zoom };
+export function rulerLayout(viewPx: number, zoom: number, scrollLeft = 0): { left: number; widthPx: number; contentPx: number } {
+  const pageLeft = WORK_PAD_X + Math.max(0, (viewPx - 2 * WORK_PAD_X - PAGE_W_PX * zoom) / 2) - scrollLeft;
+  return { left: pageLeft + (PAGE_BORDER_PX + PAGE_MARGIN_X) * zoom, widthPx: TEXT_W_PX * zoom, contentPx: TEXT_W_PX };
 }

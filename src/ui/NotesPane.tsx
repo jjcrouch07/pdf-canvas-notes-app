@@ -134,6 +134,7 @@ export function NotesPane(props: Props) {
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
   const [viewPx, setViewPx] = useState(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
   useEffect(() => {
     const el = workEl.current;
     if (!el) return;
@@ -177,12 +178,12 @@ export function NotesPane(props: Props) {
       <NotesRibbon editor={editor} state={ui} disabled={props.activeId === null} ruler={ruler} onRuler={setRulerOn} onZoomPreset={(z) => zoomApi.to(z)}
         onInsertTag={props.onInsertTag} onInsertQuote={props.onInsertQuote} canQuote={props.canQuote} />
       {ruler && props.activeId !== null && (
-        <Ruler zoom={zoomApi.shown} viewPx={viewPx} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} disabled={!editor}
+        <Ruler zoom={zoomApi.shown} viewPx={viewPx} scrollLeft={scrollLeft} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} disabled={!editor}
           onIndent={(l) => editor?.chain().focus().setIndent(l).run()}
           onAddTab={(px) => editor?.chain().focus().addTabStop(px).run()}
           onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()} />
       )}
-      <div className="notes-work" ref={workEl}>
+      <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}>
         {props.activeId === null ? (
           <div className="welcome"><h2>No note open</h2><p>Pick a note in the tree, or start a new one.</p><button className="btn pri" style={{ justifySelf: "center" }} onClick={props.onNew} disabled={props.busy}>New note</button></div>
         ) : (

@@ -7,6 +7,8 @@ interface Props {
   zoom: number;
   /** Client width of the notes work area, in screen px. */
   viewPx: number;
+  /** How far the work area is scrolled sideways, in screen px. */
+  scrollLeft?: number;
   indent: number;
   tabStops: readonly number[];
   disabled: boolean;
@@ -18,8 +20,8 @@ interface Props {
 const inches = (px: number): string => (px / 96).toFixed(2).replace(/\.?0+$/, "");
 
 /** The strip under the ribbon: inch ticks, the paragraph's indent marker, and its tab stops. */
-export function Ruler({ zoom, viewPx, indent, tabStops, disabled, onIndent, onAddTab, onRemoveTab }: Props) {
-  const { left, widthPx, contentPx } = rulerLayout(viewPx, zoom);
+export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, disabled, onIndent, onAddTab, onRemoveTab }: Props) {
+  const { left, widthPx, contentPx } = rulerLayout(viewPx, zoom, scrollLeft);
   const track = useRef<HTMLDivElement>(null);
   const ticks = useMemo(() => inchTicks(widthPx, 96 * zoom), [widthPx, zoom]);
   const xOf = (e: React.PointerEvent) => e.clientX - (track.current?.getBoundingClientRect().left ?? 0);
