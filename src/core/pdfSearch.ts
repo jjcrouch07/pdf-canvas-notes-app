@@ -48,3 +48,13 @@ export async function searchPdf(
     if (n % 10 === 0) await tick();
   }
 }
+
+/**
+ * Which hit to show first: the first one on or after the page the reader is on. While the search is still
+ * running, -1 means "keep waiting"; once it has finished with nothing ahead, it wraps to the first hit.
+ */
+export function pickStart(hits: readonly SearchHit[], fromPage: number, finished: boolean): number {
+  const i = hits.findIndex((h) => h.page >= fromPage);
+  if (i !== -1) return i;
+  return finished && hits.length > 0 ? 0 : -1;
+}

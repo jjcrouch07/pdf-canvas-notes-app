@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findAll, pageStrings, pageText, searchPdf, type SearchHit } from "../../src/core/pdfSearch";
+import { findAll, pageStrings, pageText, pickStart, searchPdf, type SearchHit } from "../../src/core/pdfSearch";
 
 const PAGES: string[][] = [
   ["Photosynthesis makes sugar.", "The Calvin cycle runs in the stroma."],
@@ -56,5 +56,20 @@ describe("text helpers", () => {
     const strs = pageStrings([{ str: "a" }, { str: "" }, {}, { str: "b" }]);
     expect(strs).toEqual(["a", "", "b"]);
     expect(pageText(strs)).toBe("a  b");
+  });
+});
+
+describe("pickStart", () => {
+  const hits: SearchHit[] = [{ page: 2, index: 0 }, { page: 5, index: 0 }, { page: 5, index: 1 }, { page: 9, index: 0 }];
+  it("picks the first hit on or after the reader's page", () => {
+    expect(pickStart(hits, 5, false)).toBe(1);
+    expect(pickStart(hits, 6, false)).toBe(3);
+  });
+  it("waits while hits may still arrive, then wraps to the first hit at the end", () => {
+    expect(pickStart(hits, 10, false)).toBe(-1);
+    expect(pickStart(hits, 10, true)).toBe(0);
+  });
+  it("reports nothing for no hits", () => {
+    expect(pickStart([], 1, true)).toBe(-1);
   });
 });
