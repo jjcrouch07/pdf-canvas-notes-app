@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, Route, TableOfContents } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, TableOfContents } from "lucide-react";
 import { useState, type RefObject } from "react";
 import type { ContentsEntry } from "../core/toc";
 import { HL_COLORS, colorVar } from "../core/highlight";
@@ -8,6 +8,7 @@ import type { Highlight, HlColor } from "../core/types";
 import { usePaneShell } from "./panes/PaneShell";
 import { ZoomControl } from "./panes/ZoomControl";
 import { ContentsDrawer } from "./ContentsDrawer";
+import { Thumbnails } from "./Thumbnails";
 import { PdfPane, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
 
 interface Props {
@@ -56,6 +57,13 @@ export function PdfColumn(p: Props) {
   const [zoomShown, setZoomShown] = useState(p.zoom > 0 ? p.zoom : 1);
   // The page box shows what is being typed; null means "follow the page being read".
   const [draft, setDraft] = useState<string | null>(null);
+  const [thumbs, setThumbs] = useState(() => { try { return localStorage.getItem("pdfnotes.thumbs") === "on"; } catch { return false; } });
+  const toggleThumbs = () => {
+    setThumbs((on) => {
+      try { localStorage.setItem("pdfnotes.thumbs", on ? "off" : "on"); } catch { /* storage unavailable: the choice just lasts this session */ }
+      return !on;
+    });
+  };
   const commitPage = () => {
     const n = parsePageInput(draft ?? "", p.pdf.numPages);
     setDraft(null);
@@ -69,6 +77,8 @@ export function PdfColumn(p: Props) {
         <button className="btn tint" onClick={() => { if (!drawer) shell.closeFloating("tree"); setDrawer((o) => !o); }} aria-expanded={drawer}><TableOfContents size={15} strokeWidth={2.2} />Contents</button>
       </div>
       <div className="toolbar" role="toolbar" aria-label="PDF navigation">
+        <button className="btn ghost icon" aria-pressed={thumbs} aria-label="Page thumbnails" title="Page thumbnails" onClick={toggleThumbs}><PanelLeft size={16} strokeWidth={2.2} /></button>
+        <span className="sep" />
         <button className="btn icon" onClick={() => p.onStep(-1)} aria-label="Previous page" disabled={p.currentPage <= 1}><ChevronLeft size={16} strokeWidth={2} /></button>
         <span className="pageno">
           <input className="field" aria-label="File page" inputMode="numeric" value={draft ?? String(p.currentPage)}
@@ -95,6 +105,8 @@ export function PdfColumn(p: Props) {
         <span className="spacer" />
         <button className="btn pri" onClick={p.onClip} disabled={!p.canClip} title={p.canClip ? undefined : "Select text in the PDF first"}><ClipboardPaste size={15} strokeWidth={2.2} />Clip to note</button>
       </div>
+      <div className="pdf-main">
+        {thumbs && <Thumbnails pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto} />}
       <PdfPane
         ref={p.paneRef}
         pdf={p.pdf}
@@ -108,6 +120,7 @@ export function PdfColumn(p: Props) {
         onHighlightClick={p.onHighlightClick}
         onPageChange={p.onPageChange}
       />
+      </div>
       <div className="statusbar">
         <span>Page {p.labelOf(p.currentPage)} · file page {p.currentPage} of {p.pdf.numPages}</span>
         <span className="spacer" />
