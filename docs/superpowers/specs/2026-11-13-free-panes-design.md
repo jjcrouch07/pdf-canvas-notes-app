@@ -154,3 +154,25 @@ The owner approved approach 1 by approving the prototype; the library alternativ
 8. **Drop zones** are my numbers (quarter, fifth); the prototype's feel is the target.
 9. **Pointer-event drags, not HTML5 drag-and-drop**, because of the Tauri webview risk.
 10. **Non-drag equivalents** for every drag action are my addition, for keyboard users and trackpad accuracy.
+11. **Background tabs are rebuilt, not kept alive.** A textbook tab that is not its pane's active tab keeps only
+    model state (page, zoom, rail view, search text); its viewer unmounts and is rebuilt from that state when it
+    is activated. Scroll position is restored from the page number. Keeps memory flat with many tabs.
+12. **Several editors, one save queue.** Each visible note pane has its own editor on its own note page, and one
+    note is open in only one tab (goal 5), so editors never touch the same page. The single save queue must carry
+    every dirty page (today it carries one live note) and flush all of them before a tab or pane closes, a note
+    moves between panes, or the notebook changes. A test must show two open notes saving independently.
+13. **Deleting or renaming while open.** Deleting a note or textbook closes every tab showing it (the existing
+    delete confirmation already warns the owner) and the pane closes if that was its last tab. Renaming updates
+    tab titles at once. A deleted clip target moves per goal 6.
+14. **"Focused pane" means last-focused pane**, tracked by the app, not DOM focus. Clicking the tree or the
+    library does not change it. It is what tree clicks, the highlight library and Clip to note act on.
+15. **Copy numbers** ("(2)", "(3)") use the lowest number not currently in use for that textbook, so closing
+    "(2)" and reopening gives "(2)" again.
+16. **A name the owner types in the manager wins.** The remembered-notebook entry gets an optional custom name
+    that is kept when the notebook is reopened (which today refreshes the entry); with none set, the name is
+    derived as it is now.
+17. **Migration.** Keep reading the old `pdfnotes.open` entry only when a notebook has no saved workspace, then
+    prefer the workspace and leave the old entry alone.
+18. **The tab menu is a visible "⋯" button on each tab strip** (so it works with a trackpad and for keyboard
+    users), with Split right, Split below and Move to other pane. A right-click opens the same menu. Keyboard
+    shortcuts are the builder's call.
