@@ -1,0 +1,416 @@
+<title>PDF Notes Free Panes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* Layout concept: the app's real chrome and tokens, with a working pane layout you can drag, split, resize and close.
+   Single light theme on purpose: the app is light-only, so the prototype has to match it. */
+:root {
+  --bg: #f7f8fa; --chrome: #edeff3; --surface: #ffffff; --work: #eef0f4;
+  --line: #d9dde5; --line-strong: #c5cbd6; --line-soft: #e3e6ec;
+  --ink: #17202e; --ink-2: #4a5568;
+  --accent: #0f766e; --accent-tint: #ccefea; --accent-ink: #0b5c55;
+  --hl: #f5c542; --hl-teal: #5eead4; --hl-pink: #f9a8d4; --note-tint: #fff7db; --note-line: #e8d48a;
+  --font-ui: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  font: 13px/1.45 var(--font-ui); color: var(--ink); color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); padding-block: 14px 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; pointer-events: none; }
+h1 { font-size: 18px; margin: 0 0 2px; } .sub { margin: 0 0 10px; color: var(--ink-2); max-width: 78ch; }
+
+.btn { height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--surface); font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: transform 120ms var(--ease-out); }
+.btn:active { transform: scale(0.97); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.icon { width: 30px; padding: 0; justify-content: center; }
+.btn[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
+@media (hover: hover) { .btn:hover { border-color: var(--accent); } }
+
+.try { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 10px; padding: 8px 12px; background: var(--note-tint); border: 1px solid var(--note-line); border-radius: 6px; font-size: 12px; }
+.try b { color: #8a5a00; } .try .sp { flex: 1; }
+.scroller { overflow-x: auto; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); }
+.app { position: relative; display: flex; height: 600px; min-width: 980px; user-select: none; -webkit-user-select: none; }
+
+.tree { width: 208px; flex: none; border-right: 1px solid var(--line); background: var(--chrome); display: flex; flex-direction: column; min-height: 0; transition: width 200ms var(--ease-out); overflow: hidden; }
+.tree.off { width: 0; border-right: none; }
+.tree .top { padding: 8px; border-bottom: 1px solid var(--line); position: relative; width: 208px; }
+.switcher { width: 100%; height: 30px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--surface); font-weight: 700; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); flex: none; }
+.menu { position: absolute; left: 8px; right: 8px; top: 42px; z-index: 40; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 10px 28px rgba(23,32,46,0.22); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.menu button { text-align: left; border: none; background: none; border-radius: 5px; padding: 6px 8px; min-height: 30px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.menu button:hover { background: var(--line-soft); } .menu .on { background: var(--accent-tint); }
+.menu small { color: var(--ink-2); font-size: 10px; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+.tlist { padding: 8px; overflow: auto; flex: 1; width: 208px; }
+.tlist h4 { margin: 10px 4px 4px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.titem { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 8px; border-radius: 5px; border: 1px solid transparent; font-size: 12px; cursor: grab; touch-action: none; }
+.titem:hover { background: var(--line-soft); }
+.titem.open { background: var(--accent-tint); color: var(--accent-ink); }
+.titem small { margin-left: auto; font: 10px var(--font-mono); color: var(--ink-2); }
+.dghost { position: fixed; z-index: 100; pointer-events: none; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; background: var(--surface); border: 1px solid var(--accent); border-radius: 5px; box-shadow: 0 8px 20px rgba(23,32,46,0.25); font-size: 12px; font-weight: 700; transform: rotate(-2deg); }
+.railr { width: 36px; flex: none; background: var(--chrome); border-left: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding-top: 10px; color: var(--ink-2); }
+.railr span { writing-mode: vertical-rl; font-size: 11px; letter-spacing: 0.06em; margin-top: 8px; }
+
+.tiles { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
+.split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
+.split.row { flex-direction: row; } .split.col { flex-direction: column; }
+.cell { min-width: 0; min-height: 0; display: flex; }
+.rz { flex: none; background: var(--line); position: relative; z-index: 5; touch-action: none; }
+.row > .rz { width: 5px; cursor: col-resize; } .col > .rz { height: 5px; cursor: row-resize; }
+.rz:hover, .rz.drag { background: var(--accent); }
+.pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); position: relative; }
+.ptabs { height: 32px; flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 6px; background: var(--chrome); border-bottom: 1px solid var(--line); overflow: hidden; }
+.ptab { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; background: var(--line-soft); border-top: 3px solid var(--line-strong); border-radius: 4px 4px 0 0; font-size: 12px; min-width: 0; max-width: 170px; flex: 0 1 auto; cursor: grab; touch-action: none; }
+.ptab > span:not(.x) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptab.on { background: var(--surface); font-weight: 700; border-top-color: var(--line-strong); }
+.pane.focus .ptab.on { border-top-color: var(--accent); }
+.ptab .x { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; color: var(--ink-2); flex: none; cursor: pointer; }
+.ptab .x:hover { background: var(--line); } .ptab .x svg { width: 12px; height: 12px; }
+.pgrow { margin-left: auto; display: flex; gap: 2px; padding-bottom: 1px; flex: none; }
+.row44 { height: 44px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); overflow: hidden; }
+.row44.r40 { height: 40px; } .row44 .sp { flex: 1; }
+.pill { height: 24px; padding: 0 9px; border-radius: 12px; background: var(--line-soft); font: 11px var(--font-mono); display: inline-flex; align-items: center; flex: none; }
+.pbox { width: 48px; height: 30px; border: 1px solid var(--line-strong); border-radius: 5px; text-align: center; font: 12px var(--font-mono); background: var(--surface); padding: 0; user-select: text; -webkit-user-select: text; }
+.sw { width: 20px; height: 20px; border-radius: 4px; border: 2px solid transparent; padding: 0; flex: none; }
+.sw[aria-pressed="true"] { border-color: var(--ink); }
+.work { flex: 1; min-height: 0; background: var(--work); position: relative; overflow: hidden; display: flex; }
+.pages { flex: 1; min-width: 0; padding: 14px; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sheet { background: #fff; border: 1px solid #cbd1db; box-shadow: 0 1px 4px rgba(23,32,46,0.12); width: min(100%, 380px); flex: none; padding: 22px 26px 26px; position: relative; }
+.sheet h3 { margin: 0 0 2px; font-size: 12px; color: var(--accent-ink); letter-spacing: 0.02em; }
+.sheet .pn { position: absolute; right: 12px; bottom: 8px; font: 10px var(--font-mono); color: var(--ink-2); }
+.para { margin: 0 0 9px; padding: 3px 4px; border-radius: 3px; font-size: 12.5px; line-height: 1.55; cursor: text; }
+.para.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.para[data-c="yellow"] { background: color-mix(in srgb, var(--hl) 60%, #fff); }
+.para[data-c="teal"] { background: color-mix(in srgb, var(--hl-teal) 60%, #fff); }
+.para[data-c="pink"] { background: color-mix(in srgb, var(--hl-pink) 60%, #fff); }
+.hlmode .para { cursor: crosshair; }
+.letter { width: min(100%, 420px); min-height: 440px; padding: 28px 32px; }
+.letter h2 { margin: 0 0 10px; font-size: 18px; color: var(--accent-ink); }
+.nbody { min-height: 48px; font-size: 13px; line-height: 1.6; outline: none; user-select: text; -webkit-user-select: text; margin-bottom: 8px; cursor: text; }
+.quote { border-left: 3px solid var(--hl); background: var(--note-tint); border-radius: 0 4px 4px 0; padding: 6px 9px; font-size: 12px; margin-bottom: 10px; cursor: pointer; }
+.quote[data-c="teal"] { border-color: var(--hl-teal); background: #e6fbf7; } .quote[data-c="pink"] { border-color: var(--hl-pink); background: #fdeef6; }
+.quote .mono { font-size: 10px; color: var(--ink-2); display: block; margin-bottom: 2px; }
+.mini { height: 56px; flex: none; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; }
+.mini .rt { height: 24px; display: flex; gap: 14px; padding: 0 12px; align-items: center; font-size: 11px; font-weight: 700; color: var(--ink-2); background: var(--chrome); }
+.mini .rt b { color: var(--accent-ink); border-bottom: 2px solid var(--accent); padding-bottom: 1px; }
+.mini .rb { flex: 1; display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+.mini .rb i { width: 24px; height: 20px; border-radius: 4px; background: var(--line-soft); display: block; } .mini .rb i.f { width: 80px; }
+.statusbar { height: 26px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; background: var(--chrome); border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-2); overflow: hidden; white-space: nowrap; }
+.target { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 700; border: 1px solid var(--note-line); background: var(--note-tint); color: #8a5a00; margin-left: auto; }
+button.target { cursor: pointer; } button.target.off { background: transparent; border-style: dashed; color: var(--ink-2); border-color: var(--line-strong); font-weight: 400; }
+.dotc { width: 7px; height: 7px; border-radius: 50%; background: var(--hl); }
+
+.thumbs { width: 150px; flex: none; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.seg { margin: 8px; height: 30px; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line-strong); border-radius: 5px; overflow: hidden; flex: none; }
+.seg button { border: none; background: var(--surface); font-weight: 700; font-size: 12px; } .seg button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-ink); }
+.tcol { overflow: auto; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 22px; align-items: center; flex: 1; }
+.th { width: 92px; height: 120px; background: #fff; border: 1px solid #cbd1db; padding: 10px 9px; position: relative; flex: none; cursor: pointer; }
+.th.cur { outline: 2px solid var(--accent); outline-offset: 2px; }
+.th i { display: block; height: 4px; border-radius: 2px; background: var(--line-soft); margin-bottom: 7px; } .th i:nth-child(3n) { width: 70%; }
+.th .n { position: absolute; bottom: -17px; left: 0; right: 0; text-align: center; font: 10px var(--font-mono); color: var(--ink-2); }
+.toc { overflow: auto; padding: 0 6px 8px; display: flex; flex-direction: column; font-size: 12px; flex: 1; }
+.toc button { display: flex; justify-content: space-between; gap: 6px; min-height: 30px; align-items: center; padding: 3px 8px; border-radius: 5px; border: none; background: none; text-align: left; width: 100%; }
+.toc button:hover { background: var(--line-soft); } .toc .d2 { padding-left: 20px; color: var(--ink-2); }
+.toc .cur { background: var(--accent-tint); color: var(--accent-ink); font-weight: 700; }
+.toc .mono { font-size: 10px; flex: none; }
+
+.zone { position: absolute; background: rgba(15,118,110,0.22); border: 2px solid var(--accent); border-radius: 6px; z-index: 50; pointer-events: none; display: grid; place-items: center; color: var(--accent-ink); font-weight: 700; font-size: 12px; transition: all 90ms var(--ease-out); }
+.dragging, .dragging * { cursor: grabbing !important; }
+.emptyws { flex: 1; display: grid; place-items: center; text-align: center; color: var(--ink-2); background: var(--work); padding: 20px; }
+.emptyws h2 { margin: 0 0 4px; font-size: 16px; color: var(--ink); }
+.emptyp { flex: 1; display: grid; place-items: center; color: var(--ink-2); background: var(--work); text-align: center; padding: 16px; }
+.toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 6px; z-index: 60; font-size: 12px; max-width: 80%; }
+.scrim { position: absolute; inset: 0; background: rgba(23,32,46,0.28); z-index: 45; display: grid; place-items: center; user-select: none; }
+.modal { width: min(700px, 94%); max-height: 92%; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 18px 48px rgba(23,32,46,0.3); display: flex; flex-direction: column; overflow: hidden; }
+.modal header { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; } .modal header .sp { flex: 1; }
+.nbrow { display: grid; grid-template-columns: 14px 1fr 130px auto; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); }
+.nbrow.cur { background: var(--accent-tint); } .nbrow .t { font-weight: 700; }
+.nbrow .path { font: 10px var(--font-mono); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbrow .meta { font-size: 11px; color: var(--ink-2); } .nbrow .acts { display: flex; gap: 4px; }
+.nbrow input { height: 28px; border: 1px solid var(--accent); border-radius: 5px; padding: 0 8px; width: 100%; user-select: text; -webkit-user-select: text; }
+.modal footer { padding: 10px 16px; display: flex; gap: 8px; border-top: 1px solid var(--line); background: var(--chrome); align-items: center; } .modal footer .sp { flex: 1; } .modal footer small { color: var(--ink-2); }
+
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 14px; }
+.notes section { min-width: 0; } .notes h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.notes ul { margin: 0; padding-left: 18px; } .notes li { margin-bottom: 5px; max-width: 64ch; } .call { color: var(--accent-ink); font-weight: 700; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><path d="M9 3h6v4H9zM6 5H5v16h14V5h-1"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<h1>Free panes, working prototype</h1>
+<p class="sub">Everything here is live. Sample content is invented. The notes underneath say what is decided and what is my call.</p>
+<div class="try"><b>Try:</b><span>click a tree item to open it, or drag it from the tree onto a pane's <b>edge</b> to split, or its <b>tab bar</b> to add a tab</span><span>drag a tab to another pane</span><span>drag the thin bars to resize</span><span>drag a book that is already open to get a second copy</span><span>highlight a paragraph, then Clip to note</span><span class="sp"></span><button class="btn" id="reset">Reset demo</button></div>
+<div class="scroller"><div class="app" id="app"></div></div>
+<div class="notes" id="notes"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = (n) => `<svg class="i"><use href="#${n}"/></svg>`;
+let uid = 0; const nid = (p) => p + ++uid;
+
+const TEXT = {
+  bio: ['The Calvin cycle uses ATP and NADPH to fix carbon dioxide into sugar.', 'Rubisco is the most abundant enzyme on Earth.', 'Light reactions happen in the thylakoid membranes and make ATP.', 'Stomata open and close to balance water loss against carbon dioxide intake.', 'Chlorophyll absorbs red and blue light and reflects green.', 'Glycolysis splits one glucose into two pyruvate in the cytoplasm.'],
+  lab: ['Wear goggles and tie back long hair before starting any lab.', 'Record the temperature of the water bath every two minutes.', 'Dilute the stock solution one to ten before measuring absorbance.', 'Label every tube with the group number and the date.'],
+  chem: ['A mole is 6.022 times ten to the twenty-third particles.', 'Electronegativity increases across a period and decreases down a group.', 'Le Chatelier\'s principle predicts how an equilibrium shifts under stress.', 'Buffers resist change in pH when small amounts of acid or base are added.'],
+};
+function makeNotebooks() {
+  return {
+    bio: { id: 'bio', name: 'Biology 2025', path: '…/School/Biology', hidden: false, hl: {},
+      books: [{ id: 'b1', title: 'Biology 2e', pages: 612, text: 'bio', toc: [['4  Photosynthesis', 104, 1], ['4.1  Light reactions', 106, 2], ['4.2  The Calvin cycle', 112, 2], ['4.3  Rubisco', 118, 2], ['5  Cellular respiration', 126, 1], ['5.1  Glycolysis', 128, 2]] }, { id: 'b2', title: 'Lab manual', pages: 88, text: 'lab', toc: [['Safety', 3, 1], ['Spectrophotometry', 21, 1], ['Enzyme rates', 40, 1]] }],
+      notes: [{ id: 'n1', title: 'Photosynthesis', unit: 'Unit 4 · Energy', body: 'Light reactions make ATP. The Calvin cycle spends it.', quotes: [] }, { id: 'n2', title: 'Respiration', unit: 'Unit 4 · Energy', body: '', quotes: [] }, { id: 'n3', title: 'Vocab', unit: 'Unit 4 · Energy', body: 'stroma, thylakoid, stomata', quotes: [] }, { id: 'n4', title: 'Mendel', unit: 'Unit 5 · Genetics', body: '', quotes: [] }],
+      layout: null, panes: {}, focus: null, target: null },
+    chem: { id: 'chem', name: 'Chemistry', path: '…/School/Chemistry', hidden: false, hl: {},
+      books: [{ id: 'c1', title: 'Chemistry Atoms First', pages: 540, text: 'chem', toc: [['1  Atoms', 12, 1], ['2  Bonding', 64, 1], ['3  Equilibrium', 210, 1]] }],
+      notes: [{ id: 'cn1', title: 'Equilibrium', unit: 'Unit 3', body: 'Shift left or right?', quotes: [] }, { id: 'cn2', title: 'Bonding', unit: 'Unit 2', body: '', quotes: [] }],
+      layout: null, panes: {}, focus: null, target: null },
+    study: { id: 'study', name: 'Study group', path: '…/Shared/Study group', hidden: false, hl: {},
+      books: [], notes: [{ id: 'sn1', title: 'Shared questions', unit: 'Week 1', body: 'Who has the practice exam?', quotes: [] }], layout: null, panes: {}, focus: null, target: null },
+  };
+}
+let NB, curId, ui;
+function seed() {
+  uid = 0; NB = makeNotebooks(); curId = 'bio'; ui = { treeOpen: true, menu: false, manager: false, renaming: null, toast: null };
+  const b = NB.bio; const p1 = nid('p'), p2 = nid('p');
+  b.panes[p1] = { tabs: [bookTab('b1', 112, b)], active: null }; b.panes[p1].active = b.panes[p1].tabs[0].id;
+  b.panes[p2] = { tabs: [noteTab('n1')], active: null }; b.panes[p2].active = b.panes[p2].tabs[0].id;
+  b.layout = { t: 'split', dir: 'row', kids: [{ t: 'pane', id: p1 }, { t: 'pane', id: p2 }], sizes: [1, 1] }; b.focus = p1; b.target = p2;
+  const c = NB.chem; const q = nid('p'); c.panes[q] = { tabs: [noteTab('cn1')], active: null }; c.panes[q].active = c.panes[q].tabs[0].id; c.layout = { t: 'pane', id: q }; c.focus = q; c.target = q;
+}
+const nb = () => NB[curId];
+function bookTab(ref, page, n = nb()) { const copy = Object.values(n.panes).flatMap((p) => p.tabs).filter((t) => t.ref === ref).length + 1; return { id: nid('t'), kind: 'book', ref, page: page || 1, copy, thumbs: false, mode: 'pages', tool: 'select', color: 'yellow', sel: null }; }
+function noteTab(ref) { return { id: nid('t'), kind: 'note', ref, copy: 1 }; }
+const book = (id) => nb().books.find((b) => b.id === id), note = (id) => nb().notes.find((n) => n.id === id);
+const tabTitle = (t) => (t.kind === 'book' ? book(t.ref).title : note(t.ref).title) + (t.copy > 1 ? ` (${t.copy})` : '');
+
+/* layout helpers */
+function leaves(node, out = []) { if (!node) return out; if (node.t === 'pane') out.push(node.id); else node.kids.forEach((k) => leaves(k, out)); return out; }
+function removePane(node, id) {
+  if (node.t === 'pane') return node.id === id ? null : node;
+  const kept = node.kids.map((k, i) => [removePane(k, id), node.sizes[i]]).filter((x) => x[0]);
+  if (!kept.length) return null; if (kept.length === 1) return kept[0][0];
+  return { ...node, kids: kept.map((k) => k[0]), sizes: kept.map((k) => k[1]) };
+}
+function splitAt(node, id, dir, before, newId) {
+  if (node.t === 'pane') { if (node.id !== id) return node; const nl = { t: 'pane', id: newId }, me = node; return { t: 'split', dir, kids: before ? [nl, me] : [me, nl], sizes: [1, 1] }; }
+  const idx = node.kids.findIndex((k) => k.t === 'pane' && k.id === id);
+  if (idx >= 0 && node.dir === dir) { const kids = node.kids.slice(), sizes = node.sizes.slice(); const at = before ? idx : idx + 1; kids.splice(at, 0, { t: 'pane', id: newId }); sizes.splice(at, 0, node.sizes[idx]); return { ...node, kids, sizes }; }
+  return { ...node, kids: node.kids.map((k) => splitAt(k, id, dir, before, newId)) };
+}
+function fixFocus() { const n = nb(); const ls = leaves(n.layout); if (!ls.includes(n.focus)) n.focus = ls[0] || null; const notePanes = ls.filter((id) => activeTab(n.panes[id])?.kind === 'note'); if (!notePanes.includes(n.target)) n.target = notePanes[0] || null; }
+const activeTab = (p) => p && (p.tabs.find((t) => t.id === p.active) || p.tabs[0]);
+function dropPane(id) { const n = nb(); delete n.panes[id]; n.layout = n.layout ? removePane(n.layout, id) : null; fixFocus(); }
+function closeTab(paneId, tabId) { const p = nb().panes[paneId]; const i = p.tabs.findIndex((t) => t.id === tabId); p.tabs.splice(i, 1); if (!p.tabs.length) dropPane(paneId); else if (p.active === tabId) p.active = p.tabs[Math.min(i, p.tabs.length - 1)].id; fixFocus(); }
+function addTab(paneId, tab) { const p = nb().panes[paneId]; p.tabs.push(tab); p.active = tab.id; nb().focus = paneId; }
+function makeTab(item) { return item.kind === 'book' ? bookTab(item.ref, item.page) : noteTab(item.ref); }
+function newPaneWith(tab, near, zone) {
+  const n = nb(); const id = nid('p'); n.panes[id] = { tabs: [tab], active: tab.id };
+  if (!n.layout) n.layout = { t: 'pane', id };
+  else n.layout = splitAt(n.layout, near, zone === 'left' || zone === 'right' ? 'row' : 'col', zone === 'left' || zone === 'top', id);
+  n.focus = id; return id;
+}
+function toast(msg) { ui.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { ui.toast = null; render(); }, 2400); }
+
+/* render */
+function pdfBody(pid, t) {
+  const bk = book(t.ref), hl = nb().hl[bk.id] || (nb().hl[bk.id] = {}), txt = TEXT[bk.text];
+  const ch = [...bk.toc].reverse().find((e) => e[1] <= t.page);
+  const paras = [0, 1, 2].map((k) => { const key = `${t.page}:${k}`, s = txt[(t.page * 2 + k) % txt.length]; return `<p class="para ${t.sel === key ? 'sel' : ''}" data-c="${hl[key] || ''}" data-act="para" data-pane="${pid}" data-key="${key}">${esc(s)}</p>`; }).join('');
+  const rail = t.thumbs ? `<div class="thumbs"><div class="seg"><button aria-pressed="${t.mode === 'pages'}" data-act="mode" data-pane="${pid}" data-v="pages">Pages</button><button aria-pressed="${t.mode === 'toc'}" data-act="mode" data-pane="${pid}" data-v="toc">Contents</button></div>${t.mode === 'pages'
+    ? `<div class="tcol">${[t.page - 1, t.page, t.page + 1].filter((p) => p >= 1 && p <= bk.pages).map((p) => `<div class="th ${p === t.page ? 'cur' : ''}" data-act="go" data-pane="${pid}" data-v="${p}"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="n">${p}</span></div>`).join('')}</div>`
+    : `<div class="toc">${bk.toc.map((e) => `<button class="${e[2] === 2 ? 'd2' : ''} ${ch === e ? 'cur' : ''}" data-act="go" data-pane="${pid}" data-v="${e[1]}"><span>${esc(e[0])}</span><span class="mono">${e[1]}</span></button>`).join('')}</div>`}</div>` : '';
+  const tg = nb().target ? '' : '';
+  return `<div class="row44"><button class="btn icon" aria-pressed="${t.thumbs}" data-act="thumbs" data-pane="${pid}" title="Pages and contents">${I('panel')}</button><button class="btn icon" data-act="step" data-pane="${pid}" data-v="-1" aria-label="Previous page">${I('up')}</button><input class="pbox" id="pb-${pid}" value="${t.page}" data-pane="${pid}" aria-label="Page"><span class="mono" style="font-size:12px">/ ${bk.pages}</span><button class="btn icon" data-act="step" data-pane="${pid}" data-v="1" aria-label="Next page"><svg class="i" style="transform:rotate(180deg)"><use href="#up"/></svg></button><span class="pill">p. ${t.page - 8 > 0 ? t.page - 8 : t.page}</span><span class="sp"></span></div>
+  <div class="row44 r40"><button class="btn" aria-pressed="${t.tool === 'select'}" data-act="tool" data-pane="${pid}" data-v="select">Select</button><button class="btn" aria-pressed="${t.tool === 'hl'}" data-act="tool" data-pane="${pid}" data-v="hl">Highlight</button>${['yellow', 'teal', 'pink'].map((c) => `<button class="sw" style="background:var(--hl${c === 'yellow' ? '' : '-' + c})" aria-pressed="${t.tool === 'hl' && t.color === c}" aria-label="${c}" data-act="color" data-pane="${pid}" data-v="${c}"></button>`).join('')}<span class="sp"></span><button class="btn" data-act="clip" data-pane="${pid}">${I('clip')}Clip to note</button></div>
+  <div class="work ${t.tool === 'hl' ? 'hlmode' : ''}">${rail}<div class="pages"><div class="sheet"><h3>${esc(ch ? ch[0] : bk.title)}</h3>${paras}<span class="pn">${t.page}</span></div></div></div><div class="statusbar"><span>${esc(bk.title)}</span><span class="mono">100%</span></div>`;
+}
+function noteBody(pid, t) {
+  const n = note(t.ref), isT = nb().target === pid;
+  return `<div class="mini"><div class="rt"><b>Home</b><span>Insert</span><span>View</span>${isT ? `<span class="target"><span class="dotc"></span>Clips go here</span>` : `<button class="target off" data-act="target" data-pane="${pid}">Clip here</button>`}</div><div class="rb"><i></i><i></i><i class="f"></i><i></i><i></i><i></i><i></i></div></div>
+  <div class="work"><div class="pages"><div class="sheet letter"><h2>${esc(n.title)}</h2><div class="nbody" contenteditable="true" data-note="${n.id}">${esc(n.body)}</div>${n.quotes.map((q, i) => `<div class="quote" data-c="${q.c}" data-act="qgo" data-pane="${pid}" data-i="${i}"><span class="mono">p. ${q.page} · ${esc(book(q.book)?.title || '')}</span>${esc(q.text)}</div>`).join('')}</div></div></div><div class="statusbar"><span>${n.body.split(/\s+/).filter(Boolean).length} words</span><span class="mono">100%</span></div>`;
+}
+function paneHTML(pid) {
+  const n = nb(), p = n.panes[pid], at = activeTab(p);
+  return `<div class="pane ${n.focus === pid ? 'focus' : ''}" data-pane="${pid}"><div class="ptabs" data-strip="${pid}">${p.tabs.map((t) => `<div class="ptab ${t === at ? 'on' : ''}" data-tab="${t.id}" data-pane="${pid}">${I(t.kind)}<span>${esc(tabTitle(t))}</span><span class="x" data-act="xtab" data-pane="${pid}" data-tab="${t.id}" aria-label="Close tab">${I('x')}</span></div>`).join('')}<div class="pgrow"><button class="btn ghost icon" data-act="splitpane" data-pane="${pid}" title="Split: open this tab again on the right">${I('split')}</button><button class="btn ghost icon" data-act="xpane" data-pane="${pid}" title="Close pane">${I('x')}</button></div></div>${at.kind === 'book' ? pdfBody(pid, at) : noteBody(pid, at)}</div>`;
+}
+function nodeHTML(node, path = '') {
+  if (node.t === 'pane') return paneHTML(node.id);
+  const parts = node.kids.map((k, i) => `${i ? `<div class="rz" data-rz="${path}" data-i="${i - 1}"></div>` : ''}<div class="cell" style="flex:${node.sizes[i]} 1 0">${nodeHTML(k, path + '.' + i)}</div>`);
+  return `<div class="split ${node.dir}" data-path="${path}">${parts.join('')}</div>`;
+}
+function nodeAt(path) { let n = nb().layout; path.split('.').filter(Boolean).forEach((i) => { n = n.kids[+i]; }); return n; }
+function treeHTML() {
+  const n = nb(), open = (kind, ref) => Object.values(n.panes).some((p) => p.tabs.some((t) => t.kind === kind && t.ref === ref));
+  const units = [...new Set(n.notes.map((x) => x.unit))];
+  const menu = ui.menu ? `<div class="menu">${Object.values(NB).filter((x) => !x.hidden).map((x) => `<button class="${x.id === curId ? 'on' : ''}" data-act="nbopen" data-v="${x.id}"><span>${esc(x.name)}</span><small>${x.books.length} book${x.books.length === 1 ? '' : 's'} · ${x.notes.length} notes</small></button>`).join('')}<hr><button data-act="manager">Manage notebooks…</button></div>` : '';
+  return `<aside class="tree ${ui.treeOpen ? '' : 'off'}"><div class="top"><button class="switcher" data-act="menu"><span style="display:flex;align-items:center;gap:8px"><span class="swatch"></span>${esc(n.name)}</span>${I('chev')}</button>${menu}</div><div class="tlist">
+    ${n.books.length ? '<h4>Textbooks</h4>' : ''}${n.books.map((b) => `<div class="titem ${open('book', b.id) ? 'open' : ''}" data-drag="book:${b.id}" data-act="treeopen">${I('book')}${esc(b.title)}<small>${b.pages} p</small></div>`).join('')}
+    ${units.map((u) => `<h4>${esc(u)}</h4>${n.notes.filter((x) => x.unit === u).map((x) => `<div class="titem ${open('note', x.id) ? 'open' : ''}" data-drag="note:${x.id}" data-act="treeopen">${I('note')}${esc(x.title)}</div>`).join('')}`).join('')}</div></aside>`;
+}
+function managerHTML() {
+  const rows = Object.values(NB).filter((x) => !x.hidden).map((x) => `<div class="nbrow ${x.id === curId ? 'cur' : ''}"><span class="swatch"></span><div>${ui.renaming === x.id ? `<input id="rn" value="${esc(x.name)}" data-v="${x.id}" aria-label="Notebook name">` : `<div class="t">${esc(x.name)}</div>`}<div class="path">Folder: ${esc(x.path)}</div></div><div class="meta">${x.books.length} book${x.books.length === 1 ? '' : 's'} · ${x.notes.length} notes</div><div class="acts">${x.id === curId ? '<span class="meta">Open now</span>' : `<button class="btn" data-act="nbopen" data-v="${x.id}">Open</button>`}<button class="btn ghost" data-act="rename" data-v="${x.id}">${ui.renaming === x.id ? 'Save' : 'Rename'}</button>${x.id === curId ? '' : `<button class="btn ghost" data-act="nbremove" data-v="${x.id}">Remove</button>`}</div></div>`).join('');
+  return `<div class="scrim" data-act="scrim"><div class="modal" role="dialog" aria-label="Notebooks"><header>Notebooks<span class="sp"></span><button class="btn" data-act="mclose">Close</button></header>${rows}<footer><button class="btn pri" data-act="nbnew">${I('plus')}New notebook</button><span class="sp"></span><small>Remove only hides it from this list. The folder and its files stay.</small></footer></div></div>`;
+}
+function render() {
+  const n = nb(); fixFocus();
+  $('#app').innerHTML = treeHTML() + `<div class="tiles" id="tiles">${n.layout ? nodeHTML(n.layout) : `<div class="emptyws" data-empty="1"><div><h2>No panes open</h2><p>Drag a note or textbook here, or click one in the tree.</p></div></div>`}</div><aside class="railr">${I('panel')}<span>Highlights</span></aside><button class="btn ghost icon" style="position:absolute;left:${ui.treeOpen ? 216 : 6}px;bottom:8px;z-index:20;transition:left 200ms var(--ease-out)" data-act="tree" title="Show or hide the tree" aria-label="Show or hide the tree">${I('panel')}</button>${ui.manager ? managerHTML() : ''}${ui.toast ? `<div class="toast" role="status">${esc(ui.toast)}</div>` : ''}`;
+  $('#notes').innerHTML = NOTES;
+  const rn = $('#rn'); if (rn) { rn.focus(); rn.select(); }
+}
+const NOTES = [['How it works', ['Every pane has its own tabs. A tab is a note or a textbook, and the pane switches between the PDF header and the notes ribbon to match.', 'You can run with a single pane (close the others) or as many as fit. The same textbook can be open in several panes; each copy keeps its own page and zoom, while highlights belong to the book and show in every copy.']], ['How notes tie to the book', ['<span class="call">My call:</span> one note pane is the clip target (the yellow chip). Clip to note, and later Highlight quote and chapter tags, from any PDF pane go there. Click "Clip here" on another note pane to move it.', 'Clicking a quote in the note jumps the first pane showing that book to the quoted page.']], ['Notebooks', ['<span class="call">My call:</span> each notebook remembers its own panes and tabs. Switch with the dropdown or the manager and you get that notebook\'s layout back. Try Chemistry, then come back.', 'Remove only hides a notebook from the list. Rename asks first before touching the folder in the real app.']]].map(([h, items]) => `<section><h2>${h}</h2><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></section>`).join('');
+
+/* actions */
+function openItem(item, force) {
+  const n = nb(); const ls = leaves(n.layout);
+  if (!ls.length) { newPaneWith(makeTab(item), null, null); return; }
+  const pid = ls.includes(n.focus) ? n.focus : ls[0], p = n.panes[pid];
+  const have = p.tabs.find((t) => t.kind === item.kind && t.ref === item.ref);
+  if (have && !force) { p.active = have.id; n.focus = pid; return; }
+  addTab(pid, makeTab(item));
+}
+document.addEventListener('click', (e) => {
+  if (drag.justDragged) { drag.justDragged = false; return; }
+  const a = e.target.closest('[data-act]'); const n = nb();
+  const tabEl = e.target.closest('[data-tab]'); const paneEl = e.target.closest('[data-pane]');
+  let moved = false;
+  if (paneEl && n.panes[paneEl.dataset.pane] && !e.target.closest('[data-act="xpane"]') && n.focus !== paneEl.dataset.pane) { n.focus = paneEl.dataset.pane; moved = true; }
+  if (!a) {
+    if (tabEl && n.panes[tabEl.dataset.pane]) { n.panes[tabEl.dataset.pane].active = tabEl.dataset.tab; render(); return; }
+    if (ui.menu) { ui.menu = false; render(); return; }
+    if (moved) render();
+    return;
+  }
+  const act = a.dataset.act, pid = a.dataset.pane, p = pid && n.panes[pid], t = p && activeTab(p), v = a.dataset.v;
+  if (ui.menu && act !== 'menu' && act !== 'nbopen' && act !== 'manager') ui.menu = false;
+  switch (act) {
+    case 'menu': ui.menu = !ui.menu; break;
+    case 'manager': ui.menu = false; ui.manager = true; break;
+    case 'mclose': ui.manager = false; ui.renaming = null; break;
+    case 'scrim': if (e.target !== a) return; ui.manager = false; ui.renaming = null; break;
+    case 'tree': ui.treeOpen = !ui.treeOpen; break;
+    case 'nbopen': curId = v; ui.menu = false; ui.manager = false; break;
+    case 'nbnew': { const id = 'nb' + ++uid; NB[id] = { id, name: 'Notebook ' + Object.keys(NB).length, path: '…/School/New notebook', hidden: false, hl: {}, books: [], notes: [{ id: id + 'n', title: 'First note', unit: 'Notes', body: '', quotes: [] }], layout: null, panes: {}, focus: null, target: null }; ui.renaming = id; break; }
+    case 'rename': if (ui.renaming === v) { const inp = $('#rn'); if (inp && inp.value.trim()) NB[v].name = inp.value.trim(); ui.renaming = null; } else ui.renaming = v; break;
+    case 'nbremove': NB[v].hidden = true; break;
+    case 'treeopen': { const [kind, ref] = a.dataset.drag.split(':'); openItem({ kind, ref, page: 1 }, false); break; }
+    case 'xtab': closeTab(pid, a.dataset.tab); break;
+    case 'xpane': dropPane(pid); break;
+    case 'splitpane': { const nt = { ...t, id: nid('t'), copy: t.kind === 'book' ? Object.values(n.panes).flatMap((q) => q.tabs).filter((q) => q.ref === t.ref).length + 1 : 1 }; newPaneWith(nt, pid, 'right'); break; }
+    case 'thumbs': t.thumbs = !t.thumbs; break;
+    case 'mode': t.mode = v; break;
+    case 'go': t.page = +v; break;
+    case 'step': t.page = Math.max(1, Math.min(book(t.ref).pages, t.page + +v)); break;
+    case 'tool': t.tool = v; break;
+    case 'color': t.tool = 'hl'; t.color = v; break;
+    case 'para': { const key = a.dataset.key; t.sel = key; if (t.tool === 'hl') { const h = n.hl[t.ref] || (n.hl[t.ref] = {}); if (h[key] === t.color) delete h[key]; else h[key] = t.color; } break; }
+    case 'clip': {
+      if (!t.sel) { toast('Select or highlight a paragraph first.'); return; }
+      const tp = n.target && n.panes[n.target], nt = tp && activeTab(tp);
+      if (!nt || nt.kind !== 'note') { toast('No note pane is open to receive the clip. Drag a note in first.'); return; }
+      const [pg, k] = t.sel.split(':').map(Number), bk = book(t.ref), text = TEXT[bk.text][(pg * 2 + k) % TEXT[bk.text].length];
+      note(nt.ref).quotes.push({ book: bk.id, page: pg, text, c: (n.hl[bk.id] || {})[t.sel] || 'yellow' }); toast(`Clipped to “${note(nt.ref).title}”.`); return;
+    }
+    case 'target': n.target = pid; break;
+    case 'qgo': { const q = note(activeTab(p).ref).quotes[+a.dataset.i]; const hit = leaves(n.layout).map((id) => [id, activeTab(n.panes[id])]).find(([, x]) => x && x.kind === 'book' && x.ref === q.book) || leaves(n.layout).map((id) => [id, n.panes[id].tabs.find((x) => x.kind === 'book' && x.ref === q.book)]).find(([, x]) => x); if (hit) { hit[1].page = q.page; n.panes[hit[0]].active = hit[1].id; n.focus = hit[0]; } else { toast('That textbook is not open in any pane.'); return; } break; }
+  }
+  render();
+});
+document.addEventListener('change', (e) => { const pb = e.target.closest('.pbox'); if (pb) { const p = nb().panes[pb.dataset.pane], t = activeTab(p), v = parseInt(pb.value, 10), bk = book(t.ref); if (v >= 1 && v <= bk.pages) t.page = v; render(); } });
+document.addEventListener('keydown', (e) => { if (e.target.id === 'rn' && e.key === 'Enter') { const v = e.target.dataset.v; if (e.target.value.trim()) NB[v].name = e.target.value.trim(); ui.renaming = null; render(); } });
+document.addEventListener('input', (e) => { const nbEl = e.target.closest('[data-note]'); if (nbEl) { note(nbEl.dataset.note).body = nbEl.textContent; } });
+$('#reset').addEventListener('click', () => { seed(); render(); });
+
+/* drag: tree items and tabs, drop onto pane edges or tab strips */
+const drag = { on: false, started: false, item: null, src: null, ghost: null, zone: null, justDragged: false, x: 0, y: 0 };
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const rz = e.target.closest('.rz');
+  if (rz) { startResize(e, rz); return; }
+  if (e.target.closest('.x')) return;
+  const tr = e.target.closest('[data-drag]'), tb = e.target.closest('.ptab');
+  if (!tr && !tb) return;
+  drag.on = true; drag.started = false; drag.x = e.clientX; drag.y = e.clientY;
+  if (tr) { const [kind, ref] = tr.dataset.drag.split(':'); drag.item = { kind, ref, page: 1 }; drag.src = null; drag.label = tr.textContent.replace(/\d+ p$/, '').trim(); drag.icon = kind; }
+  else { const p = nb().panes[tb.dataset.pane], t = p.tabs.find((x) => x.id === tb.dataset.tab); drag.item = { kind: t.kind, ref: t.ref, page: t.page }; drag.src = { pane: tb.dataset.pane, tab: t.id }; drag.label = tabTitle(t); drag.icon = t.kind; }
+});
+function zoneFor(x, y) {
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  if (el.closest('.tree, .scrim, .railr')) return null;
+  const empty = el.closest('[data-empty]'); if (empty) return { empty: true, rect: empty.getBoundingClientRect() };
+  const paneEl = el.closest('.pane'); if (!paneEl) return null;
+  const r = paneEl.getBoundingClientRect(), id = paneEl.dataset.pane, fx = (x - r.left) / r.width, fy = (y - r.top - 32) / (r.height - 32);
+  const only = nb().panes[id].tabs.length === 1 && drag.src && drag.src.pane === id;
+  if (y - r.top < 32) return { id, zone: 'tab', rect: r, label: 'Add as a tab', box: [0, 0, r.width, 32] };
+  let zone = 'tab'; if (fx < 0.25) zone = 'left'; else if (fx > 0.75) zone = 'right'; else if (fy < 0.2) zone = 'top'; else if (fy > 0.8) zone = 'bottom';
+  if (only && zone !== 'tab') return null;
+  const box = { tab: [0, 32, r.width, r.height - 32], left: [0, 32, r.width / 2, r.height - 32], right: [r.width / 2, 32, r.width / 2, r.height - 32], top: [0, 32, r.width, (r.height - 32) / 2], bottom: [0, 32 + (r.height - 32) / 2, r.width, (r.height - 32) / 2] }[zone];
+  return { id, zone, rect: r, box, label: { tab: 'Add as a tab', left: 'Split left', right: 'Split right', top: 'Split above', bottom: 'Split below' }[zone] };
+}
+function showZone(z) {
+  document.querySelectorAll('.zone').forEach((d) => d.remove()); drag.zone = z; if (!z) return;
+  const d = document.createElement('div'); d.className = 'zone'; d.textContent = z.empty ? 'Open here' : z.label;
+  if (z.empty) { const host = $('[data-empty]'); host.style.position = 'relative'; Object.assign(d.style, { inset: '8px' }); host.appendChild(d); return; }
+  const host = $(`.pane[data-pane="${z.id}"]`); Object.assign(d.style, { left: z.box[0] + 'px', top: z.box[1] + 'px', width: z.box[2] + 'px', height: z.box[3] + 'px' }); host.appendChild(d);
+}
+document.addEventListener('pointermove', (e) => {
+  if (resize.on) { doResize(e); return; }
+  if (!drag.on) return;
+  if (!drag.started) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    drag.started = true; document.body.classList.add('dragging');
+    const g = document.createElement('div'); g.className = 'dghost'; g.innerHTML = `${I(drag.icon)}${esc(drag.label)}`; document.body.appendChild(g); drag.ghost = g;
+  }
+  drag.ghost.style.left = e.clientX + 12 + 'px'; drag.ghost.style.top = e.clientY + 8 + 'px';
+  const z = zoneFor(e.clientX, e.clientY);
+  if (!z || !drag.zone || z.id !== drag.zone.id || z.zone !== drag.zone.zone || z.empty !== drag.zone.empty) showZone(z);
+});
+document.addEventListener('pointerup', (e) => {
+  if (resize.on) { resize.on = false; document.body.classList.remove('dragging'); return; }
+  if (!drag.on) return;
+  const started = drag.started, z = drag.zone; drag.on = false; drag.started = false;
+  document.body.classList.remove('dragging'); drag.ghost && drag.ghost.remove(); drag.ghost = null; document.querySelectorAll('.zone').forEach((d) => d.remove()); drag.zone = null;
+  if (!started) return; drag.justDragged = true; setTimeout(() => { drag.justDragged = false; }, 0);
+  if (!z) return;
+  const n = nb(); let tab;
+  if (drag.src) {
+    const sp = n.panes[drag.src.pane]; const i = sp.tabs.findIndex((t) => t.id === drag.src.tab); tab = sp.tabs[i];
+    if (!z.empty && z.id === drag.src.pane && z.zone === 'tab') { render(); return; }
+    sp.tabs.splice(i, 1); if (sp.active === tab.id && sp.tabs.length) sp.active = sp.tabs[0].id;
+    if (z.empty) newPaneWith(tab, null, null); else if (z.zone === 'tab') addTab(z.id, tab); else newPaneWith(tab, z.id, z.zone);
+    if (!sp.tabs.length) dropPane(drag.src.pane);
+  } else {
+    tab = makeTab(drag.item);
+    if (z.empty) newPaneWith(tab, null, null);
+    else if (z.zone === 'tab') { const p = n.panes[z.id]; const have = tab.kind === 'note' && p.tabs.find((t) => t.kind === 'note' && t.ref === tab.ref); if (have) { p.active = have.id; n.focus = z.id; } else addTab(z.id, tab); }
+    else newPaneWith(tab, z.id, z.zone);
+  }
+  fixFocus(); render();
+});
+
+/* resize bars */
+const resize = { on: false };
+function startResize(e, rz) { const path = rz.dataset.rz, i = +rz.dataset.i, node = nodeAt(path), el = rz.parentElement; Object.assign(resize, { on: true, node, i, el, dir: node.dir, start: node.dir === 'row' ? e.clientX : e.clientY, s0: node.sizes[i], s1: node.sizes[i + 1] }); rz.classList.add('drag'); document.body.classList.add('dragging'); e.preventDefault(); }
+function doResize(e) {
+  const rect = resize.el.getBoundingClientRect(), total = resize.dir === 'row' ? rect.width : rect.height, sum = resize.node.sizes.reduce((a, b) => a + b, 0);
+  const d = ((resize.dir === 'row' ? e.clientX : e.clientY) - resize.start) / total * sum, pair = resize.s0 + resize.s1, min = pair * 0.12;
+  resize.node.sizes[resize.i] = Math.max(min, Math.min(pair - min, resize.s0 + d)); resize.node.sizes[resize.i + 1] = pair - resize.node.sizes[resize.i];
+  const cells = resize.el.querySelectorAll(':scope > .cell'); cells[resize.i].style.flex = `${resize.node.sizes[resize.i]} 1 0`; cells[resize.i + 1].style.flex = `${resize.node.sizes[resize.i + 1]} 1 0`;
+}
+seed(); render();
+</script>
