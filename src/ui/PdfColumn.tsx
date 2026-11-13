@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, TableOfContents } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, Search, TableOfContents } from "lucide-react";
 import { useState, type RefObject } from "react";
 import type { ContentsEntry } from "../core/toc";
 import { HL_COLORS, colorVar } from "../core/highlight";
@@ -8,6 +8,8 @@ import type { Highlight, HlColor } from "../core/types";
 import { usePaneShell } from "./panes/PaneShell";
 import { ZoomControl } from "./panes/ZoomControl";
 import { ContentsDrawer } from "./ContentsDrawer";
+import { FindBar } from "./FindBar";
+import type { SearchHit } from "../core/pdfSearch";
 import { Thumbnails } from "./Thumbnails";
 import { PdfPane, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
 
@@ -57,6 +59,10 @@ export function PdfColumn(p: Props) {
   const [zoomShown, setZoomShown] = useState(p.zoom > 0 ? p.zoom : 1);
   // The page box shows what is being typed; null means "follow the page being read".
   const [draft, setDraft] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  /** The live search, for marking matches on the pages. */
+  const [, setSearch] = useState<{ query: string; active: SearchHit | null } | undefined>(undefined);
+  const closeFind = () => { setFinding(false); setSearch(undefined); };
   const [thumbs, setThumbs] = useState(() => { try { return localStorage.getItem("pdfnotes.thumbs") === "on"; } catch { return false; } });
   const toggleThumbs = () => {
     setThumbs((on) => {
@@ -74,6 +80,7 @@ export function PdfColumn(p: Props) {
       <div className="strip">
         <span className="fname">{p.fileName}</span>
         <span className="spacer" />
+        <button className="btn ghost icon" aria-pressed={finding} aria-label="Search the textbook" title="Search the textbook" onClick={() => (finding ? closeFind() : setFinding(true))}><Search size={16} strokeWidth={2.2} /></button>
         <button className="btn tint" onClick={() => { if (!drawer) shell.closeFloating("tree"); setDrawer((o) => !o); }} aria-expanded={drawer}><TableOfContents size={15} strokeWidth={2.2} />Contents</button>
       </div>
       <div className="toolbar" role="toolbar" aria-label="PDF navigation">
@@ -106,6 +113,7 @@ export function PdfColumn(p: Props) {
         <button className="btn pri" onClick={p.onClip} disabled={!p.canClip} title={p.canClip ? undefined : "Select text in the PDF first"}><ClipboardPaste size={15} strokeWidth={2.2} />Clip to note</button>
       </div>
       <div className="pdf-main">
+        {finding && <FindBar pdf={p.pdf} onClose={closeFind} onGoto={p.onGoto} onChange={setSearch} />}
         {thumbs && <Thumbnails pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto} />}
       <PdfPane
         ref={p.paneRef}

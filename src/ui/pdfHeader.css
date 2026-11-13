@@ -23,3 +23,10 @@
 .thumb canvas { display: block; max-width: 100%; max-height: 100%; }
 .thumb[aria-current="true"] i { outline: 2px solid var(--accent); outline-offset: 1px; }
 .thumb[aria-current="true"] { color: var(--accent-ink); font-weight: 700; }
+
+/* Find bar: floats over the top right of the pages */
+.pdf-main { position: relative; }
+.findbar { position: absolute; z-index: 8; top: 8px; right: 22px; display: flex; align-items: center; gap: 4px; padding: 6px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(23,32,46,0.18); }
+.findbar .field { width: 180px; height: 28px; }
+.findbar .btn.icon { width: 28px; height: 28px; }
+.find-count { min-width: 56px; text-align: center; font-size: 11px; color: var(--ink-2); }
