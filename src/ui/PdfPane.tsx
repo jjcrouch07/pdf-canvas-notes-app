@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
-import { hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
+import { colorOf, hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
 import { clipRangeToPage } from "../core/selectionRange";
 import { PDF_ZOOM_MAX, PDF_ZOOM_MIN } from "../layout/constants";
 import { fitZoom } from "../layout/zoom";
@@ -331,7 +331,7 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
       <div className="hl-layer">
         {highlights.flatMap((h) =>
           h.rects.map((r, i) => (
-            <div key={`${h.id}-${i}`} data-hid={h.id} className="hl" style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }} />
+            <div key={`${h.id}-${i}`} data-hid={h.id} data-color={colorOf(h)} className="hl" style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }} />
           )),
         )}
       </div>

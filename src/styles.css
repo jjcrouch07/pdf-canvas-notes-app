@@ -84,6 +84,8 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .pdf-page canvas { display: block; }
 .hl-layer { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
 .hl { position: absolute; background: color-mix(in srgb, var(--hl) 55%, transparent); border-bottom: 2px solid var(--hl); border-radius: 2px; }
+.hl[data-color="teal"] { background: color-mix(in srgb, var(--hl-teal) 55%, transparent); border-bottom-color: var(--hl-teal); }
+.hl[data-color="pink"] { background: color-mix(in srgb, var(--hl-pink) 55%, transparent); border-bottom-color: var(--hl-pink); }
 .hl.flash { animation: flash 1.2s var(--ease-out); }
 .textLayer { z-index: 1; }
 .swatches { display: flex; gap: 6px; }

@@ -16,7 +16,7 @@ import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOn
 import { loadOpenState, loadRecent, rememberOpenState, touchRecent, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain, taggedEntryIds } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
-import type { Highlight, NotebookData, Textbook } from "../core/types";
+import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import { LibraryPane } from "./LibraryPane";
@@ -422,10 +422,10 @@ export default function App() {
     window.setTimeout(() => setFlashHighlightId((f) => (f === id ? null : f)), 1300);
   };
 
-  const addHighlight = (sel: PdfSelection): Highlight | null => {
+  const addHighlight = (sel: PdfSelection, color: HlColor = "yellow"): Highlight | null => {
     const bookId = activeBookRef.current;
     if (!bookId) return null;
-    const h: Highlight = { id: newId(), bookId, page: sel.page, text: sel.text, rects: sel.rects, created: Date.now() };
+    const h: Highlight = { id: newId(), bookId, page: sel.page, text: sel.text, rects: sel.rects, created: Date.now(), color };
     update((d) => ({ ...d, highlights: [...d.highlights, h] }), { ann: true });
     setSelection(null);
     window.getSelection()?.removeAllRanges();
