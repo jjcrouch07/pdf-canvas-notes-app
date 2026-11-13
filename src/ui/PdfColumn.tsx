@@ -61,7 +61,7 @@ export function PdfColumn(p: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
   /** The live search, for marking matches on the pages. */
-  const [, setSearch] = useState<{ query: string; active: SearchHit | null } | undefined>(undefined);
+  const [search, setSearch] = useState<{ query: string; active: SearchHit | null } | undefined>(undefined);
   const closeFind = () => { setFinding(false); setSearch(undefined); };
   const [thumbs, setThumbs] = useState(() => { try { return localStorage.getItem("pdfnotes.thumbs") === "on"; } catch { return false; } });
   const toggleThumbs = () => {
@@ -113,7 +113,7 @@ export function PdfColumn(p: Props) {
         <button className="btn pri" onClick={p.onClip} disabled={!p.canClip} title={p.canClip ? undefined : "Select text in the PDF first"}><ClipboardPaste size={15} strokeWidth={2.2} />Clip to note</button>
       </div>
       <div className="pdf-main">
-        {finding && <FindBar pdf={p.pdf} onClose={closeFind} onGoto={p.onGoto} onChange={setSearch} />}
+        {finding && <FindBar pdf={p.pdf} onClose={closeFind} onGoto={(pg) => { if (pg !== p.currentPage) p.onGoto(pg); }} onChange={setSearch} />}
         {thumbs && <Thumbnails pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto} />}
       <PdfPane
         ref={p.paneRef}
@@ -123,6 +123,7 @@ export function PdfColumn(p: Props) {
         onZoomCommit={p.onZoomCommit}
         onZoomShown={setZoomShown}
         initialPage={p.initialPage}
+        search={search}
         onSelect={p.onSelect}
         onPageClick={p.onPageClick}
         onHighlightClick={p.onHighlightClick}
