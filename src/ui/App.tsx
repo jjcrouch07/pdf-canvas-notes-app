@@ -208,7 +208,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.(".popover, .toolbar")) setSelection(null); };
+    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.(".popover, .toolbar, .ribbon, .rtabs")) setSelection(null); };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelection(null); };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
@@ -441,6 +441,17 @@ export default function App() {
     if (h) notesRef.current?.insertQuote(h);
   };
 
+  /** Ribbon: tag the note with the chapter the PDF is on (the same chapter the "Tag here" toast uses). */
+  const insertChapterTag = () => {
+    const b = dataRef.current.books.find((x) => x.id === activeBookRef.current);
+    if (!b) return say("Open a textbook first.");
+    if (activePageRef.current === null) return needNote();
+    const chain = entryChain(entriesRef.current, currentPageRef.current);
+    const top = chain[chain.length - 1];
+    if (!top) return say("No contents entry covers this page, so there is nothing to tag.");
+    notesRef.current?.insertTag({ bookId: b.id, entryId: top.id, title: top.title, page: top.page });
+  };
+
   const addToNote = (h: Highlight) => {
     if (activePageRef.current === null) return needNote();
     notesRef.current?.insertQuote(h);
@@ -660,6 +671,9 @@ export default function App() {
                 onNew={newNote}
                 onJump={(id) => { const h = dataRef.current.highlights.find((x) => x.id === id); if (h) void goToHighlightPage(h); }}
                 onTagJump={(t) => void jumpToTag(t)}
+                onInsertTag={insertChapterTag}
+                onInsertQuote={() => clipToNote(selection)}
+                canQuote={!!selection}
                 onChange={(doc) => { if (activePageRef.current) { live.current = { pageId: activePageRef.current, doc }; scheduleSave(); } }}
               />
           </div>
