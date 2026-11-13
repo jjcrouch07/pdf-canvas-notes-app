@@ -1,0 +1,15 @@
+/* PDF header (docs/prototypes/pane-headers.html): every row is 44px, every control 30px, 10px side padding, 6px gap, one centre line. */
+.pdf-col .toolbar, .pdf-col .tb2 { height: 44px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); overflow: hidden; }
+.pdf-col .toolbar { border-top: 0; }
+.pdf-col .strip .btn, .pdf-col .toolbar .btn, .pdf-col .tb2 .btn, .pdf-col .toolbar .field { height: 30px; }
+.pdf-col .btn.icon { width: 30px; }
+.pdf-col .sep { height: 20px; margin: 0 2px; }
+.pageno { display: inline-flex; align-items: center; gap: 4px; }
+.pageno input { width: 50px; text-align: center; font: 12px var(--font-mono); padding: 0 4px; }
+.pageno .of { font: 12px var(--font-mono); color: var(--ink-2); }
+.printed { font: 700 11px var(--font-mono); color: var(--accent-ink); padding: 0 8px; height: 22px; display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: 99px; background: var(--accent-tint); white-space: nowrap; }
+.tool-seg { display: inline-flex; gap: 2px; }
+.pdf-col .swatches { align-items: center; gap: 6px; }
+.sw { width: 22px; height: 22px; border-radius: 4px; border: 0; padding: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px transparent; transition: transform 140ms var(--ease-out); }
+.sw:active { transform: scale(0.94); }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }

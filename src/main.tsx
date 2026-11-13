@@ -8,6 +8,7 @@ import App from "./ui/App";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import "./styles.css";
 import "./ui/ribbon/ribbon.css";
+import "./ui/pdfHeader.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

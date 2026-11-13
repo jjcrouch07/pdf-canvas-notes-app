@@ -92,6 +92,12 @@ export default function App() {
   activeBookRef.current = activeBookId;
   const activePageRef = useRef(activePageId);
   activePageRef.current = activePageId;
+  const [pdfTool, setPdfTool] = useState<"select" | "highlight">("select");
+  const [hlColor, setHlColor] = useState<HlColor>("yellow");
+  const pdfToolRef = useRef(pdfTool);
+  pdfToolRef.current = pdfTool;
+  const hlColorRef = useRef(hlColor);
+  hlColorRef.current = hlColor;
   const travelRef = useRef(travel);
   travelRef.current = travel;
   const currentPageRef = useRef(currentPage);
@@ -208,7 +214,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.(".popover, .toolbar, .ribbon, .rtabs")) setSelection(null); };
+    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.(".popover, .toolbar, .tb2, .ribbon, .rtabs")) setSelection(null); };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelection(null); };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
@@ -422,7 +428,7 @@ export default function App() {
     window.setTimeout(() => setFlashHighlightId((f) => (f === id ? null : f)), 1300);
   };
 
-  const addHighlight = (sel: PdfSelection, color: HlColor = "yellow"): Highlight | null => {
+  const addHighlight = (sel: PdfSelection, color: HlColor = hlColorRef.current): Highlight | null => {
     const bookId = activeBookRef.current;
     if (!bookId) return null;
     const h: Highlight = { id: newId(), bookId, page: sel.page, text: sel.text, rects: sel.rects, created: Date.now(), color };
@@ -552,7 +558,13 @@ export default function App() {
     return at >= 0 ? at + 1 : printed;
   };
 
-  const stableSelect = useCallback((s: PdfSelection | null) => setSelection(s), []);
+  const addHighlightRef = useRef(addHighlight);
+  addHighlightRef.current = addHighlight;
+  // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
+  const stableSelect = useCallback((s: PdfSelection | null) => {
+    if (s && pdfToolRef.current === "highlight") addHighlightRef.current(s);
+    else setSelection(s);
+  }, []);
   const stableHighlightClick = useCallback((id: string) => { void jumpToNotes(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const stablePageClick = useCallback((page: number) => { void onPageClick(page); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const getBook = useCallback(() => {
@@ -631,6 +643,11 @@ export default function App() {
               paneRef={pdfRef}
               zoom={layout.zoomPdf}
               onZoomCommit={(z) => commitZoom({ zoomPdf: z })}
+              tool={pdfTool}
+              color={hlColor}
+              onTool={setPdfTool}
+              onColor={setHlColor}
+              onGoto={(pg) => pdfRef.current?.toPage(pg)}
               onSelect={stableSelect}
               onPageClick={stablePageClick}
               onHighlightClick={stableHighlightClick}
