@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
+import { ClickGuard } from "../core/clickGuard";
 import { colorOf, hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
 import type { SearchHit } from "../core/pdfSearch";
 import { locateMatches } from "../core/searchMarks";
@@ -197,6 +198,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
     for (const h of highlights) m.set(h.page, [...(m.get(h.page) ?? []), h]);
     return m;
   }, [highlights]);
+  const clickGuard = useRef(new ClickGuard());
   const latest = useRef({ highlights, onSelect, onPageClick, onHighlightClick });
   latest.current = { highlights, onSelect, onPageClick, onHighlightClick };
 
@@ -220,13 +222,17 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
       const rects = rectsFromClientRects(found.rects, found.box);
       if (rects.length === 0) return latest.current.onSelect(null);
       const last = found.rects[found.rects.length - 1];
+      clickGuard.current.selected();
       latest.current.onSelect({ page: found.page, text, rects, anchor: { x: last.left, y: last.top + last.height } });
     };
+    const onMouseDown = () => clickGuard.current.pressed();
+    document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("mouseup", onMouseUp);
-    return () => document.removeEventListener("mouseup", onMouseUp);
+    return () => { document.removeEventListener("mousedown", onMouseDown); document.removeEventListener("mouseup", onMouseUp); };
   }, []);
 
   const onPageClickInner = useCallback((e: MouseEvent<HTMLDivElement>, page: number) => {
+    if (clickGuard.current.consume()) return; // the click that ends a drag-select, already handled
     if (!window.getSelection()?.isCollapsed) return; // the end of a drag-select, not a click
     const b = e.currentTarget.getBoundingClientRect();
     const p = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height };

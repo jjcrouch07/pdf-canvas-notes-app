@@ -3,13 +3,13 @@ import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, 
 import { useState, type RefObject } from "react";
 import type { ContentsEntry } from "../core/toc";
 import { HL_COLORS, colorVar } from "../core/highlight";
-import { parsePageInput } from "../core/pageInput";
 import type { Highlight, HlColor } from "../core/types";
 import { usePaneShell } from "./panes/PaneShell";
 import { ZoomControl } from "./panes/ZoomControl";
 import { ContentsDrawer } from "./ContentsDrawer";
 import { FindBar } from "./FindBar";
 import type { SearchHit } from "../core/pdfSearch";
+import { PageBox } from "./PageBox";
 import { Thumbnails } from "./Thumbnails";
 import { PdfPane, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
 
@@ -57,8 +57,6 @@ export function PdfColumn(p: Props) {
   const shell = usePaneShell();
   const [drawer, setDrawer] = useState(false);
   const [zoomShown, setZoomShown] = useState(p.zoom > 0 ? p.zoom : 1);
-  // The page box shows what is being typed; null means "follow the page being read".
-  const [draft, setDraft] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
   /** The live search, for marking matches on the pages. */
   const [search, setSearch] = useState<{ query: string; active: SearchHit | null } | undefined>(undefined);
@@ -69,11 +67,6 @@ export function PdfColumn(p: Props) {
       try { localStorage.setItem("pdfnotes.thumbs", on ? "off" : "on"); } catch { /* storage unavailable: the choice just lasts this session */ }
       return !on;
     });
-  };
-  const commitPage = () => {
-    const n = parsePageInput(draft ?? "", p.pdf.numPages);
-    setDraft(null);
-    if (n !== null && n !== p.currentPage) p.onGoto(n);
   };
   return (
     <section className="col pdf-col" aria-label="Textbook">
@@ -87,12 +80,7 @@ export function PdfColumn(p: Props) {
         <button className="btn ghost icon" aria-pressed={thumbs} aria-label="Page thumbnails" title="Page thumbnails" onClick={toggleThumbs}><PanelLeft size={16} strokeWidth={2.2} /></button>
         <span className="sep" />
         <button className="btn icon" onClick={() => p.onStep(-1)} aria-label="Previous page" disabled={p.currentPage <= 1}><ChevronLeft size={16} strokeWidth={2} /></button>
-        <span className="pageno">
-          <input className="field" aria-label="File page" inputMode="numeric" value={draft ?? String(p.currentPage)}
-            onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.currentTarget.select()}
-            onBlur={commitPage} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); } }} />
-          <span className="of">/ {p.pdf.numPages}</span>
-        </span>
+        <PageBox current={p.currentPage} total={p.pdf.numPages} onGoto={p.onGoto} />
         <button className="btn icon" onClick={() => p.onStep(1)} aria-label="Next page" disabled={p.currentPage >= p.pdf.numPages}><ChevronRight size={16} strokeWidth={2} /></button>
         <span className="printed" title="The page number printed on the page">p. {p.labelOf(p.currentPage)}</span>
         <span className="spacer" />
@@ -106,7 +94,7 @@ export function PdfColumn(p: Props) {
         <span className="sep" />
         <span className="swatches" role="group" aria-label="Highlight colour">
           {HL_COLORS.map((c) => (
-            <button key={c} className="sw" aria-label={`${c[0].toUpperCase()}${c.slice(1)} highlight`} aria-pressed={p.color === c} style={{ background: colorVar(c) }} onClick={() => { p.onColor(c); p.onTool("highlight"); }} />
+            <button key={c} className="sw" aria-label={`${c[0].toUpperCase()}${c.slice(1)} highlight`} aria-pressed={p.color === c} style={{ background: colorVar(c) }} onClick={() => p.onColor(c)} />
           ))}
         </span>
         <span className="spacer" />

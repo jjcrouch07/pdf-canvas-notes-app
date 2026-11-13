@@ -60,7 +60,7 @@ export function Ruler({ zoom, viewPx, indent, tabStops, disabled, onIndent, onAd
 
   return (
     <div className="ruler" aria-label="Ruler">
-      <div className="r" ref={track} style={{ left, width: widthPx }} onPointerDown={addTab}>
+      <div className="r" ref={track} style={{ left, width: widthPx }} onPointerDown={addTab} onMouseDown={(e) => e.preventDefault()}>
         {ticks.map((t) => (
           <span key={t.x} className={"tick" + (t.major ? " major" : "")} style={{ left: t.x }} aria-hidden>
             {t.label !== undefined && <span className="num">{t.label}</span>}

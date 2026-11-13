@@ -8,7 +8,7 @@
 .grp { display: flex; flex-direction: column; justify-content: space-between; padding: 0 8px; border-right: 1px solid var(--line-soft); flex: none; gap: 2px; }
 .grp:last-child { border-right: 0; }
 .grp .rows { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex: 1; }
-.grp .row { display: flex; align-items: center; gap: 2px; }
+.grp .rrow { display: flex; align-items: center; gap: 2px; }
 .grp .gl { text-align: center; font-size: 10.5px; color: var(--ink-2); line-height: 1.2; }
 .ribbon .btn.ghost.icon { height: 28px; width: 28px; }
 .ribbon select.field { height: 28px; }
@@ -17,7 +17,7 @@
 .swbtn .bar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 1px; }
 .bigbtn { height: 54px !important; flex-direction: column; gap: 3px !important; padding: 0 10px; font-size: 11px !important; }
 .color-menu { position: relative; display: inline-flex; }
-.color-pop { position: absolute; z-index: 40; top: 32px; left: 0; display: flex; align-items: center; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(23,32,46,0.18); }
+.color-pop { position: fixed; z-index: 60; display: flex; align-items: center; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(23,32,46,0.18); }
 .color-swatch { width: 22px; height: 22px; border-radius: 4px; border: 0; padding: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line-strong); }
 .color-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 

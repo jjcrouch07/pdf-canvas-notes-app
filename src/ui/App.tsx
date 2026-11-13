@@ -6,6 +6,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "../core/highlight";
+import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
   addManualEntry, addPage, addSection, addTextbook, applyAutoTitle, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
@@ -558,11 +559,16 @@ export default function App() {
     return at >= 0 ? at + 1 : printed;
   };
 
+  const applyToolChange = (r: { state: { tool: "select" | "highlight"; color: HlColor }; dropSelection: boolean }) => {
+    setPdfTool(r.state.tool);
+    setHlColor(r.state.color);
+    if (r.dropSelection) { setSelection(null); window.getSelection()?.removeAllRanges(); }
+  };
   const addHighlightRef = useRef(addHighlight);
   addHighlightRef.current = addHighlight;
   // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
   const stableSelect = useCallback((s: PdfSelection | null) => {
-    if (s && pdfToolRef.current === "highlight") addHighlightRef.current(s);
+    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current(s);
     else setSelection(s);
   }, []);
   const stableHighlightClick = useCallback((id: string) => { void jumpToNotes(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -645,8 +651,8 @@ export default function App() {
               onZoomCommit={(z) => commitZoom({ zoomPdf: z })}
               tool={pdfTool}
               color={hlColor}
-              onTool={setPdfTool}
-              onColor={setHlColor}
+              onTool={(t) => applyToolChange(chooseTool({ tool: pdfTool, color: hlColor }, t))}
+              onColor={(c) => applyToolChange(chooseColor({ tool: pdfTool, color: hlColor }, c))}
               onGoto={(pg) => pdfRef.current?.toPage(pg)}
               onSelect={stableSelect}
               onPageClick={stablePageClick}

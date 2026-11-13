@@ -71,13 +71,13 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
 
       {tab === "home" && (
         <div className="ribbon" role="toolbar" aria-label="Home">
-          <div className="grp"><div className="rows"><div className="row">
+          <div className="grp"><div className="rows"><div className="rrow">
             {btn("Undo", ic(Undo2), run((c) => c.undo().run()), undefined, off || !state?.canUndo)}
             {btn("Redo", ic(Redo2), run((c) => c.redo().run()), undefined, off || !state?.canRedo)}
           </div></div><div className="gl">Undo</div></div>
 
           <div className="grp"><div className="rows">
-            <div className="row" style={{ gap: 4 }}>
+            <div className="rrow" style={{ gap: 4 }}>
               <select className="field" aria-label="Font" style={{ width: 150 }} value={FAMILIES.includes(font) ? font : DEFAULT_FAMILY} disabled={off}
                 onChange={(e) => { const v = e.target.value; if (editor) (v === DEFAULT_FAMILY ? editor.chain().focus().unsetFontFamily() : editor.chain().focus().setFontFamily(v)).run(); }}>
                 {FAMILIES.map((f) => <option key={f}>{f}</option>)}
@@ -87,7 +87,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
                 {SIZES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
-            <div className="row">
+            <div className="rrow">
               {btn("Bold", ic(Bold), run((c) => c.toggleBold().run()), state?.bold)}
               {btn("Italic", ic(Italic), run((c) => c.toggleItalic().run()), state?.italic)}
               {btn("Underline", ic(Underline), run((c) => c.toggleUnderline().run()), state?.underline)}
@@ -101,13 +101,13 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
           </div><div className="gl">Font</div></div>
 
           <div className="grp"><div className="rows">
-            <div className="row">
+            <div className="rrow">
               {btn("Bullets", ic(List), run((c) => c.toggleBulletList().run()), state?.bullets)}
               {btn("Numbering", ic(ListOrdered), run((c) => c.toggleOrderedList().run()), state?.numbers)}
               {btn("Decrease indent", ic(IndentDecrease), run((c) => c.indentLess().run()))}
               {btn("Increase indent", ic(IndentIncrease), run((c) => c.indentMore().run()))}
             </div>
-            <div className="row">
+            <div className="rrow">
               {btn("Align left", ic(AlignLeft), run((c) => c.setTextAlign("left").run()), state?.align === "left")}
               {btn("Centre", ic(AlignCenter), run((c) => c.setTextAlign("center").run()), state?.align === "center")}
               {btn("Align right", ic(AlignRight), run((c) => c.setTextAlign("right").run()), state?.align === "right")}
@@ -118,22 +118,22 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
 
       {tab === "insert" && (
         <div className="ribbon" role="toolbar" aria-label="Insert">
-          <div className="grp"><div className="rows"><div className="row">
+          <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table size={20} strokeWidth={2.2} />Table</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.setHorizontalRule().run())}><Minus size={20} strokeWidth={2.2} />Divider</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={() => setLinkOpen(true)}><Link size={20} strokeWidth={2.2} />Link</button>
           </div></div><div className="gl">Insert</div></div>
-          <div className="grp"><div className="rows"><div className="row">
+          <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
           </div></div><div className="gl">Textbook</div></div>
           {state?.inTable && (
             <div className="grp"><div className="rows">
-              <div className="row">
+              <div className="rrow">
                 <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.addRowAfter().run())}>Add row</button>
                 <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.addColumnAfter().run())}>Add column</button>
               </div>
-              <div className="row">
+              <div className="rrow">
                 <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteRow().run())}>Delete row</button>
                 <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteColumn().run())}>Delete column</button>
                 <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteTable().run())}>Delete table</button>
@@ -145,10 +145,10 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
 
       {tab === "view" && (
         <div className="ribbon" role="toolbar" aria-label="View">
-          <div className="grp"><div className="rows"><div className="row">
+          <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" aria-pressed={ruler} onClick={() => onRuler(!ruler)}>{icon(<Ruler size={20} strokeWidth={2.2} />)}Ruler</button>
           </div></div><div className="gl">Show</div></div>
-          <div className="grp"><div className="rows"><div className="row">
+          <div className="grp"><div className="rows"><div className="rrow">
             {[0.8, 1, 1.25].map((z) => <button key={z} type="button" className="btn ghost" onClick={() => onZoomPreset(z)}>{Math.round(z * 100)}%</button>)}
           </div></div><div className="gl">Notes zoom</div></div>
         </div>
