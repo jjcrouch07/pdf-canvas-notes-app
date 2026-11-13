@@ -20,3 +20,16 @@
 .color-pop { position: absolute; z-index: 40; top: 32px; left: 0; display: flex; align-items: center; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(23,32,46,0.18); }
 .color-swatch { width: 22px; height: 22px; border-radius: 4px; border: 0; padding: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line-strong); }
 .color-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+
+/* Ruler */
+.ruler { height: 24px; flex: none; background: var(--chrome); border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
+.ruler .r { position: absolute; top: 0; bottom: 0; background: var(--surface); cursor: copy; }
+.ruler .tick { position: absolute; bottom: 0; width: 1px; height: 4px; background: var(--ink-2); opacity: 0.65; pointer-events: none; }
+.ruler .tick.major { height: 8px; }
+.ruler .num { position: absolute; bottom: 9px; left: 0; transform: translateX(-50%); font: 9px var(--font-mono); color: var(--ink-2); }
+.ruler .ind { position: absolute; width: 0; height: 0; margin-left: -5px; border-inline: 5px solid transparent; cursor: ew-resize; touch-action: none; }
+.ruler .ind.top { top: 0; border-top: 7px solid var(--accent); }
+.ruler .ind.bot { bottom: 0; border-bottom: 7px solid var(--accent); }
+.ruler .mk { position: absolute; bottom: 0; width: 10px; height: 11px; margin-left: -5px; cursor: grab; touch-action: none; }
+.ruler .mk::before { content: ""; position: absolute; left: 4px; bottom: 0; width: 2px; height: 10px; background: var(--accent); }
+.ruler .mk::after { content: ""; position: absolute; left: 4px; bottom: 0; width: 6px; height: 2px; background: var(--accent); }

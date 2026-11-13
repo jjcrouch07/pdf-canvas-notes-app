@@ -12,6 +12,7 @@ import { replaceDocument } from "../editor/replaceDocument";
 import { toolbarState } from "../editor/toolbarState";
 import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
 import { NotesRibbon } from "./ribbon/NotesRibbon";
+import { Ruler } from "./ribbon/Ruler";
 
 export interface NotesHandle {
   insertQuote(h: Highlight): boolean;
@@ -47,6 +48,7 @@ interface Props {
   ref?: Ref<NotesHandle>;
 }
 
+const NO_STOPS: number[] = [];
 const EMPTY: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 export function NotesPane(props: Props) {
@@ -131,6 +133,16 @@ export function NotesPane(props: Props) {
   // Zoom scales the note page only (not the tabs, toolbar or status bar). The editor reflows at the live zoom.
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
+  const [viewPx, setViewPx] = useState(0);
+  useEffect(() => {
+    const el = workEl.current;
+    if (!el) return;
+    const measure = () => setViewPx(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [props.activeId]);
   const zoomApi = useZoom({
     key: "zoomNotes",
     committed: props.zoom,
@@ -164,6 +176,12 @@ export function NotesPane(props: Props) {
       </div>
       <NotesRibbon editor={editor} state={ui} disabled={props.activeId === null} ruler={ruler} onRuler={setRulerOn} onZoomPreset={(z) => zoomApi.to(z)}
         onInsertTag={props.onInsertTag} onInsertQuote={props.onInsertQuote} canQuote={props.canQuote} />
+      {ruler && props.activeId !== null && (
+        <Ruler zoom={zoomApi.shown} viewPx={viewPx} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} disabled={!editor}
+          onIndent={(l) => editor?.chain().focus().setIndent(l).run()}
+          onAddTab={(px) => editor?.chain().focus().addTabStop(px).run()}
+          onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()} />
+      )}
       <div className="notes-work" ref={workEl}>
         {props.activeId === null ? (
           <div className="welcome"><h2>No note open</h2><p>Pick a note in the tree, or start a new one.</p><button className="btn pri" style={{ justifySelf: "center" }} onClick={props.onNew} disabled={props.busy}>New note</button></div>

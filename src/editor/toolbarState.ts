@@ -5,7 +5,7 @@ export interface ToolbarState {
   style: "h1" | "h2" | "h3" | "p"; words: number;
   align: "left" | "center" | "right";
   fontFamily: string | null; fontSize: number | null; color: string | null;
-  indent: number; inTable: boolean; canUndo: boolean; canRedo: boolean;
+  indent: number; tabStops: number[]; inTable: boolean; canUndo: boolean; canRedo: boolean;
 }
 
 /**
@@ -27,6 +27,7 @@ export function toolbarState(editor: Editor | null): ToolbarState {
     fontSize: Number.isFinite(size) ? size : null,
     color: (text.color as string | undefined) ?? null,
     indent: Number(e?.state.selection.$from.parent.attrs.indent ?? 0) || 0,
+    tabStops: (e?.state.selection.$from.parent.attrs.tabStops as number[] | undefined) ?? [],
     inTable: !!e?.isActive("table"),
     canUndo: !!e?.can().undo(), canRedo: !!e?.can().redo(),
   };

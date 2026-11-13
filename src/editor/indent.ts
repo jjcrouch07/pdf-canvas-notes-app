@@ -9,6 +9,7 @@ declare module "@tiptap/core" {
     indent: {
       indentMore: () => ReturnType;
       indentLess: () => ReturnType;
+      setIndent: (level: number) => ReturnType;
     };
   }
 }
@@ -44,6 +45,14 @@ export const Indent = Extension.create({
       if (dispatch && tr.docChanged) dispatch(tr);
       return true;
     };
-    return { indentMore: shift(1), indentLess: shift(-1) };
+    const setIndent = (level: number) => ({ state, tr, dispatch }: CommandProps) => {
+      const next = clamp(Number.isFinite(level) ? level : 0);
+      state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+        if ((node.type.name === "paragraph" || node.type.name === "heading") && node.attrs.indent !== next) tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent: next });
+      });
+      if (dispatch && tr.docChanged) dispatch(tr);
+      return true;
+    };
+    return { indentMore: shift(1), indentLess: shift(-1), setIndent };
   },
 });
