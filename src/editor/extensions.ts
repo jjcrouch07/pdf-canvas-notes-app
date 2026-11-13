@@ -1,7 +1,12 @@
 import type { Extensions } from "@tiptap/core";
+import Highlight from "@tiptap/extension-highlight";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import TextAlign from "@tiptap/extension-text-align";
+import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
 import { ChapterMention, type ChapterMentionOptions } from "./chapterMention";
 import { ChapterTag, type ChapterTagOptions } from "./chapterTag";
+import { Indent } from "./indent";
 import { HighlightQuote, type HighlightQuoteOptions } from "./highlightQuote";
 import { StyledOrderedList } from "./orderedListStyle";
 
@@ -12,7 +17,12 @@ export function noteExtensions(
   mention?: Partial<ChapterMentionOptions>,
 ): Extensions {
   const exts: Extensions = [
-    StarterKit.configure({ orderedList: false }),
+    StarterKit.configure({ orderedList: false, link: { openOnClick: false } }),
+    TextStyle, Color, FontFamily, FontSize,
+    Highlight.configure({ multicolor: true }),
+    TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
+    Indent,
+    Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
     StyledOrderedList,
     HighlightQuote.configure(quote ?? {}),
     ChapterTag.configure(tag ?? {}),

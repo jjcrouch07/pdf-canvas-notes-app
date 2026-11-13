@@ -11,6 +11,14 @@ describe("toolbarState", () => {
     expect(toolbarState(e)).toMatchObject({ bold: false, style: "p", words: 2 });
     e.destroy();
   });
+  it("reads strikethrough and undo state", () => {
+    const e = make();
+    expect(toolbarState(e)).toMatchObject({ strike: false, canUndo: false, canRedo: false });
+    e.commands.selectAll();
+    e.commands.toggleStrike();
+    expect(toolbarState(e)).toMatchObject({ strike: true, canUndo: true });
+    e.destroy();
+  });
   it("treats a missing editor as empty", () => {
     expect(toolbarState(null)).toMatchObject({ style: "p", words: 0 });
   });
