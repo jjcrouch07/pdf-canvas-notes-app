@@ -140,10 +140,10 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .lib-tabs button[aria-selected="true"] { color: var(--accent-ink); font-weight: 700; border-bottom-color: var(--accent); }
 .lib-scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .lib-group { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); padding: 6px 2px 0; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; cursor: grab; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--card-hl, var(--hl)); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; cursor: grab; }
 .card.flash { animation: flash 1.2s var(--ease-out); }
 .card .meta { display: flex; align-items: center; gap: 8px; font: 11px var(--font-mono); color: var(--ink-2); }
-.card .chip { width: 10px; height: 10px; border-radius: 3px; background: var(--hl); display: inline-block; }
+.card .chip { width: 10px; height: 10px; border-radius: 3px; background: var(--card-hl, var(--hl)); display: inline-block; }
 .card .q { font-size: 13px; }
 .card .acts { display: flex; gap: 6px; }
 .card .acts .btn { height: 28px; }

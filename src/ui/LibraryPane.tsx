@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { colorOf, colorVar } from "../core/highlight";
 import type { Highlight, Textbook } from "../core/types";
 
 export const HIGHLIGHT_DRAG_TYPE = "application/x-pdfnotes-highlight";
@@ -70,11 +71,12 @@ export function LibraryPane(p: Props) {
               <div
                 key={h.id}
                 className={"card" + (p.flashId === h.id ? " flash" : "")}
+                style={{ "--card-hl": colorVar(colorOf(h)) } as React.CSSProperties}
                 draggable
                 onDragStart={(e) => { e.dataTransfer.setData(HIGHLIGHT_DRAG_TYPE, h.id); e.dataTransfer.effectAllowed = "copy"; }}
               >
                 <div className="meta">
-                  <span className="chip" aria-hidden />
+                  <span className="chip" role="img" aria-label={`${colorOf(h)[0].toUpperCase()}${colorOf(h).slice(1)} highlight`} title={`${colorOf(h)[0].toUpperCase()}${colorOf(h).slice(1)} highlight`} />
                   <span>p.{p.labelFor(h.bookId, h.page)}</span>
                   {p.quotedIds.has(h.id) && <button className="intag btn ghost" style={{ height: 22, padding: "0 6px" }} onClick={() => p.onJumpToNotes(h)} title="Jump to where it is in your notes">In note</button>}
                 </div>
