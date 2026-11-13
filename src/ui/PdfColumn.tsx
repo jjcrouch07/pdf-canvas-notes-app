@@ -101,7 +101,7 @@ export function PdfColumn(p: Props) {
         <button className="btn pri" onClick={p.onClip} disabled={!p.canClip} title={p.canClip ? undefined : "Select text in the PDF first"}><ClipboardPaste size={15} strokeWidth={2.2} />Clip to note</button>
       </div>
       <div className="pdf-main">
-        {finding && <FindBar pdf={p.pdf} onClose={closeFind} onGoto={(pg) => { if (pg !== p.currentPage) p.onGoto(pg); }} onChange={setSearch} />}
+        {finding && <FindBar pdf={p.pdf} page={p.currentPage} onClose={closeFind} onGoto={(pg) => { if (pg !== p.currentPage) p.onGoto(pg); }} onChange={setSearch} />}
         {thumbs && <Thumbnails pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto} />}
       <PdfPane
         ref={p.paneRef}

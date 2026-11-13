@@ -1,10 +1,12 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { searchPdf, type SearchHit } from "../core/pdfSearch";
+import { pickStart, searchPdf, type SearchHit } from "../core/pdfSearch";
 
 interface Props {
   pdf: PDFDocumentProxy;
+  /** The page the reader is on; a new search starts from the first match at or after it. */
+  page: number;
   onClose: () => void;
   onGoto: (page: number) => void;
   /** The query and current hit, whenever either changes. */
@@ -14,7 +16,7 @@ interface Props {
 const FLUSH_MS = 100;
 
 /** Find in the textbook: type, see "n of m", step with Enter / Shift+Enter or the arrows, Esc closes. */
-export function FindBar({ pdf, onClose, onGoto, onChange }: Props) {
+export function FindBar({ pdf, page, onClose, onGoto, onChange }: Props) {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [pos, setPos] = useState(-1);
@@ -23,6 +25,8 @@ export function FindBar({ pdf, onClose, onGoto, onChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const cb = useRef({ onGoto, onChange });
   cb.current = { onGoto, onChange };
+  const fromPage = useRef(page);
+  fromPage.current = page;
 
   useEffect(() => { input.current?.focus(); }, []);
 
@@ -32,6 +36,14 @@ export function FindBar({ pdf, onClose, onGoto, onChange }: Props) {
     if (!query.trim()) { setRunning(false); return; }
     const ac = new AbortController();
     const found: SearchHit[] = [];
+    const from = fromPage.current;
+    let chosen = false;
+    const choose = (finished: boolean) => {
+      if (chosen || ac.signal.aborted) return;
+      const at = pickStart(found, from, finished);
+      if (at === -1) return;
+      chosen = true; setPos(at); cb.current.onGoto(found[at].page);
+    };
     let flushTimer: number | undefined;
     const flush = () => { flushTimer = undefined; if (!ac.signal.aborted) setHits(found.slice()); };
     const start = window.setTimeout(() => {
@@ -40,10 +52,10 @@ export function FindBar({ pdf, onClose, onGoto, onChange }: Props) {
         signal: ac.signal,
         onHit: (h) => {
           found.push(h);
-          if (found.length === 1) { setPos(0); cb.current.onGoto(h.page); }
+          choose(false);
           if (flushTimer === undefined) flushTimer = window.setTimeout(flush, FLUSH_MS);
         },
-      }).catch(() => {}).finally(() => { if (ac.signal.aborted) return; flush(); setRunning(false); setDone(true); });
+      }).catch(() => {}).finally(() => { if (ac.signal.aborted) return; choose(true); flush(); setRunning(false); setDone(true); });
     }, 250);
     return () => { window.clearTimeout(start); window.clearTimeout(flushTimer); ac.abort(); };
   }, [query, pdf]);
