@@ -1,8 +1,8 @@
 import { isSettled, springStep, type Spring } from "./motion";
 
-export type AnimKey = "tree" | "hl" | "pdf" | "treePeek" | "hlPeek" | "zoomPdf" | "zoomNotes";
+export type AnimKey = "tree" | "hl" | "treePeek" | "hlPeek" | "zoomPdf" | "zoomNotes";
 
-const KEYS: AnimKey[] = ["tree", "hl", "pdf", "treePeek", "hlPeek", "zoomPdf", "zoomNotes"];
+const KEYS: AnimKey[] = ["tree", "hl", "treePeek", "hlPeek", "zoomPdf", "zoomNotes"];
 /** Unit-less keys settle on a much finer scale than pixel widths. */
 const FINE = new Set<AnimKey>(["treePeek", "hlPeek", "zoomPdf", "zoomNotes"]);
 

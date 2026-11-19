@@ -87,12 +87,25 @@ describe("clampLayout", () => {
     expect(l.hl.pinned).toBe(true);
   });
 
-  it("never leaves the workspace less than WORKSPACE_MIN", () => {
-    for (const w of [700, 1000, 1280, 1500]) {
-      const l = clampLayout({ ...DEFAULT_LAYOUT, tree: { pinned: true, width: 360 }, hl: { pinned: true, width: 460 } }, w);
-      const left = w - 16 - l.tree.width - l.hl.width - 24;
-      expect(left >= WORKSPACE_MIN || (l.tree.width === 170 && l.hl.width === 170)).toBe(true);
+  it("never leaves the workspace less than WORKSPACE_MIN while it can", () => {
+    const wide = { ...DEFAULT_LAYOUT, tree: { pinned: true, width: 360 }, hl: { pinned: true, width: 460 } };
+    for (const w of [1000, 1280, 1500]) {
+      const l = clampLayout(wide, w);
+      expect(w - 16 - l.tree.width - l.hl.width - 24).toBeGreaterThanOrEqual(WORKSPACE_MIN);
     }
+    expect(clampLayout(wide, 1000)).toMatchObject({ tree: { width: 360 }, hl: { width: 180 } });
+  });
+
+  it("gives both bars the smallest open width when the window is too narrow for the workspace", () => {
+    const l = clampLayout({ ...DEFAULT_LAYOUT, tree: { pinned: true, width: 360 }, hl: { pinned: true, width: 460 } }, 700);
+    expect(l.tree.width).toBe(170);
+    expect(l.hl.width).toBe(170);
+  });
+
+  it("counts an unpinned tree as its rail, so the pinned highlights bar keeps its width", () => {
+    const l = clampLayout({ ...DEFAULT_LAYOUT, tree: { pinned: false, width: 360 }, hl: { pinned: true, width: 460 } }, 1000);
+    expect(l.hl.width).toBe(460);
+    expect(l.tree.pinned).toBe(false);
   });
 });
 

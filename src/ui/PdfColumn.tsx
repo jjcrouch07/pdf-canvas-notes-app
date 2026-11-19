@@ -49,6 +49,10 @@ interface Props {
   onGotoEntry: (e: ContentsEntry) => void;
   onSetOffset: (printedOfCurrent: number | null) => void;
   onAddEntry: (title: string, printedPage: number) => void;
+  /** Search text to restore: the find bar opens with it. */
+  initialSearch?: string;
+  /** The find bar's text whenever it changes ("" when the find bar closes). */
+  onSearchChange?: (query: string) => void;
 }
 
 
@@ -57,10 +61,10 @@ export function PdfColumn(p: Props) {
   const shell = usePaneShell();
   const [drawer, setDrawer] = useState(false);
   const [zoomShown, setZoomShown] = useState(p.zoom > 0 ? p.zoom : 1);
-  const [finding, setFinding] = useState(false);
+  const [finding, setFinding] = useState(() => !!p.initialSearch);
   /** The live search, for marking matches on the pages. */
   const [search, setSearch] = useState<{ query: string; active: SearchHit | null } | undefined>(undefined);
-  const closeFind = () => { setFinding(false); setSearch(undefined); };
+  const closeFind = () => { setFinding(false); setSearch(undefined); p.onSearchChange?.(""); };
   const [thumbs, setThumbs] = useState(() => { try { return localStorage.getItem("pdfnotes.thumbs") === "on"; } catch { return false; } });
   const toggleThumbs = () => {
     setThumbs((on) => {
@@ -101,7 +105,7 @@ export function PdfColumn(p: Props) {
         <button className="btn pri" onClick={p.onClip} disabled={!p.canClip} title={p.canClip ? undefined : "Select text in the PDF first"}><ClipboardPaste size={15} strokeWidth={2.2} />Clip to note</button>
       </div>
       <div className="pdf-main">
-        {finding && <FindBar pdf={p.pdf} page={p.currentPage} onClose={closeFind} onGoto={(pg) => { if (pg !== p.currentPage) p.onGoto(pg); }} onChange={setSearch} />}
+        {finding && <FindBar pdf={p.pdf} page={p.currentPage} onClose={closeFind} onGoto={(pg) => { if (pg !== p.currentPage) p.onGoto(pg); }} onChange={setSearch} initialSearch={p.initialSearch} onSearchChange={p.onSearchChange} />}
         {thumbs && <Thumbnails pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto} />}
       <PdfPane
         ref={p.paneRef}

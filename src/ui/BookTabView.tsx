@@ -36,6 +36,8 @@ export interface BookTabViewProps {
   onClip: () => void;
   onSetOffset: (bookId: string, currentPage: number, printedOfCurrent: number | null) => void;
   onAddEntry: (bookId: string, title: string, printedPage: number) => void;
+  /** The tab's search text changed (kept in the model so a rebuilt tab restores it). */
+  onSearchChange: (tabId: string, query: string) => void;
 }
 
 const FLASH_MS = 1300;
@@ -91,6 +93,7 @@ export function BookTabView(p: BookTabViewProps) {
   const onHighlightClick = useCallback((id: string) => cb.current.onHighlightClick(id), []);
   const onPageChange = useCallback((page: number) => cb.current.onPageChange(cb.current.tab.id, page), []);
   const onZoomCommit = useCallback((z: number) => cb.current.onZoomCommit(cb.current.tab.id, z), []);
+  const onSearchChange = useCallback((q: string) => cb.current.onSearchChange(cb.current.tab.id, q), []);
 
   return (
     <PdfColumn
@@ -126,6 +129,8 @@ export function BookTabView(p: BookTabViewProps) {
       onGotoEntry={(e) => handle.current?.toPage(e.page)}
       onSetOffset={(printed) => p.onSetOffset(book.id, pageRef.current, printed)}
       onAddEntry={(title, printed) => p.onAddEntry(book.id, title, printed)}
+      initialSearch={tab.search}
+      onSearchChange={onSearchChange}
     />
   );
 }

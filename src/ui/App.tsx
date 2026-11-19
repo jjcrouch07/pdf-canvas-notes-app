@@ -9,24 +9,32 @@ import { newId } from "../core/highlight";
 import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addPage, addSection, addTextbook, applyAutoTitle, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
+  addManualEntry, addPage, addSection, addTextbook, applyLiveDocs, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { loadOpenState, loadRecent, rememberOpenState, touchRecent, type RecentNotebook } from "../core/recent";
-import { nextSpotIndex, spotsForChain, taggedEntryIds } from "../core/tags";
+import { loadOpenState, loadRecent, rememberOpenState, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
+import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
+import {
+  activateTab, activeTab, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setSearch, setZoom, targetNote,
+  type Pane, type Tab, type Workspace as Ws,
+} from "../workspace/model";
+import { defaultWorkspace } from "../workspace/persist";
+import { leaves } from "../workspace/tree";
+import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
 import { NotesPane, type NotesHandle } from "./NotesPane";
 import { PaneShell } from "./panes/PaneShell";
-import { PdfColumn } from "./PdfColumn";
 import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
+import { tabTitle } from "./workspace/tabTitle";
+import { Workspace } from "./workspace/Workspace";
 
 interface Session { folder: string; name: string; fs: NotebookFs }
 interface BookRuntime { pdf: PDFDocumentProxy; labels: (string | null)[] | null; entries: TocEntry[]; release: () => void }
@@ -34,10 +42,14 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 /** The notebook was not switched because the current one could not be saved. */
 class SaveBlocked extends Error {}
 interface Toast { text: string; action?: { label: string; run: () => void } }
+/** A text selection in a PDF, with the textbook it came from. */
+interface Clip { sel: PdfSelection; bookId: string }
 
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 const folderName = (folder: string) => folder.replace(/\/+$/, "").split("/").pop() ?? folder;
 const fileStem = (path: string) => (path.split("/").pop() ?? "textbook").replace(/\.pdf$/i, "");
+const tabCount = (w: Ws) => Object.values(w.panes).reduce((n, p) => n + p.tabs.length, 0);
+const NOT_OPEN = "That textbook is not open in any pane.";
 
 function collectIds(doc: JSONContent | undefined, out: Set<string>) {
   if (!doc) return;
@@ -49,64 +61,57 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [data, setData] = useState<NotebookData>(emptyNotebook());
   const [runtimes, setRuntimes] = useState<Map<string, BookRuntime>>(new Map());
-  const [activeBookId, setActiveBookId] = useState<string | null>(null);
-  const [openPageIds, setOpenPageIds] = useState<string[]>([]);
-  const [activePageId, setActivePageId] = useState<string | null>(null);
+  /** Textbooks whose PDF could not be opened in this notebook (their tabs say so instead of retrying). */
+  const [failedBooks, setFailedBooks] = useState<ReadonlySet<string>>(new Set());
+  const [ws, setWs] = useState<Ws>(emptyWorkspace);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [startPage, setStartPage] = useState<{ bookId: string; page: number } | null>(null);
-  const [travel, setTravel] = useState(false);
-  const [selection, setSelection] = useState<PdfSelection | null>(null);
+  const [selection, setSelection] = useState<Clip | null>(null);
   const [flashHighlightId, setFlashHighlightId] = useState<string | null>(null);
-  const [flashEntryId, setFlashEntryId] = useState<string | null>(null);
+  const [entryFlash, setEntryFlash] = useState<{ tabId: string; entryId: string; nonce: number } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [banner, setBanner] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
-  // Saved widths are range-checked but not fitted to this window: the CSS shrinks the PDF card when the window is narrow, so the saved preference survives a small window.
+  // Saved widths are range-checked but not fitted to this window: the CSS shrinks the panes when the window is narrow, so the saved preference survives a small window.
   const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
   const changeLayout = useCallback((l: PaneLayout) => { setLayout(l); const s = store(); if (s) saveLayout(s, l); }, []);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+  /** The last zoom used seeds new tabs. */
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string } | { kind: "section" }>(null);
 
-  const pdfRef = useRef<PdfPaneHandle>(null);
-  const notesRef = useRef<NotesHandle>(null);
+  /** Live PDF viewers by tab id, and live note editors by pane id. */
+  const pdfRefs = useRef(new Map<string, PdfPaneHandle>()).current;
+  const notesRefs = useRef(new Map<string, NotesHandle>()).current;
+  /** Only written by mutateWs / patchWs (and openFolder), so it is never behind a pending change. */
+  const wsRef = useRef(ws);
   const dataRef = useRef(data);
   dataRef.current = data;
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const runtimesRef = useRef(runtimes);
   runtimesRef.current = runtimes;
-  const live = useRef<{ pageId: string; doc: JSONContent } | null>(null);
+  /** Edits not yet folded into `data`, by note page. */
+  const liveDocs = useRef(new Map<string, JSONContent>()).current;
+  /** Textbook PDFs being opened, so two callers share one load. */
+  const loading = useRef(new Map<string, Promise<BookRuntime>>()).current;
   const dirty = useRef({ notes: false, ann: false });
   const locked = useRef({ notes: false, ann: false });
   const timer = useRef<number | undefined>(undefined);
   const cycle = useRef(new Map<string, number>());
   const queue = useRef(createQueue()).current;
   const busyRef = useRef(false);
-  const activeBookRef = useRef(activeBookId);
-  activeBookRef.current = activeBookId;
-  const activePageRef = useRef(activePageId);
-  activePageRef.current = activePageId;
   const [pdfTool, setPdfTool] = useState<"select" | "highlight">("select");
   const [hlColor, setHlColor] = useState<HlColor>("yellow");
   const pdfToolRef = useRef(pdfTool);
   pdfToolRef.current = pdfTool;
   const hlColorRef = useRef(hlColor);
   hlColorRef.current = hlColor;
-  const travelRef = useRef(travel);
-  travelRef.current = travel;
-  const currentPageRef = useRef(currentPage);
-  currentPageRef.current = currentPage;
   const toastTimer = useRef<number | undefined>(undefined);
-
-  const book = data.books.find((b) => b.id === activeBookId) ?? null;
-  const runtime = book ? runtimes.get(book.id) ?? null : null;
 
   /* ------------------------------------------------------------ small helpers */
 
@@ -123,25 +128,39 @@ export default function App() {
     const b = d.books.find((x) => x.id === bookId) ?? (d.books.length === 1 ? d.books[0] : null);
     return pageLabel(page, { labels: (b && runtimesRef.current.get(b.id)?.labels) || null, offset: b?.pageOffset ?? null });
   }, []);
-  const labelOfActive = useCallback((page: number) => labelFor(activeBookRef.current, page), [labelFor]);
 
   const entriesFor = useCallback((b: Textbook | null): ContentsEntry[] => {
     if (!b) return [];
     const rt = runtimesRef.current.get(b.id);
     return contentsEntries(rt?.entries ?? [], b.manualEntries);
   }, []);
-  const entries = useMemo(() => entriesFor(book), [entriesFor, book, runtimes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const entriesRef = useRef(entries);
-  entriesRef.current = entries;
+  const bookById = (id: string | undefined) => (id ? dataRef.current.books.find((x) => x.id === id) ?? null : null);
 
   const pageList = useMemo(() => pagesInOrder(data).map((p) => ({ id: p.id, doc: p.doc })), [data]);
   const quotedIds = useMemo(() => { const ids = new Set<string>(); pageList.forEach((p) => collectIds(p.doc, ids)); return ids; }, [pageList]);
-  const taggedIds = useMemo(() => (book ? taggedEntryIds(pageList, book.id) : new Set<string>()), [pageList, book]);
-  const currentEntryId = entryChain(entries, currentPage)[0]?.id ?? null;
+  const highlightsByBook = useMemo(() => {
+    const m = new Map<string, Highlight[]>();
+    for (const h of data.highlights) m.set(h.bookId, [...(m.get(h.bookId) ?? []), h]);
+    return m;
+  }, [data.highlights]);
 
-  const tabs = useMemo(() => openPageIds.map((id) => data.pages[id]).filter(Boolean).map((p) => ({ id: p.id, title: p.title })), [openPageIds, data.pages]);
+  const lib = libraryTab(ws);
+  const target = targetNote(ws);
+  const openBookIds = useMemo(() => new Set(Object.values(ws.panes).flatMap((p) => p.tabs.flatMap((t) => (t.kind === "book" ? [t.bookId] : [])))), [ws.panes]);
+  const openPageIds = useMemo(() => new Set(Object.values(ws.panes).flatMap((p) => p.tabs.flatMap((t) => (t.kind === "note" ? [t.pageId] : [])))), [ws.panes]);
 
   /* ------------------------------------------------------------------ saving */
+
+  /** Folds every pending note edit into `data` (synchronously, not waiting for the disk). True when there was one. */
+  const commitLive = useCallback((): boolean => {
+    if (liveDocs.size === 0) return false;
+    const next = applyLiveDocs(dataRef.current, liveDocs);
+    liveDocs.clear();
+    dataRef.current = next;
+    setData(next);
+    dirty.current.notes = true;
+    return true;
+  }, [liveDocs]);
 
   /** One save at a time. Resolves false when something could not be saved (the window then stays open). */
   const flush = useCallback(
@@ -150,16 +169,7 @@ export default function App() {
         window.clearTimeout(timer.current);
         const s = sessionRef.current;
         if (!s) return true;
-        if (live.current) {
-          const { pageId, doc } = live.current;
-          live.current = null;
-          let next = updatePageDoc(dataRef.current, pageId, doc);
-          const page = next.pages[pageId];
-          if (page) next = { ...next, pages: { ...next.pages, [pageId]: applyAutoTitle(page, doc) } };
-          dataRef.current = next;
-          setData(next);
-          dirty.current.notes = true;
-        }
+        commitLive();
         const snapshot = dataRef.current;
         let ok = true;
         const attempt = async (what: "notes" | "ann", name: string, save: () => Promise<void>) => {
@@ -185,7 +195,7 @@ export default function App() {
         setSaveState(ok ? "saved" : "error");
         return ok;
       }),
-    [queue, warn],
+    [queue, warn, commitLive],
   );
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -202,6 +212,25 @@ export default function App() {
     if (what.ann) dirty.current.ann = true;
     scheduleSave();
   }, [scheduleSave]);
+
+  /**
+   * Every workspace change that can unmount a note editor goes through here: pending edits are folded into `data`
+   * first, so closing, moving or replacing a note's tab never loses them.
+   */
+  const mutateWs = useCallback((fn: (w: Ws) => Ws) => {
+    if (commitLive()) scheduleSave();
+    const next = fn(wsRef.current);
+    if (next === wsRef.current) return;
+    wsRef.current = next;
+    setWs(next);
+  }, [commitLive, scheduleSave]);
+  /** For tab state that never unmounts an editor (page, zoom, search). */
+  const patchWs = useCallback((fn: (w: Ws) => Ws) => {
+    const next = fn(wsRef.current);
+    if (next === wsRef.current) return;
+    wsRef.current = next;
+    setWs(next);
+  }, []);
 
   // Flush when the window closes (it stays open if notes could not be saved).
   useEffect(() => {
@@ -222,11 +251,23 @@ export default function App() {
     return () => { document.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
   }, []);
 
-  // Remember what is open in this notebook.
+  // Remember what is open in this notebook (read when the notebook is opened again; Task 10 replaces this with the saved workspace).
+  const openStateKey = JSON.stringify({
+    bookId: lib?.bookId ?? null,
+    pageIds: leaves(ws.root).flatMap((id) => ws.panes[id]?.tabs.flatMap((t) => (t.kind === "note" ? [t.pageId] : [])) ?? []),
+    activePageId: target?.tab.pageId ?? null,
+  } satisfies OpenState);
   useEffect(() => {
     const s = store();
-    if (s && session) rememberOpenState(s, session.folder, { bookId: activeBookId, pageIds: openPageIds, activePageId });
-  }, [session, activeBookId, openPageIds, activePageId]);
+    if (s && session) rememberOpenState(s, session.folder, JSON.parse(openStateKey) as OpenState);
+  }, [session, openStateKey]);
+
+  // A deleted note or textbook closes every tab showing it (and a pane left empty).
+  useEffect(() => {
+    const known = { bookIds: new Set(data.books.map((b) => b.id)), pageIds: new Set(Object.keys(data.pages)) };
+    const stale = Object.values(wsRef.current.panes).some((p) => p.tabs.some((t) => (t.kind === "book" ? !known.bookIds.has(t.bookId) : !known.pageIds.has(t.pageId))));
+    if (stale) mutateWs((w) => dropMissing(w, known));
+  }, [data.books, data.pages, mutateWs]);
 
   /* ----------------------------------------------------------- busy guard */
 
@@ -241,40 +282,63 @@ export default function App() {
 
   /* ------------------------------------------------------- books and notebooks */
 
-  const loadBook = async (folder: string, b: Textbook): Promise<BookRuntime> => {
+  const loadBook = (folder: string, b: Textbook): Promise<BookRuntime> => {
     const cached = runtimesRef.current.get(b.id);
-    if (cached) return cached;
-    const path = `${folder}/${textbookPath(b)}`;
-    if (!(await exists(path))) throw new Error(`${b.title} could not be found at ${textbookPath(b)}. Add it again with Add textbook.`);
-    const bytes = await readFile(path);
-    const task = pdfjs.getDocument({
-      data: bytes,
-      wasmUrl: "/pdfjs/wasm/",
-      cMapUrl: "/pdfjs/cmaps/",
-      cMapPacked: true,
-      standardFontDataUrl: "/pdfjs/standard_fonts/",
-      iccUrl: "/pdfjs/iccs/",
-    });
-    const pdf = await task.promise;
-    const labels = await pdf.getPageLabels().catch(() => null);
-    let outline: TocEntry[] = [];
-    try { outline = await resolveOutline(pdf as unknown as OutlineSource); } catch { /* a broken outline just means no contents */ }
-    const rt: BookRuntime = { pdf, labels, entries: outline, release: () => void task.destroy() };
-    const next = new Map(runtimesRef.current).set(b.id, rt);
-    runtimesRef.current = next;
-    setRuntimes(next);
-    return rt;
+    if (cached) return Promise.resolve(cached);
+    const pending = loading.get(b.id);
+    if (pending) return pending;
+    const run = (async () => {
+      const path = `${folder}/${textbookPath(b)}`;
+      if (!(await exists(path))) throw new Error(`${b.title} could not be found at ${textbookPath(b)}. Add it again with Add textbook.`);
+      const bytes = await readFile(path);
+      const task = pdfjs.getDocument({
+        data: bytes,
+        wasmUrl: "/pdfjs/wasm/",
+        cMapUrl: "/pdfjs/cmaps/",
+        cMapPacked: true,
+        standardFontDataUrl: "/pdfjs/standard_fonts/",
+        iccUrl: "/pdfjs/iccs/",
+      });
+      const pdf = await task.promise;
+      const labels = await pdf.getPageLabels().catch(() => null);
+      let outline: TocEntry[] = [];
+      try { outline = await resolveOutline(pdf as unknown as OutlineSource); } catch { /* a broken outline just means no contents */ }
+      if (sessionRef.current?.folder !== folder) { void task.destroy(); throw new Error(`${b.title} was opened after its notebook closed.`); }
+      const rt: BookRuntime = { pdf, labels, entries: outline, release: () => void task.destroy() };
+      const next = new Map(runtimesRef.current).set(b.id, rt);
+      runtimesRef.current = next;
+      setRuntimes(next);
+      return rt;
+    })().finally(() => loading.delete(b.id));
+    loading.set(b.id, run);
+    return run;
   };
 
-  const showBook = async (b: Textbook, at?: number) => {
-    const s = sessionRef.current;
-    if (!s) return;
-    await loadBook(s.folder, b);
-    setStartPage(at ? { bookId: b.id, page: at } : null);
-    setActiveBookId(b.id);
-    setCurrentPage(at ?? 1);
-    setSelection(null);
+  /** Loads a textbook for its tabs; a failure is shown on the tab and in the banner (once). */
+  const ensureBook = async (folder: string, b: Textbook): Promise<boolean> => {
+    try {
+      await loadBook(folder, b);
+      return true;
+    } catch (err) {
+      if (sessionRef.current?.folder === folder) {
+        setFailedBooks((f) => (f.has(b.id) ? f : new Set(f).add(b.id)));
+        warn(err instanceof Error ? err.message : String(err));
+      }
+      return false;
+    }
   };
+
+  // A textbook tab renders once its PDF is loaded: load it for every pane showing a textbook.
+  useEffect(() => {
+    const s = session;
+    if (!s) return;
+    for (const pane of Object.values(ws.panes)) {
+      const t = activeTab(pane);
+      if (t.kind !== "book" || runtimes.has(t.bookId) || failedBooks.has(t.bookId)) continue;
+      const b = data.books.find((x) => x.id === t.bookId);
+      if (b) void ensureBook(s.folder, b);
+    }
+  }, [session, ws.panes, runtimes, failedBooks, data.books]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveOrStop = async () => {
     if (!(await flushRef.current())) throw new SaveBlocked("Your latest changes could not be saved, so the notebook was not switched. Fix the problem shown above, then try again.");
@@ -295,7 +359,8 @@ export default function App() {
     runtimesRef.current.forEach((r) => window.setTimeout(r.release, 1000));
     runtimesRef.current = new Map();
     setRuntimes(new Map());
-    live.current = null;
+    setFailedBooks(new Set());
+    liveDocs.clear();
     dirty.current = { notes: false, ann: false };
     locked.current = { notes: false, ann: false };
     cycle.current.clear();
@@ -310,17 +375,21 @@ export default function App() {
     setSaveState("idle");
     const s = store();
     const remembered = s ? loadOpenState(s, folder) : null;
-    const pageIds = (remembered?.pageIds ?? []).filter((id) => id in notebook.pages);
-    setOpenPageIds(pageIds);
-    const activeP = remembered?.activePageId && pageIds.includes(remembered.activePageId) ? remembered.activePageId : (pageIds[0] ?? null);
-    setActivePageId(activeP);
-    setSelectedSectionId(notebook.sections.find((sec) => activeP && sec.pageIds.includes(activeP))?.id ?? notebook.sections[0]?.id ?? null);
+    const openState: OpenState | null = remembered && {
+      bookId: notebook.books.some((b) => b.id === remembered.bookId) ? remembered.bookId : null,
+      pageIds: remembered.pageIds.filter((id) => id in notebook.pages),
+      activePageId: remembered.activePageId,
+    };
+    const next = defaultWorkspace({ open: openState, firstBookId: notebook.books[0]?.id ?? null, zoomPdf: layoutRef.current.zoomPdf, zoomNotes: layoutRef.current.zoomNotes });
+    wsRef.current = next;
+    setWs(next);
+    const shownNote = targetNote(next)?.tab.pageId;
+    setSelectedSectionId(notebook.sections.find((sec) => shownNote && sec.pageIds.includes(shownNote))?.id ?? notebook.sections[0]?.id ?? null);
     setResetNonce((n) => n + 1);
-    const wanted = notebook.books.find((b) => b.id === remembered?.bookId) ?? notebook.books[0] ?? null;
-    setActiveBookId(null);
-    setCurrentPage(1);
-    if (wanted) {
-      try { await showBook(wanted); } catch (err) { warn(err instanceof Error ? err.message : String(err)); }
+    // Open the textbooks on show while "Opening notebook…" is still up, as before.
+    for (const t of Object.values(next.panes).map(activeTab)) {
+      const b = t.kind === "book" ? notebook.books.find((x) => x.id === t.bookId) : undefined;
+      if (b) await ensureBook(folder, b);
     }
     if (s) {
       touchRecent(s, { folder, name, books: notebook.books.length, notes: Object.keys(notebook.pages).length });
@@ -362,6 +431,12 @@ export default function App() {
     await openFolder(folder);
   });
 
+  const openBookTab = (bookId: string) => {
+    setFailedBooks((f) => { if (!f.has(bookId)) return f; const n = new Set(f); n.delete(bookId); return n; });
+    mutateWs((w) => openItem(w, { kind: "book", bookId, zoom: layoutRef.current.zoomPdf }));
+    setSelection(null);
+  };
+
   const addTextbookFlow = () => guard("Adding textbook…", async () => {
     const s = sessionRef.current;
     if (!s) return;
@@ -377,43 +452,61 @@ export default function App() {
       throw new Error(`${added.title} could not be opened (it may be damaged or password-protected), so it was not added.`);
     }
     update(() => next, { notes: true });
-    await showBook(added);
+    openBookTab(added.id);
     await flushRef.current();
   });
 
+  /** Tree click: the textbook opens as a tab in the focused pane (or its tab there is focused). */
   const openBook = (id: string) => {
-    const b = dataRef.current.books.find((x) => x.id === id);
-    if (!b || id === activeBookRef.current) return;
-    void guard("Opening textbook…", () => showBook(b));
+    const b = bookById(id);
+    const s = sessionRef.current;
+    if (!b || !s) return;
+    if (runtimesRef.current.has(id)) return openBookTab(id);
+    void guard("Opening textbook…", async () => {
+      await loadBook(s.folder, b);
+      openBookTab(id);
+    });
   };
 
   /* -------------------------------------------------------------- note pages */
 
-  const openPage = async (id: string) => {
+  /**
+   * Opens a note as a tab (or focuses the tab it already has). With no `paneId` it goes to the focused pane (a tree
+   * click); jumps pass the clip-target pane and keep focus where it was. Resolves to the pane now showing it.
+   */
+  const openPage = async (id: string, opts: { paneId?: string; keepFocus?: boolean } = {}): Promise<string | null> => {
+    mutateWs((w) => {
+      const was = w.focus;
+      const next = openItem(w, { kind: "note", pageId: id, zoom: layoutRef.current.zoomNotes }, { paneId: opts.paneId });
+      return opts.keepFocus && was && next.panes[was] && next.focus !== was ? focusPane(next, was) : next;
+    });
     await flushRef.current();
-    setOpenPageIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
-    setActivePageId(id);
     const sec = dataRef.current.sections.find((s) => s.pageIds.includes(id));
     if (sec) setSelectedSectionId(sec.id);
-    await new Promise((r) => window.setTimeout(r, 80)); // let the editor swap its document
+    await new Promise((r) => window.setTimeout(r, 80)); // let the editor mount
+    return noteTabFor(wsRef.current, id)?.pane.id ?? null;
   };
+  /** Where jumps open a note: the clip-target pane, without moving focus. */
+  const jumpOpen = (id: string) => openPage(id, { paneId: wsRef.current.target ?? undefined, keepFocus: true });
 
-  const newNote = () => {
+  const newNote = (paneId?: string) => {
     if (!sessionRef.current || busyRef.current) return;
     const { data: next, page } = addPage(dataRef.current, selectedSectionId);
     update(() => next, { notes: true });
     setSelectedSectionId(next.sections.find((s) => s.pageIds.includes(page.id))?.id ?? null);
-    void openPage(page.id);
+    void openPage(page.id, { paneId: paneId ?? wsRef.current.target ?? undefined });
   };
 
-  const closePage = async (id: string) => {
-    await flushRef.current();
-    setOpenPageIds((ids) => {
-      const next = ids.filter((x) => x !== id);
-      if (activePageRef.current === id) setActivePageId(next[Math.max(0, ids.indexOf(id) - 1)] ?? null);
-      return next;
-    });
+  const onWorkspaceChange = (next: Ws) => {
+    const closing = tabCount(next) < tabCount(wsRef.current);
+    mutateWs(() => next);
+    if (closing) void flushRef.current();
   };
+
+  const onNoteChange = useCallback((pageId: string, doc: JSONContent) => {
+    liveDocs.set(pageId, doc);
+    scheduleSave();
+  }, [liveDocs, scheduleSave]);
 
   const createSection = (title: string) => {
     const { data: next, section } = addSection(dataRef.current, title);
@@ -429,9 +522,8 @@ export default function App() {
     window.setTimeout(() => setFlashHighlightId((f) => (f === id ? null : f)), 1300);
   };
 
-  const addHighlight = (sel: PdfSelection, color: HlColor = hlColorRef.current): Highlight | null => {
-    const bookId = activeBookRef.current;
-    if (!bookId) return null;
+  const addHighlight = (clip: Clip, color: HlColor = hlColorRef.current): Highlight | null => {
+    const { sel, bookId } = clip;
     const h: Highlight = { id: newId(), bookId, page: sel.page, text: sel.text, rects: sel.rects, created: Date.now(), color };
     update((d) => ({ ...d, highlights: [...d.highlights, h] }), { ann: true });
     setSelection(null);
@@ -440,40 +532,70 @@ export default function App() {
   };
 
   const needNote = () => say("Open or create a note first.");
-
-  const clipToNote = (sel: PdfSelection | null) => {
-    if (!sel) return;
-    if (activePageRef.current === null) return needNote();
-    const h = addHighlight(sel);
-    if (h) notesRef.current?.insertQuote(h);
+  /** The editor of the clip-target pane's note, if there is one. */
+  const targetEditor = (): NotesHandle | null => {
+    const t = targetNote(wsRef.current);
+    return t ? notesRefs.get(t.pane.id) ?? null : null;
   };
 
-  /** Ribbon: tag the note with the chapter the PDF is on (the same chapter the "Tag here" toast uses). */
+  const clipToNote = (clip: Clip | null) => {
+    if (!clip) return;
+    const editor = targetEditor();
+    if (!editor) return needNote();
+    const h = addHighlight(clip);
+    if (h) editor.insertQuote(h);
+  };
+
+  /** Ribbon: tag the note with the chapter the library's textbook is on (the same chapter the "Tag here" toast uses). */
   const insertChapterTag = () => {
-    const b = dataRef.current.books.find((x) => x.id === activeBookRef.current);
-    if (!b) return say("Open a textbook first.");
-    if (activePageRef.current === null) return needNote();
-    const chain = entryChain(entriesRef.current, currentPageRef.current);
+    const t = libraryTab(wsRef.current);
+    const b = bookById(t?.bookId);
+    if (!t || !b) return say("Open a textbook first.");
+    const editor = targetEditor();
+    if (!editor) return needNote();
+    const chain = entryChain(entriesFor(b), t.page);
     const top = chain[chain.length - 1];
     if (!top) return say("No contents entry covers this page, so there is nothing to tag.");
-    notesRef.current?.insertTag({ bookId: b.id, entryId: top.id, title: top.title, page: top.page });
+    editor.insertTag({ bookId: b.id, entryId: top.id, title: top.title, page: top.page });
   };
 
   const addToNote = (h: Highlight) => {
-    if (activePageRef.current === null) return needNote();
-    notesRef.current?.insertQuote(h);
+    const editor = targetEditor();
+    if (!editor) return needNote();
+    editor.insertQuote(h);
   };
 
-  const goToHighlightPage = async (h: Highlight) => {
-    const b = dataRef.current.books.find((x) => x.id === h.bookId);
-    if (!b) return;
-    if (b.id !== activeBookRef.current) await guard("Opening textbook…", () => showBook(b));
-    window.setTimeout(() => pdfRef.current?.toHighlight(h.id), 200);
+  /** Runs `fn` on a tab's PDF viewer once it is mounted (a background tab is rebuilt when activated). */
+  const withPdf = (tabId: string, fn: (h: PdfPaneHandle) => void, tries = 25) => {
+    const h = pdfRefs.get(tabId);
+    if (h) fn(h);
+    else if (tries > 0) window.setTimeout(() => withPdf(tabId, fn, tries - 1), 100);
   };
 
-  /** Highlight to notes: the first note page that quotes it (this page first), then cycle on repeat. */
+  /**
+   * Jumps the first pane holding a textbook to a page: sets the tab's page, activates it, focuses its pane, then
+   * runs `then` on its viewer. If no pane has the book open (not even as a background tab) it says so and changes
+   * nothing. Resolves to the tab id, or null.
+   */
+  const showInBookTab = (bookId: string, page: number, then: (h: PdfPaneHandle) => void): string | null => {
+    const found = findBookTab(wsRef.current, bookId);
+    if (!found) { say(NOT_OPEN); return null; }
+    const { pane, tab } = found;
+    const shown = activeTab(pane).id === tab.id && pdfRefs.has(tab.id);
+    mutateWs((w) => activateTab(setPage(w, tab.id, page), pane.id, tab.id));
+    if (shown) withPdf(tab.id, then);
+    else window.setTimeout(() => withPdf(tab.id, then), 200);
+    return tab.id;
+  };
+
+  const goToHighlightPage = (h: Highlight) => {
+    if (!bookById(h.bookId)) return;
+    showInBookTab(h.bookId, h.page, (v) => v.toHighlight(h.id));
+  };
+
+  /** Highlight to notes: the first note page that quotes it (the target note first), then cycle on repeat. */
   const jumpToNotes = async (id: string) => {
-    const pagesNow = pagesInOrder(dataRef.current).map((p) => ({ id: p.id, doc: live.current?.pageId === p.id ? live.current.doc : p.doc }));
+    const pagesNow = pagesInOrder(dataRef.current).map((p) => ({ id: p.id, doc: liveDocs.get(p.id) ?? p.doc }));
     const spots = findQuotesAcross(pagesNow, id, null); // one fixed order, so repeated clicks cycle without repeating or skipping
     if (spots.length === 0) {
       flashHighlight(id);
@@ -481,10 +603,10 @@ export default function App() {
       return;
     }
     const last = cycle.current.get(id);
-    const pos = last === undefined ? firstSpotOnPage(spots, activePageRef.current) : nextQuoteIndex(spots.length, last);
+    const pos = last === undefined ? firstSpotOnPage(spots, targetNote(wsRef.current)?.tab.pageId ?? null) : nextQuoteIndex(spots.length, last);
     cycle.current.set(id, pos);
-    await openPage(spots[pos].pageId);
-    notesRef.current?.scrollToQuote(spots[pos].index);
+    const paneId = await jumpOpen(spots[pos].pageId);
+    if (paneId) notesRefs.get(paneId)?.scrollToQuote(spots[pos].index);
   };
 
   const confirmDeleteHighlight = () => guard("Deleting…", async () => {
@@ -499,35 +621,28 @@ export default function App() {
 
   /* -------------------------------------------------- tags, jumps and travel */
 
-  const flashEntry = (id: string) => {
-    setFlashEntryId(id);
-    window.setTimeout(() => setFlashEntryId((f) => (f === id ? null : f)), 1300);
+  /** A tag chip jumps its textbook's pane to the chapter. */
+  const jumpToTag = (t: { bookId: string; page: number; entryId: string }) => {
+    if (!bookById(t.bookId)) return say("That textbook is no longer in this notebook.");
+    const tabId = showInBookTab(t.bookId, t.page, (v) => v.toPage(t.page));
+    if (tabId) setEntryFlash({ tabId, entryId: t.entryId, nonce: Date.now() });
   };
 
-  /** A tag chip jumps to its chapter in the PDF, opening the textbook if it is not open. */
-  const jumpToTag = async (t: { bookId: string; page: number; entryId: string }) => {
-    const b = dataRef.current.books.find((x) => x.id === t.bookId);
-    if (!b) return say("That textbook is no longer in this notebook.");
-    if (b.id !== activeBookRef.current) await guard("Opening textbook…", () => showBook(b, t.page));
-    else pdfRef.current?.toPage(t.page);
-    flashEntry(t.entryId);
-  };
-
-  const onPageClick = async (page: number) => {
-    if (!travelRef.current) return;
-    const b = dataRef.current.books.find((x) => x.id === activeBookRef.current);
+  const onPageClick = async (bookId: string, page: number, travel: boolean) => {
+    if (!travel) return;
+    const b = bookById(bookId);
     if (!b) return;
-    const pagesNow = pagesInOrder(dataRef.current).map((p) => ({ id: p.id, doc: live.current?.pageId === p.id ? live.current.doc : p.doc }));
+    const pagesNow = pagesInOrder(dataRef.current).map((p) => ({ id: p.id, doc: liveDocs.get(p.id) ?? p.doc }));
     const quotes = quotesOnFilePage(pagesNow, b.id, page, dataRef.current.books.length === 1);
     if (quotes.length > 0) {
       const key = `travel-q:${b.id}:${page}`;
       const pos = nextSpotIndex(quotes.length, cycle.current.get(key) ?? null);
       cycle.current.set(key, pos);
-      await openPage(quotes[pos].pageId);
-      notesRef.current?.scrollToQuote(quotes[pos].index);
+      const paneId = await jumpOpen(quotes[pos].pageId);
+      if (paneId) notesRefs.get(paneId)?.scrollToQuote(quotes[pos].index);
       return;
     }
-    const chain = entryChain(entriesRef.current, page);
+    const chain = entryChain(entriesFor(b), page);
     const spots = spotsForChain(pagesNow, b.id, chain);
     if (spots.length === 0) {
       const top = chain[chain.length - 1];
@@ -535,8 +650,9 @@ export default function App() {
       say(`No notes tagged for ${chain[0].title}`, {
         label: "Tag here",
         run: () => {
-          if (activePageRef.current === null) return needNote();
-          notesRef.current?.insertTag({ bookId: b.id, entryId: top.id, title: top.title, page: top.page });
+          const editor = targetEditor();
+          if (!editor) return needNote();
+          editor.insertTag({ bookId: b.id, entryId: top.id, title: top.title, page: top.page });
         },
       });
       return;
@@ -544,14 +660,14 @@ export default function App() {
     const key = `travel-t:${b.id}:${chain[0].id}`;
     const pos = nextSpotIndex(spots.length, cycle.current.get(key) ?? null);
     cycle.current.set(key, pos);
-    await openPage(spots[pos].pageId);
-    notesRef.current?.scrollToBlock(spots[pos].block);
+    const paneId = await jumpOpen(spots[pos].pageId);
+    if (paneId) notesRefs.get(paneId)?.scrollToBlock(spots[pos].block);
   };
 
   /* ---------------------------------------------------------------- contents */
 
-  const toFilePage = (printed: number): number => {
-    const b = dataRef.current.books.find((x) => x.id === activeBookRef.current);
+  const toFilePage = (bookId: string, printed: number): number => {
+    const b = bookById(bookId);
     if (!b) return printed;
     if (b.pageOffset !== null) return filePageOf(printed, b.pageOffset);
     const labels = runtimesRef.current.get(b.id)?.labels;
@@ -567,16 +683,15 @@ export default function App() {
   const addHighlightRef = useRef(addHighlight);
   addHighlightRef.current = addHighlight;
   // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
-  const stableSelect = useCallback((s: PdfSelection | null) => {
-    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current(s);
-    else setSelection(s);
+  const stableSelect = useCallback((s: PdfSelection | null, bookId: string) => {
+    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current({ sel: s, bookId });
+    else setSelection(s ? { sel: s, bookId } : null);
   }, []);
   const stableHighlightClick = useCallback((id: string) => { void jumpToNotes(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const stablePageClick = useCallback((page: number) => { void onPageClick(page); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const getBook = useCallback(() => {
-    const b = dataRef.current.books.find((x) => x.id === activeBookRef.current);
-    return b ? { bookId: b.id, entries: entriesRef.current } : null;
-  }, []);
+    const b = bookById(libraryTab(wsRef.current)?.bookId);
+    return b ? { bookId: b.id, entries: entriesFor(b) } : null;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveLabel = saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : saveState === "error" ? "Not saved" : "";
 
@@ -584,6 +699,88 @@ export default function App() {
     <div className="banner" role="alert">
       <div style={{ flex: 1 }}>{banner.map((b, i) => <p key={i}>{b}</p>)}</div>
       <button className="btn" onClick={() => setBanner([])}>Dismiss</button>
+    </div>
+  );
+
+  /* -------------------------------------------------------------- tab bodies */
+
+  const renderTab = (pane: Pane, tab: Tab) => {
+    if (!session) return null;
+    if (tab.kind === "note") {
+      const page = data.pages[tab.pageId];
+      if (!page) return null;
+      return (
+        <NotesPane
+          key={tab.id}
+          ref={(h: NotesHandle | null) => { if (h) notesRefs.set(pane.id, h); else notesRefs.delete(pane.id); }}
+          pageId={tab.pageId}
+          paneId={pane.id}
+          resetKey={`${session.folder}:${tab.pageId}:${resetNonce}`}
+          doc={page.doc}
+          highlights={data.highlights}
+          labelFor={labelFor}
+          getBook={getBook}
+          saveLabel={saveLabel}
+          zoom={tab.zoom}
+          onZoomCommit={(z) => { patchWs((w) => setZoom(w, tab.id, z)); commitZoom({ zoomNotes: z }); }}
+          onJump={(id) => { const h = dataRef.current.highlights.find((x) => x.id === id); if (h) goToHighlightPage(h); }}
+          onTagJump={jumpToTag}
+          onInsertTag={insertChapterTag}
+          onInsertQuote={() => clipToNote(selection)}
+          canQuote={!!selection}
+          onChange={onNoteChange}
+        />
+      );
+    }
+    const book = data.books.find((b) => b.id === tab.bookId);
+    const rt = book ? runtimes.get(book.id) : undefined;
+    if (!book || !rt) {
+      return (
+        <section className="col pdf-col welcome" aria-label="Textbook">
+          {book && failedBooks.has(book.id) ? (
+            <><h2>This textbook could not be opened.</h2><p>{book.file}</p></>
+          ) : (
+            <p className="status-line" role="status"><span className="spinner" aria-hidden />Opening textbook…</p>
+          )}
+        </section>
+      );
+    }
+    return (
+      <BookTabView
+        key={tab.id}
+        tab={tab}
+        book={book}
+        runtime={rt}
+        highlights={highlightsByBook.get(book.id) ?? []}
+        pages={pageList}
+        pdfRefs={pdfRefs}
+        canClip={!!selection}
+        tool={pdfTool}
+        color={hlColor}
+        onTool={(t) => applyToolChange(chooseTool({ tool: pdfTool, color: hlColor }, t))}
+        onColor={(c) => applyToolChange(chooseColor({ tool: pdfTool, color: hlColor }, c))}
+        flash={entryFlash?.tabId === tab.id ? { entryId: entryFlash.entryId, nonce: entryFlash.nonce } : null}
+        onSelect={stableSelect}
+        onHighlightClick={stableHighlightClick}
+        onPageClick={(bookId, page, travel) => void onPageClick(bookId, page, travel)}
+        onPageChange={(tabId, page) => patchWs((w) => setPage(w, tabId, page))}
+        onZoomCommit={(tabId, z) => { patchWs((w) => setZoom(w, tabId, z)); commitZoom({ zoomPdf: z }); }}
+        onClip={() => clipToNote(selection)}
+        onSetOffset={(bookId, current, printed) => update((d) => setBookOffset(d, bookId, printed === null ? null : offsetFrom(current, printed)), { notes: true })}
+        onAddEntry={(bookId, title, printed) => update((d) => addManualEntry(d, bookId, { title, page: toFilePage(bookId, printed) }), { notes: true })}
+        onSearchChange={(tabId, q) => patchWs((w) => setSearch(w, tabId, q))}
+      />
+    );
+  };
+
+  const emptyEl = (
+    <div className="welcome">
+      <h2>Nothing open</h2>
+      <p>{data.books.length || Object.keys(data.pages).length ? "Pick a note or textbook in the tree." : "Add a textbook, or start a note."}</p>
+      <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 8 }}>
+        <button className="btn pri" onClick={() => newNote()} disabled={!!busy}>New note</button>
+        <button className="btn" onClick={() => void addTextbookFlow()} disabled={!!busy}>Add textbook</button>
+      </div>
     </div>
   );
 
@@ -601,9 +798,8 @@ export default function App() {
         notebookName={session?.name ?? null}
         recent={recent}
         currentFolder={session?.folder ?? null}
-        openBookId={activeBookId}
+        openBookIds={openBookIds}
         openPageIds={openPageIds}
-        activePageId={activePageId}
         selectedSectionId={selectedSectionId}
         busy={!!busy}
         onPickNotebook={(f) => void switchNotebook(f)}
@@ -612,7 +808,7 @@ export default function App() {
         onOpenBook={openBook}
         onOpenPage={(id) => void openPage(id)}
         onSelectSection={setSelectedSectionId}
-        onNewNote={newNote}
+        onNewNote={() => newNote()}
         onNewSection={() => setNameDialog({ kind: "section" })}
         onAddTextbook={() => void addTextbookFlow()}
       />
@@ -628,77 +824,18 @@ export default function App() {
           </div>
         </main>
         ) : undefined}
-        workspace={session ? (<div className="legacy-split">
-          {book && runtime ? (
-            <PdfColumn
-              key={book.id}
-              fileName={book.file}
-              pdf={runtime.pdf}
-              highlights={data.highlights.filter((h) => h.bookId === book.id)}
-              entries={entries}
-              currentEntryId={currentEntryId}
-              taggedIds={taggedIds}
-              flashEntryId={flashEntryId}
-              currentPage={currentPage}
-              labelOf={labelOfActive}
-              offset={book.pageOffset}
-              hasLabels={!!runtime.labels}
-              travel={travel}
-              canClip={!!selection}
-              initialPage={startPage?.bookId === book.id ? startPage.page : undefined}
-              paneRef={pdfRef}
-              zoom={layout.zoomPdf}
-              onZoomCommit={(z) => commitZoom({ zoomPdf: z })}
-              tool={pdfTool}
-              color={hlColor}
-              onTool={(t) => applyToolChange(chooseTool({ tool: pdfTool, color: hlColor }, t))}
-              onColor={(c) => applyToolChange(chooseColor({ tool: pdfTool, color: hlColor }, c))}
-              onGoto={(pg) => pdfRef.current?.toPage(pg)}
-              onSelect={stableSelect}
-              onPageClick={stablePageClick}
-              onHighlightClick={stableHighlightClick}
-              onPageChange={setCurrentPage}
-              onStep={(d) => pdfRef.current?.toPage(Math.min(runtime.pdf.numPages, Math.max(1, currentPageRef.current + d)))}
-              onTravel={setTravel}
-              onClip={() => clipToNote(selection)}
-              onGotoEntry={(e) => pdfRef.current?.toPage(e.page)}
-              onSetOffset={(printed) => update((d) => setBookOffset(d, book.id, printed === null ? null : offsetFrom(currentPageRef.current, printed)), { notes: true })}
-              onAddEntry={(title, printed) => update((d) => addManualEntry(d, book.id, { title, page: toFilePage(printed) }), { notes: true })}
-            />
-          ) : (
-            <section className="col pdf-col welcome" aria-label="Textbook">
-              <h2>{data.books.length ? "Open a textbook" : "Add a textbook"}</h2>
-              <p>{data.books.length ? "Pick one from the tree." : "Choose the PDF you will take notes on."}</p>
-              {data.books.length === 0 && <button className="btn pri" style={{ justifySelf: "center" }} onClick={() => void addTextbookFlow()} disabled={!!busy}>Add textbook</button>}
-            </section>
-          )}
-          <div className="notes-cell">
+        workspace={session ? (
+          <>
             {bannerEl}
-              <NotesPane
-                ref={notesRef}
-                tabs={tabs}
-                activeId={activePageId}
-                resetKey={`${session.folder}:${activePageId}:${resetNonce}`}
-                doc={activePageId ? data.pages[activePageId]?.doc : undefined}
-                highlights={data.highlights}
-                labelFor={labelFor}
-                getBook={getBook}
-                saveLabel={saveLabel}
-                zoom={layout.zoomNotes}
-                onZoomCommit={(z) => commitZoom({ zoomNotes: z })}
-                busy={!!busy}
-                onSelect={(id) => void openPage(id)}
-                onClose={(id) => void closePage(id)}
-                onNew={newNote}
-                onJump={(id) => { const h = dataRef.current.highlights.find((x) => x.id === id); if (h) void goToHighlightPage(h); }}
-                onTagJump={(t) => void jumpToTag(t)}
-                onInsertTag={insertChapterTag}
-                onInsertQuote={() => clipToNote(selection)}
-                canQuote={!!selection}
-                onChange={(doc) => { if (activePageRef.current) { live.current = { pageId: activePageRef.current, doc }; scheduleSave(); } }}
-              />
-          </div>
-          </div>
+            <Workspace
+              ws={ws}
+              onChange={onWorkspaceChange}
+              renderTab={renderTab}
+              tabTitle={(t) => tabTitle(t, data)}
+              onNewNote={(paneId) => newNote(paneId)}
+              empty={emptyEl}
+            />
+          </>
         ) : undefined}
         hl={session ? ({ pin }) => (
           <LibraryPane
@@ -709,10 +846,10 @@ export default function App() {
             labelFor={labelFor}
             quotedIds={quotedIds}
             flashId={flashHighlightId}
-            openBookId={activeBookId}
-            currentPage={currentPage}
-            canAddToNote={activePageId !== null}
-            onGoToPage={(h) => void goToHighlightPage(h)}
+            openBookId={lib?.bookId ?? null}
+            currentPage={lib?.page ?? 1}
+            canAddToNote={target !== null}
+            onGoToPage={goToHighlightPage}
             onAddToNote={addToNote}
             onJumpToNotes={(h) => void jumpToNotes(h.id)}
             onDelete={setConfirmDelete}
@@ -721,7 +858,7 @@ export default function App() {
       />
 
       {selection && (
-        <div className="popover" style={{ left: selection.anchor.x, top: selection.anchor.y + 6 }} onMouseDown={(e) => e.preventDefault()}>
+        <div className="popover" style={{ left: selection.sel.anchor.x, top: selection.sel.anchor.y + 6 }} onMouseDown={(e) => e.preventDefault()}>
           <button className="btn" onClick={() => addHighlight(selection)}>Highlight</button>
           <button className="btn pri" onClick={() => clipToNote(selection)}>Clip to note</button>
         </div>

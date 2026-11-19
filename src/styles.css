@@ -108,11 +108,6 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 
 /* Notes column */
 .notes-col { background: var(--bg); }
-.tabs { height: var(--h-strip); flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); overflow: hidden; }
-.tab { height: 32px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 6px; background: var(--line-soft); border: none; border-top: 3px solid var(--line-strong); border-radius: 4px 4px 0 0; font-size: 12px; max-width: 180px; }
-.tab .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab.on { background: var(--accent-tint); border-top-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
-.tab .x { width: 20px; height: 20px; border: none; background: none; border-radius: 4px; display: grid; place-items: center; padding: 0; }
 .notes-work { flex: 1; min-height: 0; overflow: auto; background: var(--work); padding: 16px 20px 40px; }
 .notes-page { background: var(--surface); border: 1px solid #cbd1db; box-shadow: 0 1px 4px rgba(23,32,46,0.12); width: 818px; min-height: 1056px; margin: 0 auto; padding: 72px 96px 96px; }
 .notes-editor { outline: none; min-height: 60vh; line-height: 1.7; font-size: 15px; }
@@ -182,6 +177,4 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 }
 .flash-block { animation: flash 1.2s var(--ease-out); border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { .flash-block { animation: none; outline: 2px solid var(--accent); } }
-.notes-cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
-.notes-cell > .notes-col { flex: 1; border-right: none; min-height: 0; }
 .col.welcome { border-right: none; }

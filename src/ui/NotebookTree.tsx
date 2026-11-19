@@ -13,9 +13,10 @@ interface Props {
   notebookName: string | null;
   recent: RecentNotebook[];
   currentFolder: string | null;
-  openBookId: string | null;
-  openPageIds: string[];
-  activePageId: string | null;
+  /** Textbooks open in any tab. */
+  openBookIds: ReadonlySet<string>;
+  /** Notes open in any tab. */
+  openPageIds: ReadonlySet<string>;
   selectedSectionId: string | null;
   busy: boolean;
   onPickNotebook: (folder: string) => void;
@@ -54,9 +55,9 @@ export function NotebookTree(p: Props) {
         <div className="group">Textbooks</div>
         {hasNotebook && books.length === 0 && <p className="empty" style={{ padding: "4px 12px" }}>{needle ? "No match." : "None yet."}</p>}
         {books.map((b) => (
-          <button key={b.id} className={"row file" + (b.id === p.openBookId ? " on" : "")} onClick={() => p.onOpenBook(b.id)}>
+          <button key={b.id} className={"row file" + (p.openBookIds.has(b.id) ? " on" : "")} onClick={() => p.onOpenBook(b.id)}>
             <span className="t">{b.title}</span>
-            {b.id === p.openBookId && <span className="badge">PDF</span>}
+            {p.openBookIds.has(b.id) && <span className="badge">PDF</span>}
           </button>
         ))}
         <div className="group">
@@ -70,9 +71,9 @@ export function NotebookTree(p: Props) {
               <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><span className="dotc" style={{ background: SECTION_DOTS[i % SECTION_DOTS.length] }} /><span className="t">{s.title}</span></span>
             </button>
             {s.pages.map((pg) => (
-              <button key={pg.id} className={"row sub" + (pg.id === p.activePageId ? " on" : "")} onClick={() => p.onOpenPage(pg.id)}>
+              <button key={pg.id} className={"row sub" + (p.openPageIds.has(pg.id) ? " on" : "")} onClick={() => p.onOpenPage(pg.id)}>
                 <span className="t">{pg.title}</span>
-                {pg.id === p.activePageId && <span className="badge">Note</span>}
+                {p.openPageIds.has(pg.id) && <span className="badge">Note</span>}
               </button>
             ))}
           </div>

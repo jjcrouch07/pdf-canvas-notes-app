@@ -11,24 +11,29 @@ interface Props {
   onGoto: (page: number) => void;
   /** The query and current hit, whenever either changes. */
   onChange: (s: { query: string; active: SearchHit | null }) => void;
+  /** Text to start with (a rebuilt tab restores its search); the field is not focused when given. */
+  initialSearch?: string;
+  /** The typed text, whenever it changes. */
+  onSearchChange?: (query: string) => void;
 }
 
 const FLUSH_MS = 100;
 
 /** Find in the textbook: type, see "n of m", step with Enter / Shift+Enter or the arrows, Esc closes. */
-export function FindBar({ pdf, page, onClose, onGoto, onChange }: Props) {
-  const [query, setQuery] = useState("");
+export function FindBar({ pdf, page, onClose, onGoto, onChange, initialSearch, onSearchChange }: Props) {
+  const [query, setQuery] = useState(initialSearch ?? "");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [pos, setPos] = useState(-1);
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const cb = useRef({ onGoto, onChange });
-  cb.current = { onGoto, onChange };
+  const cb = useRef({ onGoto, onChange, onSearchChange });
+  cb.current = { onGoto, onChange, onSearchChange };
+  const seeded = useRef(!!initialSearch);
   const fromPage = useRef(page);
   fromPage.current = page;
 
-  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => { if (!seeded.current) input.current?.focus(); }, []);
 
   // Each new query aborts the previous run, so hits from an old query never show.
   useEffect(() => {
@@ -74,7 +79,7 @@ export function FindBar({ pdf, page, onClose, onGoto, onChange }: Props) {
 
   return (
     <div className="findbar" role="search">
-      <input ref={input} className="field" aria-label="Find in textbook" placeholder="Find in textbook" value={query} onChange={(e) => setQuery(e.target.value)}
+      <input ref={input} className="field" aria-label="Find in textbook" placeholder="Find in textbook" value={query} onChange={(e) => { setQuery(e.target.value); cb.current.onSearchChange?.(e.target.value); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); step(e.shiftKey ? -1 : 1); } else if (e.key === "Escape") { e.preventDefault(); onClose(); } }} />
       {running && <span className="spinner" aria-label="Searching" />}
       <span className="find-count mono" role="status">{status}</span>
