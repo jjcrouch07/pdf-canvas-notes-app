@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { LayoutNode } from "../../workspace/tree";
 import {
   activateTab,
@@ -13,6 +13,7 @@ import {
   type Tab,
   type Workspace as WorkspaceModel,
 } from "../../workspace/model";
+import { ResizeBar } from "./ResizeBar";
 import { PaneView, type ClipTarget } from "./PaneView";
 import "./workspace.css";
 
@@ -31,7 +32,7 @@ export function Workspace(p: WorkspaceProps) {
   const { ws, onChange } = p;
   if (!ws.root) return <div className="ws-empty">{p.empty}</div>;
 
-  const render = (node: LayoutNode): ReactNode => {
+  const render = (node: LayoutNode, path: number[]): ReactNode => {
     if (node.t === "pane") {
       const pane = ws.panes[node.id];
       if (!pane) return null;
@@ -60,17 +61,16 @@ export function Workspace(p: WorkspaceProps) {
     return (
       <div className={`split ${node.dir}`}>
         {node.kids.map((kid, i) => (
-          <div
-            key={kid.t === "pane" ? kid.id : `s${i}`}
-            className="cell"
-            style={{ flex: `${node.sizes[i]} 1 0` }}
-          >
-            {render(kid)}
-          </div>
+          <Fragment key={kid.t === "pane" ? kid.id : `s${i}`}>
+            {i > 0 && <ResizeBar ws={ws} path={path} index={i - 1} dir={node.dir} onChange={onChange} />}
+            <div className="cell" style={{ flex: `${node.sizes[i]} 1 0` }}>
+              {render(kid, [...path, i])}
+            </div>
+          </Fragment>
         ))}
       </div>
     );
   };
 
-  return <div className="tiles">{render(ws.root)}</div>;
+  return <div className="tiles">{render(ws.root, [])}</div>;
 }

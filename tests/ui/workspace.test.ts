@@ -1,8 +1,9 @@
 import { createElement as h, act } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { dropItem, emptyWorkspace, openItem, type Tab, type Workspace as Ws } from "../../src/workspace/model";
 import { Workspace } from "../../src/ui/workspace/Workspace";
+import { MIN_SHARE, type LayoutNode } from "../../src/workspace/tree";
 
 beforeAll(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -188,6 +189,69 @@ describe("Workspace", () => {
     click(item);
     expect(Object.keys(calls[calls.length - 1].panes).length).toBe(3);
     expect(document.querySelector('[role="menu"]')).toBeNull();
+    unmount();
+  });
+});
+
+const rootSplit = (ws: Ws) => ws.root as Extract<LayoutNode, { t: "split" }>;
+const share = (ws: Ws, i = 0) => { const k = rootSplit(ws).sizes; return k[i] / k.reduce((a, b) => a + b, 0); };
+
+describe("resize bars", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("renders one separator for two panes and two for a three-pane row", () => {
+    const two = twoPanes();
+    const a = mount(two);
+    expect(a.el.querySelectorAll('[role="separator"]').length).toBe(1);
+    a.unmount();
+    const three = dropItem(two, { kind: "note", pageId: "pg3" }, { paneId: Object.keys(two.panes)[1], zone: "right" }, counter());
+    const b = mount(three);
+    expect(b.el.querySelectorAll('[role="separator"]').length).toBe(2);
+    b.unmount();
+  });
+
+  it("separator exposes orientation and the first child's share in percent", () => {
+    const { el, unmount } = mount(twoPanes());
+    const bar = el.querySelector('[role="separator"]') as HTMLElement;
+    expect(bar.getAttribute("aria-orientation")).toBe("vertical");
+    expect(bar.getAttribute("aria-valuenow")).toBe("50");
+    expect(bar.tabIndex).toBe(0);
+    unmount();
+  });
+
+  it("ArrowRight / ArrowLeft move the first pane by 5% and never below MIN_SHARE", () => {
+    const { el, ref, calls, unmount } = mount(twoPanes());
+    const bar = el.querySelector('[role="separator"]') as HTMLElement;
+    const key = (k: string) => act(() => { bar.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); });
+    key("ArrowRight");
+    expect(share(ref.ws)).toBeCloseTo(0.55, 5);
+    key("ArrowLeft"); key("ArrowLeft");
+    expect(share(ref.ws)).toBeCloseTo(0.45, 5);
+    for (let i = 0; i < 20; i++) key("ArrowLeft");
+    expect(share(ref.ws)).toBeCloseTo(MIN_SHARE, 5);
+    expect(calls.length).toBe(23);
+    unmount();
+  });
+
+  it("dragging computes delta from total movement since pointer-down, against the latest workspace", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: 1000, height: 500 } as DOMRect);
+    const { el, ref, unmount } = mount(twoPanes());
+    const bar = el.querySelector('[role="separator"]') as HTMLElement;
+    const ptr = (type: string, x: number) => act(() => { bar.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, button: 0 })); });
+    ptr("pointerdown", 500);
+    ptr("pointermove", 600);
+    expect(share(ref.ws)).toBeCloseTo(0.6, 5);
+    // something else changes the workspace mid-drag
+    const other = Object.keys(ref.ws.panes)[1];
+    ref.ws = { ...ref.ws, focus: other };
+    ptr("pointermove", 700);
+    expect(share(ref.ws)).toBeCloseTo(0.7, 5);
+    expect(ref.ws.focus).toBe(other);
+    ptr("pointermove", 100);
+    expect(share(ref.ws)).toBeCloseTo(MIN_SHARE, 5);
+    ptr("pointerup", 100);
+    ptr("pointermove", 900);
+    expect(share(ref.ws)).toBeCloseTo(MIN_SHARE, 5);
     unmount();
   });
 });
