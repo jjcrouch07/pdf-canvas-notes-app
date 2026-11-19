@@ -1,0 +1,93 @@
+import type { Editor, JSONContent } from "@tiptap/core";
+import { nextTabStop } from "./tabNode";
+
+/** Where a double-click on empty page space puts the caret, and what it takes to get a line there. */
+export type Placement =
+  | { kind: "below"; paragraphs: number; tabs: number }
+  | { kind: "eol"; pos: number; tabs: number }
+  | { kind: "line"; pos: number };
+
+const MAX_TABS = 40;
+const MAX_LINES = 60;
+/** A click this far (or nearer) before a stop still counts as reaching it. */
+const TAB_REACH_SLACK = 6;
+
+/** Blank lines needed to reach a click `gap` px below the last block, given its bottom margin and the pitch of one line. */
+export function blankLinesBelow(gap: number, margin: number, pitch: number): number {
+  if (gap <= margin || pitch <= 0) return 0;
+  return Math.min(MAX_LINES, Math.ceil((gap - margin) / pitch));
+}
+
+/** How many tabs carry text that ends at `fromX` to the last stop at or just before `targetX` (all unzoomed px). */
+export function tabsToReach(fromX: number, targetX: number, stops: readonly number[]): number {
+  let x = fromX, n = 0;
+  while (n < MAX_TABS) {
+    const next = nextTabStop(x, stops);
+    if (next > targetX + TAB_REACH_SLACK) break;
+    x = next;
+    n++;
+  }
+  return n;
+}
+
+const tabs = (n: number): JSONContent[] => Array.from({ length: n }, () => ({ type: "tab" }));
+
+/** Make a placement happen: one undo step for the edit, then the caret. */
+export function applyPlacement(editor: Editor, p: Placement): void {
+  if (p.kind === "line") { editor.chain().focus().setTextSelection(p.pos).run(); return; }
+  if (p.kind === "eol") {
+    if (p.tabs > 0) editor.commands.insertContentAt(p.pos, tabs(p.tabs));
+    editor.chain().focus().setTextSelection(p.pos + p.tabs).run();
+    return;
+  }
+  const blank: JSONContent[] = Array.from({ length: p.paragraphs }, () => ({ type: "paragraph" }));
+  if (p.tabs > 0) blank[blank.length - 1] = { type: "paragraph", content: tabs(p.tabs) };
+  editor.commands.insertContentAt(editor.state.doc.content.size, blank);
+  editor.chain().focus().setTextSelection(editor.state.doc.content.size - 1).run();
+}
+
+/**
+ * Work out what a double-click at the given screen point should do, or null to leave it to the browser (a double-click
+ * on text selects a word). Below the last block it adds blank lines down to the click; right of a line's end it adds
+ * tabs out to the click; in the page margins it moves the caret to the start or end of the line there.
+ */
+export function planPlacement(editor: Editor, clientX: number, clientY: number): Placement | null {
+  const view = editor.view;
+  const dom = view.dom as HTMLElement;
+  const box = dom.getBoundingClientRect();
+  const scale = dom.offsetWidth ? box.width / dom.offsetWidth : 1;
+  const last = dom.lastElementChild as HTMLElement | null;
+  if (!last || !scale) return null;
+  const lastRect = last.getBoundingClientRect();
+  const margin = (parseFloat(getComputedStyle(last).marginBottom) || 6) * scale;
+  const gap = clientY - lastRect.bottom;
+  const x = (clientX - box.left) / scale;
+
+  if (gap > margin) {
+    const line = (parseFloat(getComputedStyle(dom).lineHeight) || 26) * scale;
+    const n = blankLinesBelow(gap, margin, line + margin);
+    return n > 0 ? { kind: "below", paragraphs: n, tabs: tabsToReach(0, x, []) } : null;
+  }
+
+  const hit = view.posAtCoords({ left: Math.min(Math.max(clientX, box.left + 2), box.right - 2), top: clientY });
+  if (!hit) return null;
+  const $pos = view.state.doc.resolve(hit.pos);
+  if (!$pos.parent.isTextblock) return null;
+  const end = view.coordsAtPos($pos.end());
+  if (clientY < end.top - 2 || clientY > end.bottom + 2) return null;
+  if (clientX < box.left) return { kind: "line", pos: $pos.start() };
+  if (clientX > box.right) return { kind: "line", pos: $pos.end() };
+  if (clientX <= end.right + 8 || $pos.depth !== 1) return null;
+  const stops = ($pos.parent.attrs.tabStops as number[] | undefined) ?? [];
+  const n = tabsToReach((end.right - box.left) / scale, x, stops);
+  return { kind: "eol", pos: $pos.end(), tabs: n };
+}
+
+/** Handle a double-click on the note page. Returns true when it placed the caret. */
+export function placeCaretAt(editor: Editor, clientX: number, clientY: number): boolean {
+  if (editor.isDestroyed) return false;
+  const plan = planPlacement(editor, clientX, clientY);
+  if (!plan) return false;
+  applyPlacement(editor, plan);
+  return true;
+}
