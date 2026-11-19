@@ -9,18 +9,42 @@ Mockups live on a private Claude canvas: https://claude.ai/artifact/Y4LFEbAJ3pqR
 
 ## Screen model
 
-Designed for a 1440 px wide window (Mac). Four cards, left to right. The widths below are the
-defaults: since 2026-11-12 every boundary is draggable, the notebook tree and highlight library
-can be pinned or collapsed to a strip, and the PDF and notes zoom independently. See
-`docs/superpowers/specs/2026-11-12-fluid-panes-design.md` (and the prototype beside it) for the
-behaviour and exact appearance; it overrides this section where they differ.
+Designed for a 1440 px wide window (Mac). Three regions, left to right: the notebook tree, a
+**workspace**, and the highlight library. Since 2026-11-13 the workspace replaces the fixed PDF
+and notes columns (see "Workspace" below). The tree and highlight library can be pinned or
+collapsed to a strip and every boundary is draggable
+(`docs/superpowers/specs/2026-11-12-fluid-panes-design.md`). The free-panes spec,
+`docs/superpowers/specs/2026-11-13-free-panes-design.md`, overrides this section where they differ.
 
-| Column | Width | Job |
+| Region | Width | Job |
 |---|---|---|
 | Notebook tree | 220 | Pick a notebook; pick a textbook or a note |
-| PDF pane | 380 | Read the open textbook |
-| Notes pane | flexible (about 570) | Edit the open note |
+| Workspace | flexible (at least 420) | Any number of panes, each with tabs that are notes or textbooks |
 | Highlight library | 290 | Highlights of the open notebook |
+
+### Workspace
+
+A tiling layout of panes: split side by side or stacked, nested, resizable with thin bars
+(a pane never shrinks below about 12% of its split). Each pane has a tab strip; a tab is one
+**note** or one **textbook**, and the pane shows the PDF header and viewer for a textbook or the
+notes ribbon, ruler and page for a note. One pane is allowed; closing the last tab closes the
+pane, and an empty workspace accepts drops.
+
+- **Getting things in:** click a tree item (opens a tab in the focused pane) or drag it onto a
+  pane: left or right quarter splits, top or bottom fifth stacks, the tab strip or middle adds a
+  tab. Tabs drag between panes and to edges. Drags use pointer events. Every drag action also has
+  a button or the tab menu ("⋯" or right-click: Split right, Split below, Move to other pane).
+- **One home per note:** a note is open in at most one tab; opening it again focuses that tab.
+  A textbook can be open in several tabs ("Biology 2e (2)") with its own page, zoom, rail and
+  search; highlights belong to the book and show in every copy.
+- **Clip target:** exactly one note pane receives clips (yellow "Clips go here" chip; other
+  note panes show "Clip here"). With no note pane, clip actions say so and change nothing.
+- **Focus:** the last-focused pane. Tree and library clicks never change it.
+- **Remembered per notebook** in local storage: the pane tree and sizes, every pane's tabs, each
+  tab's page, zoom and rail view, the clip target and the focused pane. A notebook with no saved
+  workspace opens as one textbook pane beside one note pane.
+- **Notebook manager** ("Manage notebooks…" in the switcher): Open, Rename (display name only),
+  Remove (only forgets it in the list; files stay) and New.
 
 There is **no app-wide header**. Each pane carries its own chrome, and all panes share one look
 so the app reads as one thing.
@@ -28,9 +52,8 @@ so the app reads as one thing.
 ### Notebook = the whole course
 
 A notebook holds its textbooks and its notes together. The tree has two groups: **Textbooks**
-and **Notes**. Clicking a PDF opens it in the PDF pane. Clicking a note opens it in the notes
-pane. Both panes stay visible, so there is no textbook/notes switcher. The tree tags what is
-open (`PDF`, `Note`).
+and **Notes**. Clicking a PDF or a note opens it as a tab in the focused workspace pane (or
+drag it onto a pane). The tree tags what is open (`PDF`, `Note`).
 
 **Notebook switcher:** the dropdown at the top of the tree. It lists notebooks with textbook
 and note counts, a search box, and New notebook. Switching swaps the tree, both panes' open
@@ -38,13 +61,13 @@ tabs and the highlight library together. Each notebook remembers what was open.
 
 ### PDF pane
 
-One slim header: file name, and a **Contents** button. No file tabs (the tree already picks
-the textbook) and no Read/Pages/Outline row.
+One slim header: file name and the rail toggle. The tab strip above it picks the textbook;
+there is no Read/Pages/Outline row.
 
-- **Contents:** a drawer over the left of the pane (about 250 px). Filter box; chapter and
-  section titles with page numbers; the current chapter highlighted with its sections
-  expanded. Clicking an entry jumps to that page and closes the drawer. A dot beside a
-  chapter means it is tagged in your notes (legend at the bottom of the drawer).
+- **Contents:** since 2026-11-13 it lives in the pages rail (a Pages / Contents control at the
+  top of the rail, remembered per textbook tab), not a drawer. Filter box; chapter and
+  section titles with page numbers; the current chapter highlighted. Clicking an entry jumps to
+  that page and keeps the rail open. A dot beside a chapter means it is tagged in your notes.
 - Toolbar: previous/next page, highlight colour swatches, **Clip to note**.
 - Under the toolbar: page position and zoom.
 

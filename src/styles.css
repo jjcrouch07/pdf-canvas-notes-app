@@ -93,26 +93,19 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .textLayer { z-index: 1; }
 .swatches { display: flex; gap: 6px; }
 .swatches i { width: 22px; height: 22px; border-radius: 4px; display: block; }
-.drawer { position: absolute; left: 0; top: var(--h-strip); bottom: var(--h-status); width: 250px; z-index: 6; background: var(--surface); border-right: 1px solid var(--line-strong); box-shadow: 6px 0 18px rgba(23,32,46,0.14); display: flex; flex-direction: column; transform: translateX(-100%); visibility: hidden; transition: transform 200ms var(--ease-out), visibility 0s linear 200ms; }
-.drawer.open { transform: none; visibility: visible; transition: transform 200ms var(--ease-out); }
-.drawer .list { flex: 1; min-height: 0; overflow: auto; padding: 2px 8px; }
-.drawer .entry { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: none; background: none; border-radius: 5px; padding: 6px 8px; min-height: 30px; }
-.drawer .entry.on { background: var(--accent-tint); color: var(--accent-ink); font-weight: 700; }
-.drawer .entry.flash { animation: flash 1.2s var(--ease-out); }
-.drawer .pg { font: 11px var(--font-mono); color: var(--ink-2); flex: none; }
-.drawer .tagdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; }
-.drawer .legend { height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--ink-2); }
-.drawer .form { padding: 10px 12px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--ink-2); }
-.drawer .form label { display: flex; flex-direction: column; gap: 3px; }
-.drawer .form .inline { display: flex; align-items: center; gap: 6px; }
+.contents-panel .list { flex: 1; min-height: 0; overflow: auto; padding: 2px 8px; }
+.contents-panel .entry { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: none; background: none; border-radius: 5px; padding: 6px 8px; min-height: 30px; }
+.contents-panel .entry.on { background: var(--accent-tint); color: var(--accent-ink); font-weight: 700; }
+.contents-panel .entry.flash { animation: flash 1.2s var(--ease-out); }
+.contents-panel .pg { font: 11px var(--font-mono); color: var(--ink-2); flex: none; }
+.contents-panel .tagdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; }
+.contents-panel .legend { height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--ink-2); }
+.contents-panel .form { padding: 10px 12px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.contents-panel .form label { display: flex; flex-direction: column; gap: 3px; }
+.contents-panel .form .inline { display: flex; align-items: center; gap: 6px; }
 
 /* Notes column */
 .notes-col { background: var(--bg); }
-.tabs { height: var(--h-strip); flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); overflow: hidden; }
-.tab { height: 32px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 6px; background: var(--line-soft); border: none; border-top: 3px solid var(--line-strong); border-radius: 4px 4px 0 0; font-size: 12px; max-width: 180px; }
-.tab .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab.on { background: var(--accent-tint); border-top-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
-.tab .x { width: 20px; height: 20px; border: none; background: none; border-radius: 4px; display: grid; place-items: center; padding: 0; }
 .notes-work { flex: 1; min-height: 0; overflow: auto; background: var(--work); padding: 16px 20px 40px; }
 .notes-page { background: var(--surface); border: 1px solid #cbd1db; box-shadow: 0 1px 4px rgba(23,32,46,0.12); width: 818px; min-height: 1056px; margin: 0 auto; padding: 72px 96px 96px; }
 .notes-editor { outline: none; min-height: 60vh; line-height: 1.7; font-size: 15px; }
@@ -177,11 +170,22 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 1.6s; }
-  .hl.flash, .card.flash, .highlight-quote.flash, .chapter-tag.flash, .drawer .entry.flash, .toast, .menu { animation: none; }
-  .drawer, .drawer.open, .btn { transition: none; }
+  .hl.flash, .card.flash, .highlight-quote.flash, .chapter-tag.flash, .contents-panel .entry.flash, .toast, .menu { animation: none; }
+  .btn { transition: none; }
 }
 .flash-block { animation: flash 1.2s var(--ease-out); border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { .flash-block { animation: none; outline: 2px solid var(--accent); } }
-.notes-cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
-.notes-cell > .notes-col { flex: 1; border-right: none; min-height: 0; }
 .col.welcome { border-right: none; }
+
+/* Notebook manager */
+.modal.nbm { width: min(640px, 92vw); max-height: 80vh; display: flex; flex-direction: column; }
+.nbm-list { list-style: none; margin: 12px 0 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--line); }
+.nbm-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.nbm-info { min-width: 0; flex: 1; }
+.nbm-info .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbm-folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbm-tag { margin-left: 8px; font-size: 11px; font-weight: 500; color: var(--accent); }
+.nbm-edit { display: flex; gap: 6px; align-items: center; }
+.nbm-edit .field { margin-top: 0; flex: 1; min-width: 0; }
+.nbm-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.nbm-note { margin-top: 12px; }

@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type PointerEvent, type ReactNode } from "react";
+import type { Item } from "../workspace/model";
 import type { NotebookData } from "../core/types";
 import { NotebookSwitcher } from "./NotebookSwitcher";
 import type { RecentNotebook } from "../core/recent";
@@ -13,20 +14,24 @@ interface Props {
   notebookName: string | null;
   recent: RecentNotebook[];
   currentFolder: string | null;
-  openBookId: string | null;
-  openPageIds: string[];
-  activePageId: string | null;
+  /** Textbooks open in any tab. */
+  openBookIds: ReadonlySet<string>;
+  /** Notes open in any tab. */
+  openPageIds: ReadonlySet<string>;
   selectedSectionId: string | null;
   busy: boolean;
   onPickNotebook: (folder: string) => void;
   onNewNotebook: () => void;
   onOpenFolder: () => void;
+  onManage: () => void;
   onOpenBook: (id: string) => void;
   onOpenPage: (id: string) => void;
   onSelectSection: (id: string) => void;
   onNewNote: () => void;
   onNewSection: () => void;
   onAddTextbook: () => void;
+  /** Pointer-down on a book or note row: may become a drag into a pane (a plain click still opens it). */
+  onDragStart?: (e: PointerEvent<HTMLElement>, item: Item, label: string) => void;
 }
 
 export function NotebookTree(p: Props) {
@@ -45,7 +50,7 @@ export function NotebookTree(p: Props) {
     <nav className="col tree" aria-label="Notebook">
       <div className="strip">
         {p.pin}
-        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={p.busy} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} />
+        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={p.busy} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} onManage={p.onManage} />
       </div>
       <div className="tree-search">
         <input className="field" style={{ width: "100%" }} placeholder="Search this notebook" aria-label="Search this notebook" value={q} onChange={(e) => setQ(e.target.value)} disabled={!hasNotebook} />
@@ -54,9 +59,9 @@ export function NotebookTree(p: Props) {
         <div className="group">Textbooks</div>
         {hasNotebook && books.length === 0 && <p className="empty" style={{ padding: "4px 12px" }}>{needle ? "No match." : "None yet."}</p>}
         {books.map((b) => (
-          <button key={b.id} className={"row file" + (b.id === p.openBookId ? " on" : "")} onClick={() => p.onOpenBook(b.id)}>
+          <button key={b.id} className={"row file" + (p.openBookIds.has(b.id) ? " on" : "")} onClick={() => p.onOpenBook(b.id)} onPointerDown={(e) => p.onDragStart?.(e, { kind: "book", bookId: b.id }, b.title)}>
             <span className="t">{b.title}</span>
-            {b.id === p.openBookId && <span className="badge">PDF</span>}
+            {p.openBookIds.has(b.id) && <span className="badge">PDF</span>}
           </button>
         ))}
         <div className="group">
@@ -70,9 +75,9 @@ export function NotebookTree(p: Props) {
               <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><span className="dotc" style={{ background: SECTION_DOTS[i % SECTION_DOTS.length] }} /><span className="t">{s.title}</span></span>
             </button>
             {s.pages.map((pg) => (
-              <button key={pg.id} className={"row sub" + (pg.id === p.activePageId ? " on" : "")} onClick={() => p.onOpenPage(pg.id)}>
+              <button key={pg.id} className={"row sub" + (p.openPageIds.has(pg.id) ? " on" : "")} onClick={() => p.onOpenPage(pg.id)} onPointerDown={(e) => p.onDragStart?.(e, { kind: "note", pageId: pg.id }, pg.title)}>
                 <span className="t">{pg.title}</span>
-                {pg.id === p.activePageId && <span className="badge">Note</span>}
+                {p.openPageIds.has(pg.id) && <span className="badge">Note</span>}
               </button>
             ))}
           </div>

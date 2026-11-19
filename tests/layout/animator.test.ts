@@ -28,16 +28,16 @@ function harness(reduce = false, initial: Record<string, number> = {}) {
 describe("Animator", () => {
   it("animates to the target and settles exactly", () => {
     const { a, advance, hasPending } = harness();
-    a.go("pdf", 100);
+    a.go("hl", 100);
     advance(300);
-    expect(a.get("pdf")).toBe(100);
-    expect(a.velocity("pdf")).toBe(0);
+    expect(a.get("hl")).toBe(100);
+    expect(a.velocity("hl")).toBe(0);
     expect(hasPending()).toBe(false);
   });
 
   it("starts from its initial value", () => {
-    const { a, frames } = harness(false, { pdf: 380 });
-    expect(a.get("pdf")).toBe(380);
+    const { a, frames } = harness(false, { hl: 380 });
+    expect(a.get("hl")).toBe(380);
     expect(frames.count).toBe(0);
   });
 
@@ -58,24 +58,24 @@ describe("Animator", () => {
 
   it("a direct set cancels a running animation", () => {
     const { a, advance } = harness();
-    a.go("pdf", 100);
+    a.go("hl", 100);
     advance(5);
-    a.set("pdf", 7);
+    a.set("hl", 7);
     advance(20);
-    expect(a.get("pdf")).toBe(7);
-    expect(a.velocity("pdf")).toBe(0);
+    expect(a.get("hl")).toBe(7);
+    expect(a.velocity("hl")).toBe(0);
   });
 
   it("retargeting mid-flight keeps the velocity", () => {
     const { a, advance } = harness();
-    a.set("pdf", 0);
-    a.go("pdf", 100);
+    a.set("hl", 0);
+    a.go("hl", 100);
     advance(5);
-    const before = a.get("pdf");
-    expect(a.velocity("pdf")).toBeGreaterThan(0);
-    a.go("pdf", 0);
+    const before = a.get("hl");
+    expect(a.velocity("hl")).toBeGreaterThan(0);
+    a.go("hl", 0);
     advance(1);
-    expect(a.get("pdf")).toBeGreaterThan(before);
+    expect(a.get("hl")).toBeGreaterThan(before);
   });
 
   it("a seeded velocity starts the motion at that velocity", () => {
@@ -102,7 +102,7 @@ describe("Animator", () => {
 
   it("dispose cancels the pending frame", () => {
     const { a, advance, hasPending, frames } = harness();
-    a.go("pdf", 100);
+    a.go("hl", 100);
     a.dispose();
     expect(hasPending()).toBe(false);
     const before = frames.count;

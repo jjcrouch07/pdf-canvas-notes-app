@@ -80,6 +80,20 @@ export function updatePageDoc(data: NotebookData, pageId: string, doc: JSONConte
   return { ...data, pages: { ...data.pages, [pageId]: { ...page, doc } } };
 }
 
+/**
+ * Folds the live doc of each open note into the notebook, so saving keeps every note that is open,
+ * not just the one with focus. Ids that no longer exist are skipped; an empty map returns `data` itself.
+ */
+export function applyLiveDocs(data: NotebookData, live: ReadonlyMap<string, JSONContent>): NotebookData {
+  let next = data;
+  for (const [pageId, doc] of live) {
+    if (!next.pages[pageId]) continue;
+    next = updatePageDoc(next, pageId, doc);
+    next = { ...next, pages: { ...next.pages, [pageId]: applyAutoTitle(next.pages[pageId], doc) } };
+  }
+  return next;
+}
+
 const textOf = (n: JSONContent): string => (n.type === "text" ? (n.text ?? "") : (n.content ?? []).map(textOf).join(""));
 
 /** First non-empty line of a document, at most 60 characters, or null when it has no text. */

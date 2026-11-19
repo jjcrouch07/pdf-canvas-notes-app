@@ -18,7 +18,7 @@ describe("PaneShell", () => {
     const root = createRoot(el);
     const base = { layout: unpinned, onLayoutChange() {}, treeLabel: "x", tree: () => h("div", null, "tree") };
     act(() => root.render(h(PaneShell, { ...base, welcome: h("div", null, "welcome") } as PaneShellProps)));
-    act(() => root.render(h(PaneShell, { ...base, pdf: h("div"), notes: h("div"), hl: () => h("div", null, "hl"), hlCount: 3 } as PaneShellProps)));
+    act(() => root.render(h(PaneShell, { ...base, workspace: h("div", null, "ws"), hl: () => h("div", null, "hl"), hlCount: 3 } as PaneShellProps)));
 
     const slot = el.querySelector(".bar-hl") as HTMLElement;
     const panel = el.querySelector(".bar-panel-hl") as HTMLElement;
@@ -29,11 +29,24 @@ describe("PaneShell", () => {
     act(() => root.unmount());
   });
 
+  it("hosts the workspace in exactly one fill card and has no PDF/notes handle", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const base = { layout: DEFAULT_LAYOUT, onLayoutChange() {}, treeLabel: "x", tree: () => h("div", null, "tree"), workspace: h("div", null, "ws"), hl: () => h("div", null, "hl") };
+    act(() => root.render(h(PaneShell, base as PaneShellProps)));
+    const fills = el.querySelectorAll(".pane-fill");
+    expect(fills.length).toBe(1);
+    expect(fills[0].textContent).toBe("ws");
+    expect(el.querySelector('[aria-label="Resize PDF and notes"]')).toBeNull();
+    act(() => root.unmount());
+  });
+
   it("does not overwrite widths the animator wrote when the layout prop changes", () => {
     const el = document.createElement("div");
     document.body.appendChild(el);
     const root = createRoot(el);
-    const base = { onLayoutChange() {}, treeLabel: "x", tree: () => h("div", null, "tree"), pdf: h("div"), notes: h("div"), hl: () => h("div", null, "hl") };
+    const base = { onLayoutChange() {}, treeLabel: "x", tree: () => h("div", null, "tree"), workspace: h("div", null, "ws"), hl: () => h("div", null, "hl") };
     act(() => root.render(h(PaneShell, { ...base, layout: DEFAULT_LAYOUT } as PaneShellProps)));
     const slot = el.querySelector(".bar-tree") as HTMLElement;
     slot.style.width = "123px"; // what the animator does mid-flight

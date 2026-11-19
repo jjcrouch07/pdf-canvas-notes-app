@@ -1,6 +1,6 @@
 import { ChevronDown, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { RecentNotebook } from "../core/recent";
+import { displayName, type RecentNotebook } from "../core/recent";
 
 interface Props {
   name: string | null;
@@ -10,10 +10,11 @@ interface Props {
   onPick: (folder: string) => void;
   onNew: () => void;
   onOpenFolder: () => void;
+  onManage: () => void;
 }
 
 /** The dropdown at the top of the tree: recent notebooks with counts, a find box, New notebook. */
-export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder }: Props) {
+export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder, onManage }: Props) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -27,7 +28,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
     return () => { document.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  const shown = useMemo(() => recent.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())), [recent, q]);
+  const shown = useMemo(() => recent.filter((r) => displayName(r).toLowerCase().includes(q.trim().toLowerCase())), [recent, q]);
 
   return (
     <div ref={root} style={{ width: "100%" }}>
@@ -45,13 +46,14 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
             {shown.length === 0 && <p className="empty" style={{ padding: 8 }}>No notebooks yet.</p>}
             {shown.map((r) => (
               <button key={r.folder} className={"row" + (r.folder === currentFolder ? " on" : "")} role="option" aria-selected={r.folder === currentFolder} onClick={() => { setOpen(false); if (r.folder !== currentFolder) onPick(r.folder); }}>
-                <span className="t">{r.name}</span>
+                <span className="t">{displayName(r)}</span>
                 <span className="meta">{r.books} textbook{r.books === 1 ? "" : "s"} · {r.notes} note{r.notes === 1 ? "" : "s"}</span>
               </button>
             ))}
           </div>
           <button className="btn pri" onClick={() => { setOpen(false); onNew(); }}><Plus size={14} strokeWidth={2.5} />New notebook</button>
           <button className="btn" onClick={() => { setOpen(false); onOpenFolder(); }}>Open a notebook folder</button>
+          <button className="btn" onClick={() => { setOpen(false); onManage(); }}>Manage notebooks…</button>
         </div>
       )}
     </div>

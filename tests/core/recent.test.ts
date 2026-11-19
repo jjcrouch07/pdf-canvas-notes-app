@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgetNotebook, loadOpenState, loadRecent, rememberOpenState, touchRecent, type KeyValueStore } from "../../src/core/recent";
+import { displayName, renameNotebook, forgetNotebook, loadOpenState, loadRecent, rememberOpenState, touchRecent, type KeyValueStore } from "../../src/core/recent";
 
 const mem = (): KeyValueStore & { map: Map<string, string> } => {
   const map = new Map<string, string>();
@@ -46,5 +46,26 @@ describe("open state per notebook", () => {
     const s = mem();
     s.setItem("pdfnotes.open", JSON.stringify({ "/a": { bookId: 5 } }));
     expect(loadOpenState(s, "/a")).toBeNull();
+  });
+  it("renames the display name only, trims, clears on empty, ignores unknown folders", () => {
+    const s = mem();
+    touchRecent(s, { folder: "/a", name: "Sample Notebook", books: 1, notes: 2 }, 1);
+    renameNotebook(s, "/a", "  Renamed  ");
+    expect(loadRecent(s)[0]).toMatchObject({ folder: "/a", name: "Sample Notebook", customName: "Renamed" });
+    renameNotebook(s, "/nope", "X");
+    expect(loadRecent(s)).toHaveLength(1);
+    renameNotebook(s, "/a", "   ");
+    expect(loadRecent(s)[0].customName).toBeUndefined();
+  });
+  it("keeps the custom name when touchRecent refreshes counts", () => {
+    const s = mem();
+    touchRecent(s, { folder: "/a", name: "Sample Notebook", books: 1, notes: 2 }, 1);
+    renameNotebook(s, "/a", "Renamed");
+    touchRecent(s, { folder: "/a", name: "Sample Notebook", books: 3, notes: 9 }, 2);
+    expect(loadRecent(s)[0]).toMatchObject({ customName: "Renamed", books: 3, notes: 9, openedAt: 2 });
+  });
+  it("displayName falls back to name", () => {
+    expect(displayName({ folder: "/a", name: "N", books: 0, notes: 0, openedAt: 0 })).toBe("N");
+    expect(displayName({ folder: "/a", name: "N", customName: "C", books: 0, notes: 0, openedAt: 0 })).toBe("C");
   });
 });
