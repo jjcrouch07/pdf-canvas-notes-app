@@ -2,7 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import {
   addManualEntry, addPage, applyAutoTitle, addSection, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
-  registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
+  applyLiveDocs, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
 import type { Highlight, NotebookData } from "../../src/core/types";
@@ -144,5 +144,43 @@ describe("registerUnlistedTextbooks", () => {
     const r = registerUnlistedTextbooks(listed, ["a.pdf"]);
     expect(r.added).toEqual([]);
     expect(r.data).toBe(listed);
+  });
+});
+
+describe("applyLiveDocs", () => {
+  const text = (t: string): JSONContent => doc({ type: "paragraph", content: [{ type: "text", text: t }] });
+  const twoPages = () => {
+    const first = addPage(emptyNotebook(), null, "Untitled");
+    const second = addPage(first.data, null, "Untitled");
+    return { data: second.data, a: first.page.id, b: second.page.id };
+  };
+  it("applies each live doc to its own page so several open notes are all saved", () => {
+    const { data, a, b } = twoPages();
+    const next = applyLiveDocs(data, new Map([[a, text("Review Focus 1")], [b, text("Lab notes for Monday")]]));
+    expect(JSON.stringify(next.pages[a].doc)).toContain("Review Focus 1");
+    expect(JSON.stringify(next.pages[b].doc)).toContain("Lab notes for Monday");
+    expect(JSON.stringify(next.pages[a].doc)).not.toContain("Lab notes");
+  });
+  it("derives each page's auto title from its own doc", () => {
+    const { data, a, b } = twoPages();
+    const next = applyLiveDocs(data, new Map([[a, text("Cell cycle")], [b, text("Enzyme rates")]]));
+    expect(next.pages[a].title).toBe("Cell cycle");
+    expect(next.pages[b].title).toBe("Enzyme rates");
+  });
+  it("ignores a page id that no longer exists and still applies the rest", () => {
+    const { data, a } = twoPages();
+    const next = applyLiveDocs(data, new Map([["gone", text("Orphan")], [a, text("Kept")]]));
+    expect(next.pages["gone"]).toBeUndefined();
+    expect(next.pages[a].title).toBe("Kept");
+  });
+  it("returns the same object for an empty map", () => {
+    const { data } = twoPages();
+    expect(applyLiveDocs(data, new Map())).toBe(data);
+  });
+  it("does not modify its input", () => {
+    const { data, a } = twoPages();
+    const before = JSON.stringify(data);
+    applyLiveDocs(data, new Map([[a, text("Changed")]]));
+    expect(JSON.stringify(data)).toBe(before);
   });
 });
