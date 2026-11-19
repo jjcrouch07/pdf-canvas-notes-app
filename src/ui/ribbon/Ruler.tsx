@@ -15,17 +15,21 @@ interface Props {
   onIndent: (level: number) => void;
   onAddTab: (px: number) => void;
   onRemoveTab: (px: number) => void;
+  /** A stop is being pulled off the ruler onto the page (null when it goes back). */
+  onPull?: (at: { px: number; clientY: number } | null) => void;
+  /** A pulled stop was dropped on the page at this screen height. */
+  onPullDrop?: (px: number, clientY: number) => void;
 }
 
 const inches = (px: number): string => (px / 96).toFixed(2).replace(/\.?0+$/, "");
 
 /** The strip under the ribbon: inch ticks, the paragraph's indent marker, and its tab stops. */
-export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, disabled, onIndent, onAddTab, onRemoveTab }: Props) {
+export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, disabled, onIndent, onAddTab, onRemoveTab, onPull, onPullDrop }: Props) {
   const { left, widthPx, contentPx } = rulerLayout(viewPx, zoom, scrollLeft);
   const track = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
   const ticks = useMemo(() => inchTicks(widthPx, 96 * zoom), [widthPx, zoom]);
-  const xOf = (e: React.PointerEvent) => e.clientX - (track.current?.getBoundingClientRect().left ?? 0);
-
+  
   const dragIndent = (e: React.PointerEvent<HTMLSpanElement>) => {
     if (disabled) return;
     e.preventDefault();
@@ -54,15 +58,37 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, disabled
     window.addEventListener("pointerup", up);
   };
 
-  const addTab = (e: React.PointerEvent<HTMLDivElement>) => {
+  /**
+   * Pressing the bare ruler either adds a stop (a click) or pulls one onto the page (drag down past the ruler): the stop
+   * follows the pointer as a ghost rail and, on release, lands on the lines under it.
+   */
+  const press = (e: React.PointerEvent<HTMLDivElement>) => {
     if (disabled || e.target !== e.currentTarget) return;
-    const px = snapTabStop(xOf(e) / zoom, contentPx);
-    if (px !== null) onAddTab(px);
+    const bottom = outer.current?.getBoundingClientRect().bottom ?? 0;
+    const pxAt = (ev: { clientX: number }) => snapTabStop((ev.clientX - (track.current?.getBoundingClientRect().left ?? 0)) / zoom, contentPx);
+    const first = pxAt(e);
+    let pulled = false;
+    const outside = (ev: PointerEvent) => !!onPull && ev.clientY > bottom + 4;
+    const move = (ev: PointerEvent) => {
+      if (outside(ev)) { pulled = true; const px = pxAt(ev); onPull?.(px === null ? null : { px, clientY: ev.clientY }); }
+      else if (pulled) { pulled = false; onPull?.(null); }
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (pulled) {
+        onPull?.(null);
+        const px = pxAt(ev);
+        if (px !== null) onPullDrop?.(px, ev.clientY);
+      } else if (first !== null) onAddTab(first);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   };
 
   return (
-    <div className="ruler" aria-label="Ruler">
-      <div className="r" ref={track} style={{ left, width: widthPx }} onPointerDown={addTab} onMouseDown={(e) => e.preventDefault()}>
+    <div className="ruler" aria-label="Ruler" ref={outer}>
+      <div className="r" ref={track} style={{ left, width: widthPx }} onPointerDown={press} onMouseDown={(e) => e.preventDefault()}>
         {ticks.map((t) => (
           <span key={t.x} className={"tick" + (t.major ? " major" : "")} style={{ left: t.x }} aria-hidden>
             {t.label !== undefined && <span className="num">{t.label}</span>}
