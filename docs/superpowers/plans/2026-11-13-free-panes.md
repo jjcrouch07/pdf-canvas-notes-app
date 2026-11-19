@@ -22,11 +22,15 @@
 - Zoom limits: `PDF_ZOOM_MIN` 0.25 to `PDF_ZOOM_MAX` 4 (0 means "fit once"); `NOTES_ZOOM_MIN` 0.6 to `NOTES_ZOOM_MAX` 2.2 (from `src/layout/constants.ts`).
 - Row heights and the 44 px / 30 px control grid from the pane-headers work stay as built.
 
+## Execution cadence
+
+Subagent-driven, one task at a time in order (Task 3 may run alongside Task 1). Each task is verified by its own tests and the build gate; a full code review is only needed after Task 5b (the `App.tsx` rewrite) and at Task 12, not after every task.
+
 ## Review Focus
 
 Input classes the spec implies and no obvious test covers; each is pinned by a test in the task named.
 
-1. Two notes open in two panes, both edited, one closed or moved before the 600 ms save fires: both edits must reach the saved data (Task 3, Task 5).
+1. Two notes open in two panes, both edited, one closed or moved before the 600 ms save fires: both edits must reach the saved data (Task 3, Task 5b).
 2. A saved workspace that is garbage, from a newer version, or points at a note or textbook that no longer exists: dropped quietly, never a crash or blank window (Task 2, Task 10).
 3. Opening or dropping a note that is already open must focus its tab, never create a second tab (Task 1).
 4. Resizing can never push a pane below its minimum share, and dropping a pane's only tab onto its own edge changes nothing (Task 1).
@@ -50,7 +54,7 @@ Input classes the spec implies and no obvious test covers; each is pinned by a t
   - `splitPane(node: LayoutNode, targetId: string, zone: Zone, newId: string): LayoutNode` (left and top put the new pane first; when the parent split already has the zone's direction the new pane becomes a sibling taking half of the target's size)
   - `resizeAt(node: LayoutNode, path: number[], index: number, delta: number): LayoutNode` (`path` = child indices from the root to the split; moves `delta`, a fraction of the split's total size, from child `index + 1` to `index`; neither child ends below `MIN_SHARE` of the total)
 - Produces, in `model.ts`:
-  - `interface BookTab { kind: "book"; id: string; bookId: string; page: number; zoom: number; rail: "off" | "pages" | "toc"; copy: number }`
+  - `interface BookTab { kind: "book"; id: string; bookId: string; page: number; zoom: number; rail: "off" | "pages" | "toc"; copy: number; search: string }` (`search` is the tab's search text, kept so a background tab rebuilt from model state restores it; spec call 11)
   - `interface NoteTab { kind: "note"; id: string; pageId: string; zoom: number }`; `type Tab = BookTab | NoteTab`
   - `interface Pane { id: string; tabs: Tab[]; active: string }`
   - `interface Workspace { root: LayoutNode | null; panes: Record<string, Pane>; focus: string | null; target: string | null; lastBook: string | null }` (`target` is the clip-target pane id; `lastBook` is the id of the last focused or activated book tab)
@@ -62,7 +66,7 @@ Input classes the spec implies and no obvious test covers; each is pinned by a t
   - `closeTab(ws, tabId: string): Workspace`; `closePane(ws, paneId: string): Workspace`
   - `activateTab(ws, paneId: string, tabId: string): Workspace`; `focusPane(ws, paneId: string): Workspace`; `setTarget(ws, paneId: string): Workspace`
   - `splitActive(ws, paneId: string, zone: Zone, id?: () => string): Workspace`; `moveToOtherPane(ws, tabId: string, id?: () => string): Workspace`
-  - `setPage(ws, tabId, page: number)`, `setZoom(ws, tabId, zoom: number)`, `setRail(ws, tabId, rail: BookTab["rail"])`, `resizeSplit(ws, path: number[], index: number, delta: number)`; all return `Workspace`
+  - `setPage(ws, tabId, page: number)`, `setZoom(ws, tabId, zoom: number)`, `setRail(ws, tabId, rail: BookTab["rail"])`, `setSearch(ws, tabId, search: string)`, `resizeSplit(ws, path: number[], index: number, delta: number)`; all return `Workspace`
   - `dropMissing(ws, known: { bookIds: ReadonlySet<string>; pageIds: ReadonlySet<string> }): Workspace`
   - Selectors: `activeTab(pane: Pane): Tab`, `findTab(ws, tabId): { pane: Pane; tab: Tab } | null`, `noteTabFor(ws, pageId): { pane: Pane; tab: NoteTab } | null`, `findBookTab(ws, bookId): { pane: Pane; tab: BookTab } | null` (prefers the focused pane's active tab, then any pane's active tab, then any tab), `libraryTab(ws): BookTab | null` (focused pane's active tab if a book, else `lastBook`, else the first book tab), `targetNote(ws): { pane: Pane; tab: NoteTab } | null`
 - Rules (all enforced by every operation, via one `normalize(ws): Workspace` (exported, Task 2 uses it)): `focus` is a pane in the tree or null; `target` is a pane whose active tab is a note (else the first such pane, else null); `lastBook` is an existing book tab (else null); closing the last tab of a pane removes the pane; no pane has zero tabs; the tree and `panes` always list exactly the same pane ids.
@@ -72,7 +76,7 @@ Input classes the spec implies and no obvious test covers; each is pinned by a t
 - [ ] **Step 2: Run** `npx vitest run tests/workspace/tree.test.ts`. Expected: FAIL (module not found).
 - [ ] **Step 3: Implement `tree.ts`** as specified above. Keep every function pure and structure-sharing is not required.
 - [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Write the failing model tests** in `tests/workspace/model.test.ts` with an injected counter `id`: opening a book into an empty workspace makes one pane, focused, with `copy` 1; opening the same book again in the same pane activates the existing tab (one tab); `duplicate: true` adds a tab with `copy` 2; closing the copy-2 tab and opening a duplicate gives `copy` 2 again (lowest free); opening a note focuses and activates an existing tab for it in another pane and creates no second tab (Review Focus 3); `dropItem` of a tree note that is already open focuses it; `dropItem` of `{ tabId }` onto the right edge of another pane creates a new pane and removes the source pane when it empties; dropping a pane's only tab onto its own left edge returns an equal workspace (Review Focus 4); dropping onto `{ empty: true }` in an empty workspace creates the first pane; `closeTab` on the last tab removes the pane and moves `focus` to a remaining pane; closing every pane gives `root: null`, `focus: null`, `target: null`; `target` moves to the first note pane when the target pane closes and is `null` when no note pane remains; `setTarget` on a book pane is ignored; `splitActive` of a book tab copies it to a new pane on the right with `copy` 2, of a note tab moves it, and of a lone note tab changes nothing; `moveToOtherPane` wraps around and splits when there is one pane; `libraryTab` returns the focused book tab, then `lastBook` when a note pane is focused; `dropMissing` removes tabs of unknown books and notes and drops panes that empty; `setPage` clamps to at least 1; `setZoom` and `setRail` update only the named tab.
+- [ ] **Step 5: Write the failing model tests** in `tests/workspace/model.test.ts` with an injected counter `id`: opening a book into an empty workspace makes one pane, focused, with `copy` 1; opening the same book again in the same pane activates the existing tab (one tab); `duplicate: true` adds a tab with `copy` 2; closing the copy-2 tab and opening a duplicate gives `copy` 2 again (lowest free); opening a note focuses and activates an existing tab for it in another pane and creates no second tab (Review Focus 3); `dropItem` of a tree note that is already open focuses it; `dropItem` of `{ tabId }` onto the right edge of another pane creates a new pane and removes the source pane when it empties; dropping a pane's only tab onto its own left edge returns an equal workspace (Review Focus 4); dropping onto `{ empty: true }` in an empty workspace creates the first pane; `closeTab` on the last tab removes the pane and moves `focus` to a remaining pane; closing every pane gives `root: null`, `focus: null`, `target: null`; `target` moves to the first note pane when the target pane closes and is `null` when no note pane remains; `setTarget` on a book pane is ignored; `splitActive` of a book tab copies it to a new pane on the right with `copy` 2, of a note tab moves it, and of a lone note tab changes nothing; `moveToOtherPane` wraps around and splits when there is one pane; `libraryTab` returns the focused book tab, then `lastBook` when a note pane is focused; `dropMissing` removes tabs of unknown books and notes and drops panes that empty; `setPage` clamps to at least 1; `setZoom`, `setRail` and `setSearch` update only the named tab; a book tab opened without a search starts with `search: ""`.
 - [ ] **Step 6: Run** `npx vitest run tests/workspace/model.test.ts`. Expected: FAIL.
 - [ ] **Step 7: Implement `model.ts`.** Generate ids with `newId` from `src/core/highlight.ts` unless an `id` function is passed. Route every return through `normalize`.
 - [ ] **Step 8: Verify** `npm test && npm run typecheck`. Expected: pass.
@@ -90,7 +94,7 @@ Input classes the spec implies and no obvious test covers; each is pinned by a t
 - Consumes: `Workspace`, `LayoutNode` (Task 1); `KeyValueStore` from `src/core/recent.ts`; `OpenState` from `src/core/recent.ts` (`{ bookId, pageIds, activePageId }`); zoom constants.
 - Produces:
   - `const WORKSPACE_KEY = "pdfnotes.workspace"`
-  - `parseWorkspace(raw: unknown): Workspace | null` (never throws; validates a `{ v: 1, root, panes, focus, target, lastBook }` shape field by field; clamps `page >= 1`, zoom into the allowed ranges, sizes to positive numbers; drops unknown tab kinds, duplicate note tabs, and tabs with empty ids; returns null when the tree and `panes` disagree, the version is not 1, or nothing usable remains; a result always satisfies Task 1's `normalize` rules)
+  - `parseWorkspace(raw: unknown): Workspace | null` (never throws; validates a `{ v: 1, root, panes, focus, target, lastBook }` shape field by field; clamps `page >= 1`, `search` to a string (else `""`), zoom into the allowed ranges, sizes to positive numbers; drops unknown tab kinds, duplicate note tabs, and tabs with empty ids; returns null when the tree and `panes` disagree, the version is not 1, or nothing usable remains; a result always satisfies Task 1's `normalize` rules)
   - `serializeWorkspace(ws: Workspace): unknown` (the `v: 1` shape)
   - `loadWorkspace(store: KeyValueStore, folder: string): Workspace | null`; `saveWorkspace(store: KeyValueStore, folder: string, ws: Workspace): void` (one object keyed by folder under `WORKSPACE_KEY`; a failing `setItem` is swallowed)
   - `defaultWorkspace(input: { open: OpenState | null; firstBookId: string | null; zoomPdf: number; zoomNotes: number }, id?: () => string): Workspace` (mirrors today's window: a book tab and, beside it in a row, a note pane holding every open note page with the active one selected; only notes gives one note pane; only a book gives one book pane; neither gives `emptyWorkspace()`; the book is `open.bookId` if set, else `firstBookId`)
@@ -138,7 +142,11 @@ Input classes the spec implies and no obvious test covers; each is pinned by a t
 
 ---
 
-### Task 5: Panes render in the workspace (single-window parity)
+### Task 5: Panes render in the workspace (single-window parity), in two stages
+
+Stage 5a builds and tests the new components without touching `App.tsx` state. Stage 5b swaps `App.tsx` over. Each stage ends with `npm test && npm run typecheck && npm run build` green and its own commit, so a failure in the `App.tsx` rewrite bisects cleanly. The Interfaces and `App.tsx` decisions below apply to the stage that names them.
+
+#### Stage 5a: components
 
 **Files:**
 - Create: `src/ui/workspace/Workspace.tsx`, `src/ui/workspace/PaneView.tsx`, `src/ui/workspace/TabStrip.tsx`, `src/ui/workspace/workspace.css`, `src/ui/BookTabView.tsx`
@@ -158,20 +166,26 @@ Input classes the spec implies and no obvious test covers; each is pinned by a t
   - Each `NotesPane` reports edits as `onChange(pageId, doc)` into `liveDocs` and calls `scheduleSave`. `resetKey` is `${folder}:${pageId}:${resetNonce}`; tabs render with `key={tab.id}`.
   - Selection becomes `{ sel: PdfSelection; bookId: string } | null` so the pop-up knows which book a clip came from. The Select/Highlight tool and colour stay global.
   - A textbook tab renders once its runtime is loaded. An effect loads the runtime (existing `loadBook`) for every pane's active book tab that lacks one; failures use `warn` and the tab shows "This textbook could not be opened." with the file name. Opening a book from the tree keeps the existing `guard("Opening textbook…")` and waits for the load before opening the tab.
-  - "Current book" for the highlight library, `openBookId`, `currentPage`, `insertChapterTag` and `getBook` all come from `libraryTab(ws)`. Quote jumps, tag jumps and highlight jumps use `findBookTab(ws, bookId)`: if found, set its page (`setPage`), activate it and focus its pane, then call that tab's `pdfRefs` handle; if not found, open the book in the focused pane first. The page-click Travel handler takes `(bookId, page)` from its tab.
+  - "Current book" for the highlight library, `openBookId`, `currentPage`, `insertChapterTag` and `getBook` all come from `libraryTab(ws)`. Quote jumps, tag jumps and highlight jumps use `findBookTab(ws, bookId)`: if found, set its page (`setPage`), activate it and focus its pane, then call that tab's `pdfRefs` handle; if no pane has that book open (not even as a background tab), `say("That textbook is not open in any pane.")` and change nothing (spec goal 6; do not open it). The page-click Travel handler takes `(bookId, page)` from its tab.
   - New tab zoom seeds: `layout.zoomPdf` for books, `layout.zoomNotes` for notes. Committing a zoom sets the tab's zoom and also the matching `layout` field so new tabs inherit the last used.
-  - Initial workspace: `defaultWorkspace(...)` from Task 2 (no persistence yet; that is Task 9). `openFolder` rebuilds it.
+  - Initial workspace: `defaultWorkspace(...)` from Task 2 (no persistence yet; that is Task 10). `openFolder` rebuilds it.
   - The `+` in a strip calls `newNote` and opens the new note in that pane. Closing a note tab flushes first (`closePage` becomes `closeTab`).
+  - Deleting or renaming while open (spec call 13): after any note or textbook delete, `App` calls `mutateWs` with `dropMissing` against the new `data` ids, so every tab showing it closes and an emptied pane closes; a deleted clip target moves by the `normalize` rule. Tab titles come from `tabTitle` reading current data, so a rename shows at once. A test in `tests/workspace/model.test.ts` (Task 1's `dropMissing` test) already covers the model side; add one `App`-level pure helper test only if a helper is extracted.
+  - Search text: `BookTabView` reports search changes through `setSearch` and seeds `PdfColumn` from `tab.search`, so a rebuilt background tab restores it.
   - The "Open or create a note first." message is used when there is no target note (Task 6 finishes this).
 
 - [ ] **Step 1: Write the failing UI tests** in `tests/ui/workspace.test.ts` (invented data, `renderTab` returning a marker div): a two-pane workspace renders two `.pane` elements with the right tab titles; clicking a tab's close button calls `onChange` with that tab closed and the pane removed when it was the last; clicking the split button calls `onChange` with a new pane; clicking inside an unfocused pane calls `onChange` once with that pane focused, and clicking again inside the now-focused pane calls it zero more times; an empty workspace renders the `empty` node.
 - [ ] **Step 2: Run** `npx vitest run tests/ui/workspace.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement `Workspace`, `PaneView`, `TabStrip`, `workspace.css`.** Reuse the prototype's class names and the existing `.tab` look.
 - [ ] **Step 4: Run** the test again. Expected: PASS.
-- [ ] **Step 5: Refactor `NotesPane`** to one note per instance (no tab strip) and `NotebookTree` to the new open-set props. Keep `tests/ui/*` and `tests/editor/*` green.
-- [ ] **Step 6: Refactor `App.tsx`** per the decisions above: workspace state, `commitLive`/`liveDocs`, `pdfRefs`/`notesRefs`, `BookTabView`, selection with `bookId`, jumps through `findBookTab`, the tree and library wiring, and `PaneShell`'s `workspace` slot carrying `<Workspace …/>`. Delete the Task 4 legacy wrapper. Remove state that moved into the model (`activeBookId`, `openPageIds`, `activePageId`, `currentPage`, `startPage`, `travel`).
-- [ ] **Step 7: Verify** `npm test && npm run typecheck && npm run build`. Expected: pass. Report that the app was built, not driven. The window should open with a book pane and a note pane exactly like today.
-- [ ] **Step 8: Commit** in two steps: `feat: workspace renders panes with tabs` (components and tests) and `refactor: app state moves into the workspace`.
+- [ ] **Step 5: Commit 5a** (`npm test && npm run typecheck && npm run build` green first) as `feat: workspace renders panes with tabs`.
+
+#### Stage 5b: wire `App.tsx`
+
+- [ ] **Step 6: Refactor `NotesPane`** to one note per instance (no tab strip) and `NotebookTree` to the new open-set props. Keep `tests/ui/*` and `tests/editor/*` green.
+- [ ] **Step 7: Refactor `App.tsx`** per the `App.tsx` decisions above: workspace state, `commitLive`/`liveDocs`, `pdfRefs`/`notesRefs`, `BookTabView`, selection with `bookId`, jumps through `findBookTab`, the tree and library wiring, and `PaneShell`'s `workspace` slot carrying `<Workspace …/>`. Delete the Task 4 legacy wrapper. Remove state that moved into the model (`activeBookId`, `openPageIds`, `activePageId`, `currentPage`, `startPage`, `travel`).
+- [ ] **Step 8: Verify** `npm test && npm run typecheck && npm run build`. Expected: pass. Report that the app was built, not driven. The window should open with a book pane and a note pane exactly like today.
+- [ ] **Step 9: Commit 5b** `refactor: app state moves into the workspace`.
 
 ---
 
@@ -206,7 +220,7 @@ Input classes the spec implies and no obvious test covers; each is pinned by a t
 
 **Interfaces:**
 - Consumes: Task 1 `resizeSplit`, `MIN_SHARE`; existing `beginDrag` from `src/ui/panes/drag.ts`.
-- Produces: a thin bar between every two children of a split, `role="separator"` with `aria-orientation` and `aria-valuenow` (the first child's share in percent), draggable with the pointer (`touch-action: none`), and adjustable with the arrow keys (5 % steps) when focused. Dragging computes `delta` as pixels moved over the split's size and calls `onChange(resizeSplit(ws, path, index, delta))` on every move; the model's clamp keeps every pane at least `MIN_SHARE` (Review Focus 4).
+- Produces: a thin bar between every two children of a split, `role="separator"` with `aria-orientation` and `aria-valuenow` (the first child's share in percent), draggable with the pointer (`touch-action: none`), and adjustable with the arrow keys (5 % steps) when focused. Dragging keeps the workspace as it was at pointer-down and, on every move, computes `delta` as total pixels moved since pointer-down over the split's size, then calls `onChange(resizeSplit(ws, path, index, delta))` on every move; the model's clamp keeps every pane at least `MIN_SHARE` (Review Focus 4).
 
 - [ ] **Step 1: Write the failing tests**: `ResizeBar` has `role="separator"` and the right `aria-valuenow`; ArrowRight and ArrowLeft call `onChange` with a model whose first size grew or shrank by 5 % of the total and never below `MIN_SHARE`; a two-pane workspace renders one separator and a three-pane row renders two.
 - [ ] **Step 2: Run** `npx vitest run tests/ui/workspace.test.ts`. Expected: FAIL.
