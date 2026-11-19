@@ -2,17 +2,23 @@ import type { MouseEvent, ReactNode } from "react";
 import { activeTab, type Pane, type Tab } from "../../workspace/model";
 import { TabStrip } from "./TabStrip";
 
+export interface ClipTarget { isTarget: boolean; onSet: () => void }
+
 export interface PaneViewProps {
   pane: Pane;
   focused: boolean;
   title: (t: Tab) => string;
-  renderTab: (pane: Pane, tab: Tab, focused: boolean) => ReactNode;
+  renderTab: (pane: Pane, tab: Tab, focused: boolean, clipTarget: ClipTarget | null) => ReactNode;
   onFocus: () => void;
   onActivate: (tabId: string) => void;
   onClose: (tabId: string) => void;
   onNewNote: () => void;
   onSplit: () => void;
   onClosePane: () => void;
+  /** Set for a note tab: whether this pane receives clips, and how to make it so. */
+  clipTarget: ClipTarget | null;
+  onSplitTab: (zone: "right" | "bottom") => void;
+  onMoveTab: (tabId: string) => void;
 }
 
 export function PaneView(p: PaneViewProps) {
@@ -35,8 +41,10 @@ export function PaneView(p: PaneViewProps) {
         onNewNote={p.onNewNote}
         onSplit={p.onSplit}
         onClosePane={p.onClosePane}
+        onSplitTab={p.onSplitTab}
+        onMoveTab={p.onMoveTab}
       />
-      <div className="pane-body" key={tab.id}>{p.renderTab(p.pane, tab, p.focused)}</div>
+      <div className="pane-body" key={tab.id}>{p.renderTab(p.pane, tab, p.focused, p.clipTarget)}</div>
     </div>
   );
 }

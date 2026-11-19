@@ -42,6 +42,7 @@ interface Props {
   onInsertQuote: () => void;
   /** There is selected text in the PDF to quote. */
   canQuote: boolean;
+  clipTarget: { isTarget: boolean; onSet: () => void } | null;
   ref?: Ref<NotesHandle>;
 }
 
@@ -162,7 +163,7 @@ export function NotesPane(props: Props) {
   return (
     <section className="col notes-col" aria-label="Notes" data-note-pane={props.paneId}>
       <NotesRibbon editor={editor} state={ui} disabled={false} ruler={ruler} onRuler={setRulerOn} onZoomPreset={(z) => zoomApi.to(z)}
-        onInsertTag={props.onInsertTag} onInsertQuote={props.onInsertQuote} canQuote={props.canQuote} />
+        onInsertTag={props.onInsertTag} onInsertQuote={props.onInsertQuote} canQuote={props.canQuote} clipTarget={props.clipTarget} />
       {ruler && (
         <Ruler zoom={zoomApi.shown} viewPx={viewPx} scrollLeft={scrollLeft} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} disabled={!editor}
           onIndent={(l) => editor?.chain().focus().setIndent(l).run()}

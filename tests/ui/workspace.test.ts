@@ -42,8 +42,10 @@ function mount(ws: Ws, inner?: (ref: { ws: Ws }) => void) {
       h(Workspace, {
         ws,
         onChange: (update: (w: Ws) => Ws) => { ref.ws = update(ref.ws); calls.push(ref.ws); },
-        renderTab: (_p, t, focused) =>
-          h("div", { className: "marker", "data-tab": t.id, "data-focused": String(focused), onClick: () => inner?.(ref) }, "body"),
+        renderTab: (_p, t, focused, clip) =>
+          h("div", { className: "marker", "data-tab": t.id, "data-focused": String(focused), onClick: () => inner?.(ref) },
+            "body",
+            clip ? h("button", { className: clip.isTarget ? "chip-on" : "chip-off", onClick: clip.onSet }, clip.isTarget ? "Clips go here" : "Clip here") : null),
         tabTitle,
         onNewNote: (paneId: string) => newNotes.push(paneId),
         empty: h("div", { className: "empty-node" }, "nothing open"),
@@ -149,6 +151,43 @@ describe("Workspace", () => {
     const { el, unmount } = mount(emptyWorkspace());
     expect(el.querySelector(".empty-node")?.textContent).toBe("nothing open");
     expect(el.querySelectorAll(".pane").length).toBe(0);
+    unmount();
+  });
+
+  it("hands note tabs a clipTarget: target is on, another note pane moves it", () => {
+    const ws = twoPanes();
+    const { el, calls, unmount } = mount(ws);
+    const before = ws.target;
+    expect(el.querySelectorAll(".chip-on").length).toBe(1);
+    expect(el.querySelectorAll(".chip-off").length).toBe(1);
+    click(el.querySelector(".chip-off")!);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[calls.length - 1].target).not.toBe(before);
+    expect(calls[calls.length - 1].target).not.toBeNull();
+    unmount();
+  });
+
+  it("the tab menu opens from the ⋯ button and from right-click, and closes on Escape", () => {
+    const ws = twoPanes();
+    const { el, unmount } = mount(ws);
+    expect(el.querySelector('[role="menu"]')).toBeNull();
+    click(el.querySelector('button[aria-label="Tab menu"]')!);
+    expect(el.ownerDocument.querySelector('[role="menu"]')).not.toBeNull();
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    act(() => { el.querySelector(".ptab")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    unmount();
+  });
+
+  it("Split below from the menu splits the pane", () => {
+    const ws = twoPanes();
+    const { el, calls, unmount } = mount(ws);
+    click(el.querySelector('button[aria-label="Tab menu"]')!);
+    const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((b) => b.textContent?.includes("below"))!;
+    click(item);
+    expect(Object.keys(calls[calls.length - 1].panes).length).toBe(3);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     unmount();
   });
 });

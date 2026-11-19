@@ -3,6 +3,7 @@ import {
   activateTab,
   activeTab,
   closePane,
+  clipTargetOrMessage,
   closeTab,
   dropItem,
   dropMissing,
@@ -351,5 +352,29 @@ describe("normalize", () => {
     expect(out.target).toBe(paneIds(ws)[1]);
     const missingPane: Workspace = { ...ws, panes: { [paneIds(ws)[0]]: ws.panes[paneIds(ws)[0]] } };
     expect(paneIds(normalize(missingPane))).toEqual([paneIds(ws)[0]]);
+  });
+});
+
+describe("clipTargetOrMessage", () => {
+  const NONE = "No note pane is open to receive the clip. Drag a note in first.";
+  it("reports the not-open message when no note pane exists", () => {
+    const { ws } = twoPanes();
+    const bookOnly = closePane(ws, paneIds(ws)[1]);
+    expect(clipTargetOrMessage(bookOnly)).toEqual({ ok: false, message: NONE });
+    expect(clipTargetOrMessage(emptyWorkspace())).toEqual({ ok: false, message: NONE });
+  });
+  it("returns the target pane id", () => {
+    const { ws } = twoPanes();
+    const r = clipTargetOrMessage(ws);
+    expect(r).toEqual({ ok: true, paneId: ws.target });
+  });
+  it("falls to the remaining note pane after the target pane closed", () => {
+    const { ws, id } = twoPanes();
+    const withSecond = dropItem(ws, note("n2"), { paneId: paneIds(ws)[1], zone: "right" }, id);
+    const first = withSecond.target as string;
+    const closed = closePane(withSecond, first);
+    const r = clipTargetOrMessage(closed);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.paneId).not.toBe(first);
   });
 });

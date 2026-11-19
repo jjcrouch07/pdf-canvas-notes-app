@@ -128,6 +128,14 @@ export function targetNote(ws: Workspace): { pane: Pane; tab: NoteTab } | null {
   return tab.kind === "note" ? { pane, tab } : null;
 }
 
+export const NO_CLIP_TARGET = "No note pane is open to receive the clip. Drag a note in first.";
+
+/** Where a clip goes: the target pane when it shows a note, otherwise the reason there is nowhere to put it. */
+export function clipTargetOrMessage(ws: Workspace): { ok: true; paneId: string } | { ok: false; message: string } {
+  const t = targetNote(ws);
+  return t ? { ok: true, paneId: t.pane.id } : { ok: false, message: NO_CLIP_TARGET };
+}
+
 // ---- normalize ----
 
 export function normalize(ws: Workspace): Workspace {

@@ -23,6 +23,8 @@ interface Props {
   onInsertQuote: () => void;
   /** There is selected text in the PDF to quote. */
   canQuote: boolean;
+  /** Whether this pane receives clips, and how to make it so; null when there is no workspace around it. */
+  clipTarget?: { isTarget: boolean; onSet: () => void } | null;
 }
 
 const FAMILIES = ["Atkinson Hyperlegible", "Georgia", "Arial", "Courier New"];
@@ -38,7 +40,7 @@ function withScheme(url: string): string {
 }
 
 /** Home, Insert and View, as in the mockup. Everything is driven by the editor and its ToolbarState. */
-export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPreset, onInsertTag, onInsertQuote, canQuote }: Props) {
+export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPreset, onInsertTag, onInsertQuote, canQuote, clipTarget = null }: Props) {
   const [tab, setTab] = useState<Tab>("home");
   const [linkOpen, setLinkOpen] = useState(false);
   const run = (fn: (c: ReturnType<Editor["chain"]>) => void) => () => { if (editor) fn(editor.chain().focus()); };
@@ -67,6 +69,9 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
         {(["home", "insert", "view"] as const).map((t) => (
           <button key={t} type="button" className="rtab" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
         ))}
+        {clipTarget && (clipTarget.isTarget
+          ? <span className="clip-chip on"><span className="dotc" aria-hidden />Clips go here</span>
+          : <button type="button" className="clip-chip off" onClick={clipTarget.onSet}>Clip here</button>)}
       </div>
 
       {tab === "home" && (

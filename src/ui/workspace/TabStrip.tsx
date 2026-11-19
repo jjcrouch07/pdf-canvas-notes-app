@@ -1,5 +1,7 @@
 import { BookOpen, Columns2, FileText, Plus, X } from "lucide-react";
+import { useState, type MouseEvent } from "react";
 import type { Pane, Tab } from "../../workspace/model";
+import { TabMenu } from "./TabMenu";
 
 export interface TabStripProps {
   pane: Pane;
@@ -10,17 +12,30 @@ export interface TabStripProps {
   onNewNote: () => void;
   onSplit: () => void;
   onClosePane: () => void;
+  /** The tab menu: split the pane's active tab, or send a tab to the next pane. */
+  onSplitTab: (zone: "right" | "bottom") => void;
+  onMoveTab: (tabId: string) => void;
 }
 
 /** One pane's tabs, then the new-note, split and close-pane controls. */
 export function TabStrip(p: TabStripProps) {
+  const [menu, setMenu] = useState<{ x: number; y: number; tabId: string } | null>(null);
+  const closeMenu = () => setMenu(null);
+  const openMenu = (tabId: string, x: number, y: number) => {
+    if (tabId !== p.pane.active) p.onActivate(tabId); // the split acts on the active tab, so the menu's tab becomes it
+    setMenu({ x, y, tabId });
+  };
+  const menuTab = menu ? p.pane.tabs.find((t) => t.id === menu.tabId) : undefined;
+  // A lone note tab cannot split off (it would leave an empty pane); a book tab can always open a second copy.
+  const canSplit = !!menuTab && (menuTab.kind === "book" || p.pane.tabs.length > 1);
+  const onContext = (e: MouseEvent, tabId: string) => { e.preventDefault(); openMenu(tabId, e.clientX, e.clientY); };
   return (
     <div className="ptabs" role="tablist" aria-label="Open tabs">
       {p.pane.tabs.map((t) => {
         const name = p.title(t);
         const on = t.id === p.pane.active;
         return (
-          <div key={t.id} className={`ptab${on ? " on" : ""}`}>
+          <div key={t.id} className={`ptab${on ? " on" : ""}`} onContextMenu={(e) => onContext(e, t.id)}>
             <button
               type="button"
               role="tab"
@@ -39,10 +54,32 @@ export function TabStrip(p: TabStripProps) {
         );
       })}
       <div className="pgrow">
+        <button
+          type="button"
+          className="btn ghost icon"
+          aria-label="Tab menu"
+          title="Tab menu"
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(p.pane.active, r.left, r.bottom + 2); }}
+        >
+          <span aria-hidden>⋯</span>
+        </button>
         <button type="button" className="btn ghost icon" aria-label="New note" title="New note" onClick={p.onNewNote}><Plus size={15} strokeWidth={2.2} aria-hidden /></button>
         <button type="button" className="btn ghost icon" aria-label="Split pane" title="Split: open this tab again on the right" onClick={p.onSplit}><Columns2 size={15} strokeWidth={2.2} aria-hidden /></button>
         <button type="button" className="btn ghost icon" aria-label="Close pane" title="Close pane" onClick={p.onClosePane}><X size={15} strokeWidth={2.2} aria-hidden /></button>
       </div>
+      {menu && (
+        <TabMenu
+          x={menu.x}
+          y={menu.y}
+          canSplit={canSplit}
+          onSplitRight={() => p.onSplitTab("right")}
+          onSplitBelow={() => p.onSplitTab("bottom")}
+          onMoveToOther={() => p.onMoveTab(menu.tabId)}
+          onClose={closeMenu}
+        />
+      )}
     </div>
   );
 }

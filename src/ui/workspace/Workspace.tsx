@@ -2,22 +2,25 @@ import type { ReactNode } from "react";
 import type { LayoutNode } from "../../workspace/tree";
 import {
   activateTab,
+  activeTab,
   closePane,
   closeTab,
   focusPane,
+  moveToOtherPane,
+  setTarget,
   splitActive,
   type Pane,
   type Tab,
   type Workspace as WorkspaceModel,
 } from "../../workspace/model";
-import { PaneView } from "./PaneView";
+import { PaneView, type ClipTarget } from "./PaneView";
 import "./workspace.css";
 
 export interface WorkspaceProps {
   ws: WorkspaceModel;
   /** Gets an updater, applied by the owner to its latest workspace (not the one this render saw). */
   onChange: (update: (w: WorkspaceModel) => WorkspaceModel) => void;
-  renderTab: (pane: Pane, tab: Tab, focused: boolean) => ReactNode;
+  renderTab: (pane: Pane, tab: Tab, focused: boolean, clipTarget: ClipTarget | null) => ReactNode;
   tabTitle: (tab: Tab) => string;
   onNewNote: (paneId: string) => void;
   empty: ReactNode;
@@ -32,6 +35,9 @@ export function Workspace(p: WorkspaceProps) {
     if (node.t === "pane") {
       const pane = ws.panes[node.id];
       if (!pane) return null;
+      const clipTarget: ClipTarget | null = activeTab(pane).kind === "note"
+        ? { isTarget: ws.target === pane.id, onSet: () => onChange((w) => setTarget(w, pane.id)) }
+        : null;
       return (
         <PaneView
           key={pane.id}
@@ -45,6 +51,9 @@ export function Workspace(p: WorkspaceProps) {
           onNewNote={() => p.onNewNote(pane.id)}
           onSplit={() => onChange((w) => splitActive(w, pane.id, "right"))}
           onClosePane={() => onChange((w) => closePane(w, pane.id))}
+          clipTarget={clipTarget}
+          onSplitTab={(zone) => onChange((w) => splitActive(w, pane.id, zone))}
+          onMoveTab={(tabId) => onChange((w) => moveToOtherPane(w, tabId))}
         />
       );
     }

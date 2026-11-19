@@ -33,3 +33,9 @@
 .ruler .mk { position: absolute; bottom: 0; width: 10px; height: 11px; margin-left: -5px; cursor: grab; touch-action: none; }
 .ruler .mk::before { content: ""; position: absolute; left: 4px; bottom: 0; width: 2px; height: 10px; background: var(--accent); }
 .ruler .mk::after { content: ""; position: absolute; left: 4px; bottom: 0; width: 6px; height: 2px; background: var(--accent); }
+
+.clip-chip { align-self: center; margin: 0 0 4px auto; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 10px; font: inherit; font-size: 11px; font-weight: 700; border: 1px solid var(--note-line); background: var(--note-tint); color: #8a5a00; }
+.clip-chip .dotc { width: 7px; height: 7px; border-radius: 50%; background: var(--hl); }
+button.clip-chip { cursor: pointer; transition: transform 120ms ease; }
+button.clip-chip.off { background: transparent; border-style: dashed; color: var(--ink-2); border-color: var(--line-strong); font-weight: 400; }
+button.clip-chip:active { transform: scale(0.97); }

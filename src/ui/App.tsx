@@ -22,7 +22,7 @@ import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import {
-  activateTab, activeTab, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setSearch, setZoom, targetNote,
+  activateTab, activeTab, clipTargetOrMessage, NO_CLIP_TARGET, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setSearch, setZoom, targetNote,
   type Pane, type Tab, type Workspace as Ws,
 } from "../workspace/model";
 import { defaultWorkspace } from "../workspace/persist";
@@ -31,6 +31,7 @@ import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
+import type { ClipTarget } from "./workspace/PaneView";
 import { NotesPane, type NotesHandle } from "./NotesPane";
 import { PaneShell } from "./panes/PaneShell";
 import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
@@ -537,17 +538,22 @@ export default function App() {
     return h;
   };
 
-  const needNote = () => say("Open or create a note first.");
-  /** The editor of the clip-target pane's note, if there is one. */
+  /**
+   * The editor of the clip-target pane's note. With no target note (or its editor not mounted) it says so and returns
+   * null, so every clip action can stop before it changes any data.
+   */
   const targetEditor = (): NotesHandle | null => {
-    const t = targetNote(wsRef.current);
-    return t ? notesRefs.get(t.pane.id) ?? null : null;
+    const r = clipTargetOrMessage(wsRef.current);
+    if (!r.ok) { say(r.message); return null; }
+    const editor = notesRefs.get(r.paneId);
+    if (!editor) say(NO_CLIP_TARGET);
+    return editor ?? null;
   };
 
   const clipToNote = (clip: Clip | null) => {
     if (!clip) return;
     const editor = targetEditor();
-    if (!editor) return needNote();
+    if (!editor) return; // no target: no highlight is made either
     const h = addHighlight(clip);
     if (h) editor.insertQuote(h);
   };
@@ -558,7 +564,7 @@ export default function App() {
     const b = bookById(t?.bookId);
     if (!t || !b) return say("Open a textbook first.");
     const editor = targetEditor();
-    if (!editor) return needNote();
+    if (!editor) return;
     const chain = entryChain(entriesFor(b), t.page);
     const top = chain[chain.length - 1];
     if (!top) return say("No contents entry covers this page, so there is nothing to tag.");
@@ -567,7 +573,7 @@ export default function App() {
 
   const addToNote = (h: Highlight) => {
     const editor = targetEditor();
-    if (!editor) return needNote();
+    if (!editor) return;
     editor.insertQuote(h);
   };
 
@@ -657,7 +663,7 @@ export default function App() {
         label: "Tag here",
         run: () => {
           const editor = targetEditor();
-          if (!editor) return needNote();
+          if (!editor) return;
           editor.insertTag({ bookId: b.id, entryId: top.id, title: top.title, page: top.page });
         },
       });
@@ -711,7 +717,7 @@ export default function App() {
 
   /* -------------------------------------------------------------- tab bodies */
 
-  const renderTab = (pane: Pane, tab: Tab) => {
+  const renderTab = (pane: Pane, tab: Tab, _focused: boolean, clipTarget: ClipTarget | null) => {
     if (!session) return null;
     if (tab.kind === "note") {
       const page = data.pages[tab.pageId];
@@ -735,6 +741,7 @@ export default function App() {
           onInsertTag={insertChapterTag}
           onInsertQuote={() => clipToNote(selection)}
           canQuote={!!selection}
+          clipTarget={clipTarget}
           onChange={onNoteChange}
         />
       );
