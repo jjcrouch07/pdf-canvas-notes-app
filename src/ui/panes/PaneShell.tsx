@@ -1,8 +1,8 @@
 import { PanelLeft, PanelRight, Pin } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Animator } from "../../layout/animator";
-import { CLOSE_MS, MIN_OPEN, PDF_DEFAULT, PDF_MIN, PDF_WIDE, RAIL } from "../../layout/constants";
-import { maxBarWidth, maxPdfWidth, type PaneLayout } from "../../layout/layoutState";
+import { CLOSE_MS, MIN_OPEN, RAIL } from "../../layout/constants";
+import { maxBarWidth, type PaneLayout } from "../../layout/layoutState";
 import { clampVelocity, restingWidth, softClamp } from "../../layout/motion";
 import { isTypingTarget, nudge, pointInside } from "../../layout/pointer";
 import { beginDrag } from "./drag";
@@ -19,8 +19,8 @@ export interface PaneShellProps {
   onLayoutChange: (l: PaneLayout) => void;
   tree: (bar: BarSlot) => ReactNode;
   hl?: (bar: BarSlot) => ReactNode;
-  pdf?: ReactNode;
-  notes?: ReactNode;
+  /** The workspace: everything between the two bars, in one card. */
+  workspace?: ReactNode;
   /** When set, only the notebook bar and this card are shown. */
   welcome?: ReactNode;
   /** Vertical label on the notebook bar's strip. */
@@ -37,12 +37,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const SIDE_KEYS: Side[] = ["tree", "hl"];
 
 /**
- * The window of cards: notebook bar, PDF, notes, highlights. Widths live in an Animator and are written
+ * The window of cards: notebook bar, workspace, highlights. Widths live in an Animator and are written
  * straight to the elements, so a drag or a spring never re-renders React.
  */
 export function PaneShell(p: PaneShellProps) {
   const root = useRef<HTMLDivElement>(null);
-  const pdfCard = useRef<HTMLDivElement>(null);
   const els = useRef<Record<Side, Partial<SideEls>>>({ tree: {}, hl: {} });
   const anim = useRef<Animator | null>(null);
   const latest = useRef(p);
@@ -58,7 +57,6 @@ export function PaneShell(p: PaneShellProps) {
   const write = useCallback(() => {
     const a = anim.current;
     if (!a) return;
-    if (pdfCard.current) pdfCard.current.style.flexBasis = `${a.get("pdf")}px`;
     for (const side of SIDE_KEYS) {
       const e = els.current[side];
       if (e.slot && e.railin && e.panel) paintSide(SIDES[side], e as SideEls, a, openW.current[side]);
@@ -70,7 +68,7 @@ export function PaneShell(p: PaneShellProps) {
     const a = new Animator({
       onFrame: write,
       reduceMotion: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      initial: { tree: l.tree.pinned ? l.tree.width : RAIL, hl: l.hl.pinned ? l.hl.width : RAIL, pdf: l.pdfWidth },
+      initial: { tree: l.tree.pinned ? l.tree.width : RAIL, hl: l.hl.pinned ? l.hl.width : RAIL },
     });
     anim.current = a;
     write();
@@ -115,34 +113,6 @@ export function PaneShell(p: PaneShellProps) {
     return side === "tree" ? (latest.current.hl && !latest.current.welcome ? a.get("hl") : RAIL) : a.get("tree");
   };
   const barLimit = (side: Side) => maxBarWidth(root.current?.clientWidth ?? 0, otherSlot(side), SIDES[side].max);
-  const maxPdf = () => maxPdfWidth(root.current?.clientWidth ?? 0, anim.current?.get("tree") ?? 0, anim.current?.get("hl") ?? 0);
-  const pdfWidthNow = () => pdfCard.current?.getBoundingClientRect().width ?? latest.current.layout.pdfWidth;
-
-  /* ---------- PDF / notes handle ---------- */
-  const setPdf = (target: number, instant: boolean) => {
-    const a = anim.current;
-    if (!a) return;
-    const w = clamp(target, PDF_MIN, maxPdf());
-    a.go("pdf", w, 0, instant);
-    commit({ pdfWidth: w });
-  };
-  const pdfHandle = {
-    onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      const a = anim.current;
-      if (!a) return;
-      beginDrag(e, {
-        begin: () => { a.stop("pdf"); return { w: pdfWidthNow() }; },
-        move: (dx, s) => { const w = softClamp(s.w + dx, PDF_MIN, maxPdf()); a.set("pdf", w); return w; },
-        end: () => setPdf(a.get("pdf"), false),
-      });
-    },
-    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-      if (e.key === "Enter") { e.preventDefault(); pdfHandle.onDoubleClick(); return; }
-      const d = nudge(e.key, e.shiftKey);
-      if (d !== null) { e.preventDefault(); setPdf(pdfWidthNow() + d, true); }
-    },
-    onDoubleClick: () => setPdf(Math.abs(pdfWidthNow() - PDF_DEFAULT) < 40 ? PDF_WIDE : PDF_DEFAULT, false),
-  };
 
   /* ---------- side bars: pin, strip, floating ---------- */
   const isFloating = (side: Side) => {
@@ -325,9 +295,7 @@ export function PaneShell(p: PaneShellProps) {
       ) : (
         <>
           <ResizeHandle label="Resize notebook bar" valueNow={Math.round(p.layout.tree.width)} {...sideHandle("tree")} />
-          <div className="pane-card pane-pdf" ref={pdfCard} style={{ flexBasis: first.pdfWidth }}>{p.pdf}</div>
-          <ResizeHandle label="Resize PDF and notes" valueNow={Math.round(p.layout.pdfWidth)} {...pdfHandle} />
-          <div className="pane-card pane-notes">{p.notes}</div>
+          <div className="pane-card pane-fill">{p.workspace}</div>
           <ResizeHandle label="Resize highlights" valueNow={Math.round(p.layout.hl.width)} {...sideHandle("hl")} />
           {p.hl && bar("hl", p.hl({ pin: pinButton("hl", p.layout.hl.pinned) }), "Highlights", p.hlCount)}
         </>

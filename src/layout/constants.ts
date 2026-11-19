@@ -8,9 +8,8 @@ export const TREE_DEFAULT = 220;
 export const TREE_MAX = 360;
 export const HL_DEFAULT = 290;
 export const HL_MAX = 460;
-export const PDF_DEFAULT = 380;
-export const PDF_MIN = 240;
-export const NOTES_MIN = 260;
+/** The workspace (all panes together) never gets narrower than this when the bars are open. */
+export const WORKSPACE_MIN = 420;
 /** Space between cards (the drag handles live in it). */
 export const GAP = 8;
 /** Padding between the window edge and the cards. */
@@ -32,6 +31,3 @@ export const PDF_ZOOM_MIN = 0.25;
 export const PDF_ZOOM_MAX = 4;
 export const NOTES_ZOOM_MIN = 0.6;
 export const NOTES_ZOOM_MAX = 2.2;
-
-/** The wide PDF width a double-click on the PDF/notes handle toggles to. */
-export const PDF_WIDE = 640;

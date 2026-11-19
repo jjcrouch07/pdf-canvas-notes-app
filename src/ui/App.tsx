@@ -628,8 +628,8 @@ export default function App() {
           </div>
         </main>
         ) : undefined}
-        pdf={session ? (
-          book && runtime ? (
+        workspace={session ? (<div className="legacy-split">
+          {book && runtime ? (
             <PdfColumn
               key={book.id}
               fileName={book.file}
@@ -671,9 +671,7 @@ export default function App() {
               <p>{data.books.length ? "Pick one from the tree." : "Choose the PDF you will take notes on."}</p>
               {data.books.length === 0 && <button className="btn pri" style={{ justifySelf: "center" }} onClick={() => void addTextbookFlow()} disabled={!!busy}>Add textbook</button>}
             </section>
-          )
-        ) : undefined}
-        notes={session ? (
+          )}
           <div className="notes-cell">
             {bannerEl}
               <NotesPane
@@ -699,6 +697,7 @@ export default function App() {
                 canQuote={!!selection}
                 onChange={(doc) => { if (activePageRef.current) { live.current = { pageId: activePageRef.current, doc }; scheduleSave(); } }}
               />
+          </div>
           </div>
         ) : undefined}
         hl={session ? ({ pin }) => (

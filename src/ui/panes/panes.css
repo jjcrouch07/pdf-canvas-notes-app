@@ -22,8 +22,10 @@
 .pane-pin[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-ink); }
 @media (hover: hover) and (pointer: fine) { .pane-pin:hover { background: var(--line-soft); } .pane-pin[aria-pressed="true"]:hover { background: var(--accent-tint); } }
 .pane-fill { flex: 1; }
-.pane-pdf { flex: 0 1 380px; min-width: 240px; }
-.pane-notes { flex: 1 1 0; min-width: 260px; }
+/* Temporary until the workspace renders panes itself: the old PDF and notes columns side by side. */
+.legacy-split { flex: 1; min-width: 0; display: flex; gap: 8px; }
+.legacy-split > :first-child { flex: 0 1 380px; min-width: 240px; }
+.legacy-split > :last-child { flex: 1 1 0; min-width: 260px; }
 .pane-card > .col, .pane-card > .notes-cell { flex: 1; min-height: 0; border-right: none; }
 
 /* Gaps and drag handles: 8 px gap, 18 px grab zone, grip mark on hover or focus. */
