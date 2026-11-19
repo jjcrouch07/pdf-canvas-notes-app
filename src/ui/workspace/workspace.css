@@ -1,8 +1,8 @@
 /* Workspace: nested splits of panes, each with its own tab strip. Class names follow the approved prototype. */
 .tiles { flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; position: relative; }
 .split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
-.split.row { flex-direction: row; }
-.split.col { flex-direction: column; }
+.split-row { flex-direction: row; }
+.split-col { flex-direction: column; }
 .cell { min-width: 0; min-height: 0; display: flex; }
 .ws-empty { flex: 1; min-height: 0; height: 100%; display: grid; place-items: center; color: var(--ink-2); }
 
@@ -34,10 +34,10 @@
 /* Resize bars: 5px visible, wider invisible hit area; accent on hover, drag and keyboard focus. */
 .rz { flex: none; position: relative; z-index: 5; background: var(--line); touch-action: none; user-select: none; -webkit-user-select: none; transition: background-color 120ms ease; }
 .rz::before { content: ""; position: absolute; inset: 0; }
-.split.row > .rz { width: 5px; cursor: col-resize; }
-.split.row > .rz::before { inset: 0 -3px; }
-.split.col > .rz { height: 5px; cursor: row-resize; }
-.split.col > .rz::before { inset: -3px 0; }
+.split-row > .rz { width: 5px; cursor: col-resize; }
+.split-row > .rz::before { inset: 0 -3px; }
+.split-col > .rz { height: 5px; cursor: row-resize; }
+.split-col > .rz::before { inset: -3px 0; }
 .rz.drag { background: var(--accent); }
 .rz:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .rz:hover { background: var(--accent); } }
