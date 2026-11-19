@@ -12,6 +12,9 @@ import { toolbarState } from "../editor/toolbarState";
 import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
 import { NotesRibbon } from "./ribbon/NotesRibbon";
 import { Ruler } from "./ribbon/Ruler";
+import { TabRails } from "./TabRails";
+import { TEXT_W_PX } from "./ribbon/rulerGeometry";
+import { pullTarget, tabBlocks } from "../editor/tabRuns";
 
 export interface NotesHandle {
   insertQuote(h: Highlight): boolean;
@@ -130,6 +133,17 @@ export function NotesPane(props: Props) {
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
   const [viewPx, setViewPx] = useState(0);
+  const [ghost, setGhost] = useState<{ px: number; clientY: number } | null>(null);
+  const dropStop = (px: number, clientY: number) => {
+    if (!editor) return;
+    const t = pullTarget(editor, clientY);
+    if (!t) return;
+    const { from, to } = editor.state.selection;
+    const blocks = tabBlocks(editor.state.doc);
+    const inSelection = blocks[t[0]].pos < Math.max(to, from + 1) && blocks[t[1]].pos + blocks[t[1]].size > from;
+    if (!inSelection) editor.commands.setTextSelection(blocks[t[0]].pos + 1);
+    editor.chain().focus().addTabStopToBlocks({ stop: px, a: t[0], b: t[1] }).run();
+  };
   const [scrollLeft, setScrollLeft] = useState(0);
   useEffect(() => {
     const el = workEl.current;
@@ -168,10 +182,11 @@ export function NotesPane(props: Props) {
         <Ruler zoom={zoomApi.shown} viewPx={viewPx} scrollLeft={scrollLeft} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} disabled={!editor}
           onIndent={(l) => editor?.chain().focus().setIndent(l).run()}
           onAddTab={(px) => editor?.chain().focus().addTabStop(px).run()}
-          onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()} />
+          onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()}
+          onPull={setGhost} onPullDrop={dropStop} />
       )}
       <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}>
-        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><EditorContent editor={editor} /></div>
+        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} /></div></div>
       </div>
       <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
     </section>

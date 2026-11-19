@@ -1,4 +1,15 @@
 import type { Editor } from "@tiptap/core";
+import { tabBlocks, blockRange } from "./tabRuns";
+
+/** The stops every selected line has, so the ruler only shows what is true of the whole selection. */
+function selectionStops(e: Editor | null): number[] {
+  if (!e) return [];
+  const blocks = tabBlocks(e.state.doc);
+  const range = blockRange(blocks, e.state.selection.from, e.state.selection.to);
+  if (!range) return [];
+  const [lo, hi] = range;
+  return blocks[lo].stops.filter((s) => blocks.slice(lo, hi + 1).every((b) => b.inTable || b.stops.includes(s)));
+}
 
 export interface ToolbarState {
   bold: boolean; italic: boolean; underline: boolean; strike: boolean; bullets: boolean; numbers: boolean;
@@ -27,7 +38,7 @@ export function toolbarState(editor: Editor | null): ToolbarState {
     fontSize: Number.isFinite(size) ? size : null,
     color: (text.color as string | undefined) ?? null,
     indent: Number(e?.state.selection.$from.parent.attrs.indent ?? 0) || 0,
-    tabStops: (e?.state.selection.$from.parent.attrs.tabStops as number[] | undefined) ?? [],
+    tabStops: selectionStops(e),
     inTable: !!e?.isActive("table"),
     canUndo: !!e?.can().undo(), canRedo: !!e?.can().redo(),
   };
