@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type PointerEvent, type ReactNode } from "react";
 import type { LayoutNode } from "../../workspace/tree";
 import {
   activateTab,
@@ -25,6 +25,8 @@ export interface WorkspaceProps {
   tabTitle: (tab: Tab) => string;
   onNewNote: (paneId: string) => void;
   empty: ReactNode;
+  /** Starts a drag of one of this workspace's tabs (see useWorkspaceDrag). */
+  onTabPointerDown?: (e: PointerEvent<HTMLElement>, tabId: string, label: string) => void;
 }
 
 /** The layout tree as nested flex splits, each leaf a pane with its own tabs. */
@@ -55,6 +57,7 @@ export function Workspace(p: WorkspaceProps) {
           clipTarget={clipTarget}
           onSplitTab={(zone) => onChange((w) => splitActive(w, pane.id, zone))}
           onMoveTab={(tabId) => onChange((w) => moveToOtherPane(w, tabId))}
+          onTabPointerDown={p.onTabPointerDown}
         />
       );
     }

@@ -22,7 +22,7 @@ import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import {
-  activateTab, activeTab, clipTargetOrMessage, NO_CLIP_TARGET, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setSearch, setZoom, targetNote,
+  activateTab, activeTab, clipTargetOrMessage, NO_CLIP_TARGET, dropItem, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setSearch, setZoom, targetNote,
   type Pane, type Tab, type Workspace as Ws,
 } from "../workspace/model";
 import { defaultWorkspace } from "../workspace/persist";
@@ -31,6 +31,7 @@ import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
+import { useWorkspaceDrag } from "./workspace/useWorkspaceDrag";
 import type { ClipTarget } from "./workspace/PaneView";
 import { NotesPane, type NotesHandle } from "./NotesPane";
 import { PaneShell } from "./panes/PaneShell";
@@ -787,6 +788,18 @@ export default function App() {
     );
   };
 
+  /** Pointer drags from the tree and between tabs; a dropped book duplicates, an open note just takes focus. */
+  const drag = useWorkspaceDrag({
+    ws,
+    onDrop: (what, dest) => {
+      const item = "tabId" in what ? what
+        : what.kind === "book" ? { ...what, zoom: layoutRef.current.zoomPdf }
+        : { ...what, zoom: layoutRef.current.zoomNotes };
+      mutateWs((w) => dropItem(w, item, dest));
+      setSelection(null);
+    },
+  });
+
   const emptyEl = (
     <div className="welcome">
       <h2>Nothing open</h2>
@@ -825,6 +838,7 @@ export default function App() {
         onNewNote={() => newNote()}
         onNewSection={() => setNameDialog({ kind: "section" })}
         onAddTextbook={() => void addTextbookFlow()}
+        onDragStart={drag.beginTreeDrag}
       />
         )}
         welcome={!session ? (
@@ -848,6 +862,7 @@ export default function App() {
               tabTitle={(t) => tabTitle(t, data)}
               onNewNote={(paneId) => newNote(paneId)}
               empty={emptyEl}
+              onTabPointerDown={drag.beginTabDrag}
             />
           </>
         ) : undefined}

@@ -1,5 +1,5 @@
 import { BookOpen, Columns2, FileText, Plus, X } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { useState, type MouseEvent, type PointerEvent } from "react";
 import type { Pane, Tab } from "../../workspace/model";
 import { TabMenu } from "./TabMenu";
 
@@ -15,6 +15,8 @@ export interface TabStripProps {
   /** The tab menu: split the pane's active tab, or send a tab to the next pane. */
   onSplitTab: (zone: "right" | "bottom") => void;
   onMoveTab: (tabId: string) => void;
+  /** Pointer-down on a tab starts a drag (the strip's own click still activates). */
+  onTabPointerDown?: (e: PointerEvent<HTMLElement>, tabId: string, label: string) => void;
 }
 
 /** One pane's tabs, then the new-note, split and close-pane controls. */
@@ -43,6 +45,7 @@ export function TabStrip(p: TabStripProps) {
               aria-selected={on}
               data-tab={t.id}
               onClick={() => p.onActivate(t.id)}
+              onPointerDown={(e) => p.onTabPointerDown?.(e, t.id, name)}
             >
               {t.kind === "book" ? <BookOpen size={13} strokeWidth={2.2} aria-hidden /> : <FileText size={13} strokeWidth={2.2} aria-hidden />}
               <span className="ptab-name">{name}</span>

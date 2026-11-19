@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import { activeTab, type Pane, type Tab } from "../../workspace/model";
 import { TabStrip } from "./TabStrip";
 
@@ -19,6 +19,7 @@ export interface PaneViewProps {
   clipTarget: ClipTarget | null;
   onSplitTab: (zone: "right" | "bottom") => void;
   onMoveTab: (tabId: string) => void;
+  onTabPointerDown?: (e: PointerEvent<HTMLElement>, tabId: string, label: string) => void;
 }
 
 export function PaneView(p: PaneViewProps) {
@@ -43,6 +44,7 @@ export function PaneView(p: PaneViewProps) {
         onClosePane={p.onClosePane}
         onSplitTab={p.onSplitTab}
         onMoveTab={p.onMoveTab}
+        onTabPointerDown={p.onTabPointerDown}
       />
       <div className="pane-body" key={tab.id}>{p.renderTab(p.pane, tab, p.focused, p.clipTarget)}</div>
     </div>

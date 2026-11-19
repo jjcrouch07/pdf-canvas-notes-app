@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type PointerEvent, type ReactNode } from "react";
+import type { Item } from "../workspace/model";
 import type { NotebookData } from "../core/types";
 import { NotebookSwitcher } from "./NotebookSwitcher";
 import type { RecentNotebook } from "../core/recent";
@@ -28,6 +29,8 @@ interface Props {
   onNewNote: () => void;
   onNewSection: () => void;
   onAddTextbook: () => void;
+  /** Pointer-down on a book or note row: may become a drag into a pane (a plain click still opens it). */
+  onDragStart?: (e: PointerEvent<HTMLElement>, item: Item, label: string) => void;
 }
 
 export function NotebookTree(p: Props) {
@@ -55,7 +58,7 @@ export function NotebookTree(p: Props) {
         <div className="group">Textbooks</div>
         {hasNotebook && books.length === 0 && <p className="empty" style={{ padding: "4px 12px" }}>{needle ? "No match." : "None yet."}</p>}
         {books.map((b) => (
-          <button key={b.id} className={"row file" + (p.openBookIds.has(b.id) ? " on" : "")} onClick={() => p.onOpenBook(b.id)}>
+          <button key={b.id} className={"row file" + (p.openBookIds.has(b.id) ? " on" : "")} onClick={() => p.onOpenBook(b.id)} onPointerDown={(e) => p.onDragStart?.(e, { kind: "book", bookId: b.id }, b.title)}>
             <span className="t">{b.title}</span>
             {p.openBookIds.has(b.id) && <span className="badge">PDF</span>}
           </button>
@@ -71,7 +74,7 @@ export function NotebookTree(p: Props) {
               <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><span className="dotc" style={{ background: SECTION_DOTS[i % SECTION_DOTS.length] }} /><span className="t">{s.title}</span></span>
             </button>
             {s.pages.map((pg) => (
-              <button key={pg.id} className={"row sub" + (p.openPageIds.has(pg.id) ? " on" : "")} onClick={() => p.onOpenPage(pg.id)}>
+              <button key={pg.id} className={"row sub" + (p.openPageIds.has(pg.id) ? " on" : "")} onClick={() => p.onOpenPage(pg.id)} onPointerDown={(e) => p.onDragStart?.(e, { kind: "note", pageId: pg.id }, pg.title)}>
                 <span className="t">{pg.title}</span>
                 {p.openPageIds.has(pg.id) && <span className="badge">Note</span>}
               </button>
