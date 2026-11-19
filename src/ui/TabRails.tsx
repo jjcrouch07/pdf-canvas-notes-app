@@ -118,17 +118,21 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
   }
 
   return (
-    <div className="tab-rails" ref={box} aria-hidden>
+    <div className="tab-rails" ref={box}>
       {rails.map((r) => {
         const on = hover && hover.stop === r.stop && hover.a === r.a;
         return (
           <div key={`${r.stop}-${r.a}`} className={"tab-rail" + (on ? " on" : "")} style={{ left: originX + r.stop, top: r.top, height: r.height }}
-            title="Drag sideways to move this stop. Double-click to remove it."
-            onPointerEnter={() => setHover(r)} onPointerLeave={() => setHover(null)} onPointerDown={dragSideways(r)}
-            onDoubleClick={() => editor?.commands.removeTabStopFromBlocks({ stop: r.stop, a: r.a, b: r.b })}>
+            title="Drag sideways to move this stop"
+            onPointerEnter={() => setHover(r)} onPointerLeave={() => setHover(null)} onPointerDown={dragSideways(r)}>
             <span className="h t" onPointerDown={dragEnd(r, true)} />
             <span className="h b" onPointerDown={dragEnd(r, false)} />
-            <span className="tag">{`${inches(r.stop)}″ · ${lines(r.b - r.a + 1)}`}</span>
+            <span className="tag">
+              {`${inches(r.stop)}″ · ${lines(r.b - r.a + 1)}`}
+              <button type="button" className="x" aria-label={`Remove the ${inches(r.stop)} inch stop from ${lines(r.b - r.a + 1)}`} title="Remove this stop"
+                onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { setHover(null); editor?.commands.removeTabStopFromBlocks({ stop: r.stop, a: r.a, b: r.b }); }}>×</button>
+            </span>
           </div>
         );
       })}

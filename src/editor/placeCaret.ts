@@ -10,7 +10,7 @@ export type Placement =
 const MAX_TABS = 40;
 const MAX_LINES = 60;
 /** A click this far (or nearer) before a stop still counts as reaching it. */
-const TAB_REACH_SLACK = 6;
+const TAB_REACH_SLACK = 8;
 
 /** Blank lines needed to reach a click `gap` px below the last block, given its bottom margin and the pitch of one line. */
 export function blankLinesBelow(gap: number, margin: number, pitch: number): number {
@@ -83,10 +83,17 @@ export function planPlacement(editor: Editor, clientX: number, clientY: number):
   return { kind: "eol", pos: $pos.end(), tabs: n };
 }
 
-/** Handle a double-click on the note page. Returns true when it placed the caret. */
-export function placeCaretAt(editor: Editor, clientX: number, clientY: number): boolean {
+/**
+ * Handle a double-click on the note page. Returns true when it placed the caret. With `force` (the click landed on an
+ * overlay such as a tab rail, so the browser did nothing) a click on text puts the caret at the nearest character.
+ */
+export function placeCaretAt(editor: Editor, clientX: number, clientY: number, force = false): boolean {
   if (editor.isDestroyed) return false;
-  const plan = planPlacement(editor, clientX, clientY);
+  let plan = planPlacement(editor, clientX, clientY);
+  if (!plan && force) {
+    const hit = editor.view.posAtCoords({ left: clientX, top: clientY });
+    if (hit) plan = { kind: "line", pos: hit.pos };
+  }
   if (!plan) return false;
   applyPlacement(editor, plan);
   return true;

@@ -119,6 +119,10 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-rail .h.t { top: -5px; } .tab-rail .h.b { bottom: -5px; }
 .tab-rail .tag { position: absolute; left: 14px; top: -9px; padding: 0 4px; font: 500 10px var(--font-mono); color: var(--accent-ink); background: var(--surface); white-space: nowrap; opacity: 0; pointer-events: none; }
 .tab-rail.on .tag, .tab-rail.ghost .tag { opacity: 1; }
+.tab-rail.on .tag { pointer-events: auto; }
+.tab-rail .tag .x { margin-left: 5px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--accent-ink); font: inherit; line-height: 14px; cursor: pointer; }
+.tab-rail .tag .x:hover { background: var(--accent-tint); }
+.tab-rail .tag .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tab-rail.ghost { pointer-events: none; opacity: 0.8; }
 .tab-char { display: inline-block; min-width: 4px; height: 1em; vertical-align: baseline; }
 .notes-editor p { margin: 0 0 6px; }

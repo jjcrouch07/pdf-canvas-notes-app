@@ -187,7 +187,11 @@ export function NotesPane(props: Props) {
           onPull={setGhost} onPullDrop={dropStop} />
       )}
       <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
-        onDoubleClick={(e) => { if (editor && !(e.target as HTMLElement).closest(".tab-rail") && placeCaretAt(editor, e.clientX, e.clientY)) e.preventDefault(); }}>
+        onDoubleClick={(e) => {
+          const t = e.target as HTMLElement;
+          if (!editor || t.closest(".x")) return;
+          if (placeCaretAt(editor, e.clientX, e.clientY, !!t.closest(".tab-rail"))) e.preventDefault();
+        }}>
         <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} /></div></div>
       </div>
       <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
