@@ -1,7 +1,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { noteExtensions } from "../../src/editor/extensions";
-import { applyPlacement, blankLinesBelow, tabsToReach } from "../../src/editor/placeCaret";
+import { appendBlankLines, applyPlacement, blankLinesBelow, dropTrailingBlankLines, tabsToReach } from "../../src/editor/placeCaret";
 
 let editor: Editor | null = null;
 afterEach(() => { editor?.destroy(); editor = null; });
@@ -74,5 +74,28 @@ describe("applyPlacement", () => {
     applyPlacement(e, { kind: "below", paragraphs: 2, tabs: 1 });
     e.commands.undo();
     expect(kinds(e)).toEqual(["paragraph:text"]);
+  });
+});
+
+describe("growing a rail below the text", () => {
+  it("appendBlankLines adds empty paragraphs at the end without moving the caret", () => {
+    const e = make([para("hi")]);
+    e.commands.setTextSelection(2);
+    appendBlankLines(e, 2);
+    expect(kinds(e)).toEqual(["paragraph:text", "paragraph:", "paragraph:"]);
+    expect(e.state.selection.from).toBe(2);
+  });
+  it("dropTrailingBlankLines removes only empty lines after the given index, up to the count", () => {
+    const e = make([para("a"), para("b"), para(""), para("")]);
+    expect(dropTrailingBlankLines(e, 1, 5)).toBe(2);
+    expect(kinds(e)).toEqual(["paragraph:text", "paragraph:text"]);
+  });
+  it("never removes a line with content, nor more than asked, nor the line at the index", () => {
+    const e = make([para("a"), para(""), para("c"), para("")]);
+    expect(dropTrailingBlankLines(e, 2, 5)).toBe(1);
+    expect(kinds(e)).toEqual(["paragraph:text", "paragraph:", "paragraph:text"]);
+    const f = make([para("a"), para(""), para("")]);
+    expect(dropTrailingBlankLines(f, 0, 1)).toBe(1);
+    expect(kinds(f)).toEqual(["paragraph:text", "paragraph:"]);
   });
 });

@@ -30,6 +30,43 @@ export function tabsToReach(fromX: number, targetX: number, stops: readonly numb
   return n;
 }
 
+/** Add `n` empty paragraphs at the end of the note, leaving the selection where it is. */
+export function appendBlankLines(editor: Editor, n: number): void {
+  if (n <= 0) return;
+  const { from, to } = editor.state.selection; // inserting at the end would carry the caret there
+  editor.commands.insertContentAt(editor.state.doc.content.size, Array.from({ length: n }, () => ({ type: "paragraph" })));
+  editor.commands.setTextSelection({ from, to });
+}
+
+/**
+ * Take back up to `max` empty paragraphs from the end of the note, stopping at the first line that has content (or at
+ * the line numbered `keep`, which stays). Returns how many were removed. Used when a rail dragged below the text is pulled back.
+ */
+export function dropTrailingBlankLines(editor: Editor, keep: number, max: number): number {
+  let removed = 0;
+  while (removed < max) {
+    const doc = editor.state.doc;
+    const idx = doc.childCount - 1;
+    const node = doc.child(idx);
+    if (idx <= keep || node.type.name !== "paragraph" || node.content.size > 0) break;
+    editor.commands.deleteRange({ from: doc.content.size - node.nodeSize, to: doc.content.size });
+    removed++;
+  }
+  return removed;
+}
+
+/** Blank lines needed to reach a screen height below the last block of the note (0 when it is not below it). */
+export function linesBelowLast(editor: Editor, clientY: number): number {
+  const dom = editor.view.dom as HTMLElement;
+  const box = dom.getBoundingClientRect();
+  const scale = dom.offsetWidth ? box.width / dom.offsetWidth : 1;
+  const last = dom.lastElementChild as HTMLElement | null;
+  if (!last || !scale) return 0;
+  const margin = (parseFloat(getComputedStyle(last).marginBottom) || 6) * scale;
+  const line = (parseFloat(getComputedStyle(dom).lineHeight) || 26) * scale;
+  return blankLinesBelow(clientY - last.getBoundingClientRect().bottom, margin, line + margin);
+}
+
 const tabs = (n: number): JSONContent[] => Array.from({ length: n }, () => ({ type: "tab" }));
 
 /** Make a placement happen: one undo step for the edit, then the caret. */
@@ -58,16 +95,10 @@ export function planPlacement(editor: Editor, clientX: number, clientY: number):
   const scale = dom.offsetWidth ? box.width / dom.offsetWidth : 1;
   const last = dom.lastElementChild as HTMLElement | null;
   if (!last || !scale) return null;
-  const lastRect = last.getBoundingClientRect();
-  const margin = (parseFloat(getComputedStyle(last).marginBottom) || 6) * scale;
-  const gap = clientY - lastRect.bottom;
   const x = (clientX - box.left) / scale;
 
-  if (gap > margin) {
-    const line = (parseFloat(getComputedStyle(dom).lineHeight) || 26) * scale;
-    const n = blankLinesBelow(gap, margin, line + margin);
-    return n > 0 ? { kind: "below", paragraphs: n, tabs: tabsToReach(0, x, []) } : null;
-  }
+  const below = linesBelowLast(editor, clientY);
+  if (below > 0) return { kind: "below", paragraphs: below, tabs: tabsToReach(0, x, []) };
 
   const hit = view.posAtCoords({ left: Math.min(Math.max(clientX, box.left + 2), box.right - 2), top: clientY });
   if (!hit) return null;

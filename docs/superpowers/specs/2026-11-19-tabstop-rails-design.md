@@ -8,6 +8,8 @@
 - **Edit:** drag a rail's round end to cover more or fewer lines, drag the rail sideways to move the stop on all its lines, hover it and press its **×** to remove it from all of them. Double-click is left alone so it can place the caret (see double-click caret).
 - The ruler shows only the stops every selected line has.
 
+**Growing below the text.** Dragging a rail's bottom end below the last line adds blank lines as it goes, so a stop can run down into empty space to type in. Pulling back takes away the blank lines that drag added, never lines with content, and never moves the caret.
+
 **Non-goals.** Section strips, literal-space tabs (owner dropped them), tab leaders, non-left stops, keyboard control of rails, rails inside table cells (stops there are measured from the table, not the text column; those lines never join a rail).
 
 **Approaches considered.** (1) Word-style per-selection only: rejected, scope invisible. (2) Strips in the text: rejected by owner as clunky and needs a new block type. (3) Rails over the existing per-paragraph `tabStops` attribute: chosen, no change to the saved note shape.
