@@ -30,6 +30,10 @@ describe("tabsToReach", () => {
     expect(tabsToReach(0, 20, [])).toBe(0);
     expect(tabsToReach(10, 100, [])).toBe(2);  // 48, 96
   });
+  it("a click on the rail's grab strip, up to 8 px before its stop, reaches that stop", () => {
+    expect(tabsToReach(0, 168 - 7, [168])).toBe(1);
+    expect(tabsToReach(0, 168 - 12, [168])).toBe(0);
+  });
   it("follows the paragraph's own stops", () => {
     expect(tabsToReach(0, 170, [168, 384])).toBe(1);
     expect(tabsToReach(0, 400, [168, 384])).toBe(2);
