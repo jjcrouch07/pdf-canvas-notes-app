@@ -5,7 +5,7 @@
 
 export interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-export interface RecentNotebook { folder: string; name: string; books: number; notes: number; openedAt: number }
+export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; openedAt: number }
 export interface OpenState { bookId: string | null; pageIds: string[]; activePageId: string | null }
 
 const RECENT = "pdfnotes.recent";
@@ -32,8 +32,24 @@ const writeRecent = (store: KeyValueStore, list: RecentNotebook[]) => {
 
 /** Most recent first, one entry per folder. Counts are cached here at last open (designer's call). */
 export function touchRecent(store: KeyValueStore, entry: Omit<RecentNotebook, "openedAt">, now = Date.now(), max = 20): void {
-  const rest = loadRecent(store).filter((r) => r.folder !== entry.folder);
-  writeRecent(store, [{ ...entry, openedAt: now }, ...rest].slice(0, max));
+  const all = loadRecent(store);
+  const customName = all.find((r) => r.folder === entry.folder)?.customName;
+  const rest = all.filter((r) => r.folder !== entry.folder);
+  writeRecent(store, [{ ...entry, ...(customName ? { customName } : {}), openedAt: now }, ...rest].slice(0, max));
+}
+
+export const displayName = (r: RecentNotebook): string => r.customName ?? r.name;
+
+/** Sets the name shown for a notebook (display only). An empty name goes back to the folder's own name. */
+export function renameNotebook(store: KeyValueStore, folder: string, name: string): void {
+  const list = loadRecent(store);
+  if (!list.some((r) => r.folder === folder)) return;
+  const n = name.trim();
+  writeRecent(store, list.map((r) => {
+    if (r.folder !== folder) return r;
+    const { customName: _old, ...rest } = r;
+    return n ? { ...rest, customName: n } : rest;
+  }));
 }
 
 export function forgetNotebook(store: KeyValueStore, folder: string): void {

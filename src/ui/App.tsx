@@ -15,7 +15,7 @@ import {
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { loadOpenState, loadRecent, rememberOpenState, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
+import { displayName, forgetNotebook, loadOpenState, loadRecent, renameNotebook, rememberOpenState, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
@@ -30,6 +30,7 @@ import { leaves } from "../workspace/tree";
 import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
+import { NotebookManager } from "./NotebookManager";
 import { NotebookTree } from "./NotebookTree";
 import { useWorkspaceDrag } from "./workspace/useWorkspaceDrag";
 import type { ClipTarget } from "./workspace/PaneView";
@@ -85,6 +86,7 @@ export default function App() {
   /** The last zoom used seeds new tabs. */
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string } | { kind: "section" }>(null);
 
   /** Live PDF viewers by tab id, and live note editors by pane id. */
@@ -724,6 +726,7 @@ export default function App() {
 
   const saveLabel = saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : saveState === "error" ? "Not saved" : "";
 
+  const shownName = session ? (recent.find((r) => r.folder === session.folder) ? displayName(recent.find((r) => r.folder === session.folder)!) : session.name) : null;
   const bannerEl = banner.length > 0 && (
     <div className="banner" role="alert">
       <div style={{ flex: 1 }}>{banner.map((b, i) => <p key={i}>{b}</p>)}</div>
@@ -832,13 +835,13 @@ export default function App() {
       <PaneShell
         layout={layout}
         onLayoutChange={changeLayout}
-        treeLabel={session?.name ?? "Notebook"}
+        treeLabel={shownName ?? "Notebook"}
         hlCount={data.highlights.length}
         tree={({ pin }) => (
       <NotebookTree
         pin={pin}
         data={data}
-        notebookName={session?.name ?? null}
+        notebookName={shownName}
         recent={recent}
         currentFolder={session?.folder ?? null}
         openBookIds={openBookIds}
@@ -848,6 +851,7 @@ export default function App() {
         onPickNotebook={(f) => void switchNotebook(f)}
         onNewNotebook={() => void startNewNotebook()}
         onOpenFolder={() => void openNotebookFolder()}
+        onManage={() => setManaging(true)}
         onOpenBook={openBook}
         onOpenPage={(id) => void openPage(id)}
         onSelectSection={setSelectedSectionId}
@@ -885,7 +889,7 @@ export default function App() {
         hl={session ? ({ pin }) => (
           <LibraryPane
             pin={pin}
-            notebookName={session.name}
+            notebookName={shownName ?? session.name}
             books={data.books}
             highlights={data.highlights}
             labelFor={labelFor}
@@ -918,6 +922,19 @@ export default function App() {
           <span>{toast.text}</span>
           {toast.action && <button onClick={() => { toast.action?.run(); setToast(null); }}>{toast.action.label}</button>}
         </div>
+      )}
+      {managing && (
+        <NotebookManager
+          recent={recent}
+          currentFolder={session?.folder ?? null}
+          busy={!!busy}
+          onOpen={(f) => { setManaging(false); void switchNotebook(f); }}
+          onRename={(f, n) => { const s = store(); if (s) { renameNotebook(s, f, n); setRecent(loadRecent(s)); } }}
+          onRemove={(f) => { const s = store(); if (s) { forgetNotebook(s, f); setRecent(loadRecent(s)); } }}
+          onNew={() => { setManaging(false); void startNewNotebook(); }}
+          onOpenFolder={() => { setManaging(false); void openNotebookFolder(); }}
+          onClose={() => setManaging(false)}
+        />
       )}
       {confirmDelete && (
         <Modal

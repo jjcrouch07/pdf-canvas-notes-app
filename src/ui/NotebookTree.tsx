@@ -23,6 +23,7 @@ interface Props {
   onPickNotebook: (folder: string) => void;
   onNewNotebook: () => void;
   onOpenFolder: () => void;
+  onManage: () => void;
   onOpenBook: (id: string) => void;
   onOpenPage: (id: string) => void;
   onSelectSection: (id: string) => void;
@@ -49,7 +50,7 @@ export function NotebookTree(p: Props) {
     <nav className="col tree" aria-label="Notebook">
       <div className="strip">
         {p.pin}
-        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={p.busy} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} />
+        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={p.busy} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} onManage={p.onManage} />
       </div>
       <div className="tree-search">
         <input className="field" style={{ width: "100%" }} placeholder="Search this notebook" aria-label="Search this notebook" value={q} onChange={(e) => setQ(e.target.value)} disabled={!hasNotebook} />
