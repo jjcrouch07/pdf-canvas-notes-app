@@ -15,7 +15,7 @@ export interface BookTabViewProps {
   /** The loaded runtime of the book. */
   runtime: { pdf: PDFDocumentProxy; labels: (string | null)[] | null; entries: TocEntry[] };
   highlights: Highlight[];
-  /** Every note's document, so chapter tags can be marked in the Contents drawer. */
+  /** Every note's document, so chapter tags can be marked in the Contents rail. */
   pages: { id: string; doc: JSONContent }[];
   /** Registry of the live PDF handles by tab id; this view registers its own while mounted. */
   pdfRefs: Map<string, PdfPaneHandle>;
@@ -38,6 +38,8 @@ export interface BookTabViewProps {
   onAddEntry: (bookId: string, title: string, printedPage: number) => void;
   /** The tab's search text changed (kept in the model so a rebuilt tab restores it). */
   onSearchChange: (tabId: string, query: string) => void;
+  /** The rail view of the tab changed (stored on the tab). */
+  onRail: (tabId: string, rail: BookTab["rail"]) => void;
 }
 
 const FLASH_MS = 1300;
@@ -95,6 +97,8 @@ export function BookTabView(p: BookTabViewProps) {
   const onZoomCommit = useCallback((z: number) => cb.current.onZoomCommit(cb.current.tab.id, z), []);
   const onSearchChange = useCallback((q: string) => cb.current.onSearchChange(cb.current.tab.id, q), []);
 
+  const onRail = useCallback((r: BookTab["rail"]) => cb.current.onRail(cb.current.tab.id, r), []);
+
   return (
     <PdfColumn
       fileName={book.file}
@@ -131,6 +135,8 @@ export function BookTabView(p: BookTabViewProps) {
       onAddEntry={(title, printed) => p.onAddEntry(book.id, title, printed)}
       initialSearch={tab.search}
       onSearchChange={onSearchChange}
+      rail={tab.rail}
+      onRail={onRail}
     />
   );
 }

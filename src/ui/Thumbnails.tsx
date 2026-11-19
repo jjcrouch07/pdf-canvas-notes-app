@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { memo, useEffect, useRef, useState, type RefObject } from "react";
+import { ContentsPanel, type ContentsPanelProps } from "./ContentsPanel";
 
 interface Props {
   pdf: PDFDocumentProxy;
@@ -7,21 +8,35 @@ interface Props {
   current: number;
   labelOf: (page: number) => string;
   onGo: (page: number) => void;
+  /** Which view the rail shows, and a request to change it. */
+  view: "pages" | "toc";
+  onView: (v: "pages" | "toc") => void;
+  contents: ContentsPanelProps;
 }
 
 const THUMB_W = 72;
 
-/** A rail of page thumbnails. Every page gets a fixed-size placeholder; only the ones near the rail's viewport are drawn. */
-export function Thumbnails({ pdf, current, labelOf, onGo }: Props) {
+/** The left rail: a Pages / Contents switch over either page thumbnails or the chapter list. Every page gets a fixed-size placeholder; only the ones near the rail's viewport are drawn. */
+export function Thumbnails({ pdf, current, labelOf, onGo, view, onView, contents }: Props) {
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
     rail.current?.querySelector<HTMLElement>(`[data-thumb="${current}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [current]);
+  }, [current, view]);
   return (
-    <div className="thumbs" ref={rail} role="list" aria-label="Page thumbnails">
-      {Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
-        <Thumb key={n} pdf={pdf} n={n} label={labelOf(n)} active={n === current} root={rail} onGo={onGo} />
-      ))}
+    <div className={"rail rail-" + view}>
+      <div className="rail-seg" role="group" aria-label="Rail view">
+        <button type="button" className="btn ghost" aria-pressed={view === "pages"} onClick={() => onView("pages")}>Pages</button>
+        <button type="button" className="btn ghost" aria-pressed={view === "toc"} onClick={() => onView("toc")}>Contents</button>
+      </div>
+      {view === "pages" ? (
+        <div className="thumbs" ref={rail} role="list" aria-label="Page thumbnails">
+          {Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
+            <Thumb key={n} pdf={pdf} n={n} label={labelOf(n)} active={n === current} root={rail} onGo={onGo} />
+          ))}
+        </div>
+      ) : (
+        <ContentsPanel {...contents} />
+      )}
     </div>
   );
 }

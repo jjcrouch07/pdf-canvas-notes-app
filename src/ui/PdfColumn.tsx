@@ -1,12 +1,10 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, Search, TableOfContents } from "lucide-react";
-import { useState, type RefObject } from "react";
+import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, Search } from "lucide-react";
+import { useRef, useState, type RefObject } from "react";
 import type { ContentsEntry } from "../core/toc";
 import { HL_COLORS, colorVar } from "../core/highlight";
 import type { Highlight, HlColor } from "../core/types";
-import { usePaneShell } from "./panes/PaneShell";
 import { ZoomControl } from "./panes/ZoomControl";
-import { ContentsDrawer } from "./ContentsDrawer";
 import { FindBar } from "./FindBar";
 import type { SearchHit } from "../core/pdfSearch";
 import { PageBox } from "./PageBox";
@@ -53,35 +51,32 @@ interface Props {
   initialSearch?: string;
   /** The find bar's text whenever it changes ("" when the find bar closes). */
   onSearchChange?: (query: string) => void;
+  /** The left rail: off, page thumbnails, or Contents. */
+  rail: "off" | "pages" | "toc";
+  onRail: (r: "off" | "pages" | "toc") => void;
 }
 
 
-/** Header (strip, navigation row, tools row), the pages, the status bar, and the Contents drawer. No file tabs. */
+/** Header (strip, navigation row, tools row), the pages, the status bar, and the left rail (pages or Contents). No file tabs. */
 export function PdfColumn(p: Props) {
-  const shell = usePaneShell();
-  const [drawer, setDrawer] = useState(false);
   const [zoomShown, setZoomShown] = useState(p.zoom > 0 ? p.zoom : 1);
   const [finding, setFinding] = useState(() => !!p.initialSearch);
   /** The live search, for marking matches on the pages. */
   const [search, setSearch] = useState<{ query: string; active: SearchHit | null } | undefined>(undefined);
   const closeFind = () => { setFinding(false); setSearch(undefined); p.onSearchChange?.(""); };
-  const [thumbs, setThumbs] = useState(() => { try { return localStorage.getItem("pdfnotes.thumbs") === "on"; } catch { return false; } });
-  const toggleThumbs = () => {
-    setThumbs((on) => {
-      try { localStorage.setItem("pdfnotes.thumbs", on ? "off" : "on"); } catch { /* storage unavailable: the choice just lasts this session */ }
-      return !on;
-    });
-  };
+  /** The view the toggle returns to after hiding the rail. */
+  const lastView = useRef<"pages" | "toc">(p.rail === "toc" ? "toc" : "pages");
+  if (p.rail !== "off") lastView.current = p.rail;
+  const toggleRail = () => p.onRail(p.rail === "off" ? lastView.current : "off");
   return (
     <section className="col pdf-col" aria-label="Textbook">
       <div className="strip">
         <span className="fname">{p.fileName}</span>
         <span className="spacer" />
         <button className="btn ghost icon" aria-pressed={finding} aria-label="Search the textbook" title="Search the textbook" onClick={() => (finding ? closeFind() : setFinding(true))}><Search size={16} strokeWidth={2.2} /></button>
-        <button className="btn tint" onClick={() => { if (!drawer) shell.closeFloating("tree"); setDrawer((o) => !o); }} aria-expanded={drawer}><TableOfContents size={15} strokeWidth={2.2} />Contents</button>
       </div>
       <div className="toolbar" role="toolbar" aria-label="PDF navigation">
-        <button className="btn ghost icon" aria-pressed={thumbs} aria-label="Page thumbnails" title="Page thumbnails" onClick={toggleThumbs}><PanelLeft size={16} strokeWidth={2.2} /></button>
+        <button className="btn ghost icon" aria-pressed={p.rail !== "off"} aria-label="Pages rail" title="Pages and contents" onClick={toggleRail}><PanelLeft size={16} strokeWidth={2.2} /></button>
         <span className="sep" />
         <button className="btn icon" onClick={() => p.onStep(-1)} aria-label="Previous page" disabled={p.currentPage <= 1}><ChevronLeft size={16} strokeWidth={2} /></button>
         <PageBox current={p.currentPage} total={p.pdf.numPages} onGoto={p.onGoto} />
@@ -106,7 +101,17 @@ export function PdfColumn(p: Props) {
       </div>
       <div className="pdf-main">
         {finding && <FindBar pdf={p.pdf} page={p.currentPage} onClose={closeFind} onGoto={(pg) => { if (pg !== p.currentPage) p.onGoto(pg); }} onChange={setSearch} initialSearch={p.initialSearch} onSearchChange={p.onSearchChange} />}
-        {thumbs && <Thumbnails pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto} />}
+        {p.rail !== "off" && (
+          <Thumbnails
+            pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto}
+            view={p.rail} onView={p.onRail}
+            contents={{
+              entries: p.entries, currentEntryId: p.currentEntryId, taggedIds: p.taggedIds, flashId: p.flashEntryId,
+              labelOf: p.labelOf, currentPage: p.currentPage, offset: p.offset, hasLabels: p.hasLabels,
+              onGoto: p.onGotoEntry, onSetOffset: p.onSetOffset, onAddEntry: p.onAddEntry,
+            }}
+          />
+        )}
       <PdfPane
         ref={p.paneRef}
         pdf={p.pdf}
@@ -127,21 +132,6 @@ export function PdfColumn(p: Props) {
         <span className="spacer" />
         <ZoomControl label="PDF" value={zoomShown} onStep={(d) => p.paneRef.current?.zoomStep(d)} onFit={() => p.paneRef.current?.zoomFit()} />
       </div>
-      <ContentsDrawer
-        open={drawer}
-        entries={p.entries}
-        currentEntryId={p.currentEntryId}
-        taggedIds={p.taggedIds}
-        flashId={p.flashEntryId}
-        labelOf={p.labelOf}
-        currentPage={p.currentPage}
-        offset={p.offset}
-        hasLabels={p.hasLabels}
-        onGoto={(e) => { p.onGotoEntry(e); setDrawer(false); }}
-        onClose={() => setDrawer(false)}
-        onSetOffset={p.onSetOffset}
-        onAddEntry={p.onAddEntry}
-      />
     </section>
   );
 }

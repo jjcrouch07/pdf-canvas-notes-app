@@ -22,7 +22,7 @@ import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import {
-  activateTab, activeTab, clipTargetOrMessage, NO_CLIP_TARGET, dropItem, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setSearch, setZoom, targetNote,
+  activateTab, activeTab, clipTargetOrMessage, NO_CLIP_TARGET, dropItem, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setRail, setSearch, setZoom, targetNote,
   type Pane, type Tab, type Workspace as Ws,
 } from "../workspace/model";
 import { defaultWorkspace } from "../workspace/persist";
@@ -784,6 +784,7 @@ export default function App() {
         onSetOffset={(bookId, current, printed) => update((d) => setBookOffset(d, bookId, printed === null ? null : offsetFrom(current, printed)), { notes: true })}
         onAddEntry={(bookId, title, printed) => update((d) => addManualEntry(d, bookId, { title, page: toFilePage(bookId, printed) }), { notes: true })}
         onSearchChange={(tabId, q) => patchWs((w) => setSearch(w, tabId, q))}
+        onRail={(tabId, r) => patchWs((w) => setRail(w, tabId, r))}
       />
     );
   };
