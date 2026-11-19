@@ -67,7 +67,7 @@ describe("Workspace", () => {
     const labels = Array.from(el.querySelectorAll(".ptab")).map((t) => t.textContent);
     expect(labels).toEqual(["Algebra Basics", "Chapter One Notes", "Practice Set"]);
     expect(el.querySelectorAll(".marker").length).toBe(2);
-    expect(el.querySelector(".split.row")).not.toBeNull();
+    expect(el.querySelector(".split-row")).not.toBeNull();
     unmount();
   });
 

@@ -62,7 +62,7 @@ export function Workspace(p: WorkspaceProps) {
       );
     }
     return (
-      <div className={`split ${node.dir}`}>
+      <div className={`split split-${node.dir}`}>
         {node.kids.map((kid, i) => (
           <Fragment key={kid.t === "pane" ? kid.id : `s${i}`}>
             {i > 0 && <ResizeBar ws={ws} path={path} index={i - 1} dir={node.dir} onChange={onChange} />}
