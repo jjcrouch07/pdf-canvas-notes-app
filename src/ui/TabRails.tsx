@@ -16,6 +16,8 @@ interface Props {
   contentPx: number;
 }
 
+/** Space above and below a rail for its end handles, so everything a rail paints stays inside its own box (a removed rail then repaints completely). */
+const PAD = 6;
 const inches = (px: number): string => (px / 96).toFixed(2).replace(/\.?0+$/, "");
 const lines = (n: number): string => `${n} ${n === 1 ? "line" : "lines"}`;
 
@@ -129,9 +131,9 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
       {rails.map((r) => {
         const on = hover && hover.stop === r.stop && hover.a === r.a;
         return (
-          <div key={`${r.stop}-${r.a}`} className={"tab-rail" + (on ? " on" : "")} style={{ left: originX + r.stop, top: r.top, height: r.height }}
-            title="Drag sideways to move this stop"
-            onPointerEnter={() => setHover(r)} onPointerLeave={() => setHover(null)} onPointerDown={dragSideways(r)}>
+          <div key={`${r.stop}-${r.a}`} className={"tab-rail" + (on ? " on" : "")} style={{ left: originX + r.stop, top: r.top - PAD, height: r.height + 2 * PAD }}
+            onPointerEnter={() => setHover(r)} onPointerLeave={() => setHover(null)}>
+            <span className="grab" title="Drag sideways to move this stop" onPointerDown={dragSideways(r)} />
             <span className="h t" onPointerDown={dragEnd(r, true)} />
             <span className="h b" onPointerDown={dragEnd(r, false)} />
             <span className="tag">
@@ -144,7 +146,7 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
         );
       })}
       {ghost && ghostBox && (
-        <div className="tab-rail ghost" style={{ left: originX + ghost.px, top: ghostBox.top, height: ghostBox.height }}>
+        <div className="tab-rail ghost" style={{ left: originX + ghost.px, top: ghostBox.top - PAD, height: ghostBox.height + 2 * PAD }}>
           <span className="tag">{`${inches(ghost.px)}″ · drop to apply to ${lines(ghostBox.count)}`}</span>
         </div>
       )}
