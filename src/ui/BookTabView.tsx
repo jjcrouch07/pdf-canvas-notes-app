@@ -27,7 +27,7 @@ export interface BookTabViewProps {
   onColor: (c: HlColor) => void;
   /** Asks to flash a Contents entry; changing `nonce` re-triggers it. */
   flash?: { entryId: string; nonce: number } | null;
-  onSelect: (sel: PdfSelection | null, bookId: string) => void;
+  onSelect: (sel: PdfSelection | null, bookId: string, tabId: string) => void;
   onHighlightClick: (id: string) => void;
   /** Called with the book and file page of a click on a PDF page (the caller checks travel itself using `travel`). */
   onPageClick: (bookId: string, page: number, travel: boolean) => void;
@@ -88,7 +88,7 @@ export function BookTabView(p: BookTabViewProps) {
   const cb = useRef(p);
   cb.current = p;
 
-  const onSelect = useCallback((s: PdfSelection | null) => cb.current.onSelect(s, cb.current.book.id), []);
+  const onSelect = useCallback((s: PdfSelection | null) => cb.current.onSelect(s, cb.current.book.id, cb.current.tab.id), []);
   const onPageClick = useCallback((page: number) => cb.current.onPageClick(cb.current.book.id, page, travelRef.current), []);
   const onHighlightClick = useCallback((id: string) => cb.current.onHighlightClick(id), []);
   const onPageChange = useCallback((page: number) => cb.current.onPageChange(cb.current.tab.id, page), []);

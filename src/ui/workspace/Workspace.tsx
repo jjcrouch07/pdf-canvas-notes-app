@@ -15,7 +15,8 @@ import "./workspace.css";
 
 export interface WorkspaceProps {
   ws: WorkspaceModel;
-  onChange: (next: WorkspaceModel) => void;
+  /** Gets an updater, applied by the owner to its latest workspace (not the one this render saw). */
+  onChange: (update: (w: WorkspaceModel) => WorkspaceModel) => void;
   renderTab: (pane: Pane, tab: Tab, focused: boolean) => ReactNode;
   tabTitle: (tab: Tab) => string;
   onNewNote: (paneId: string) => void;
@@ -38,12 +39,12 @@ export function Workspace(p: WorkspaceProps) {
           focused={ws.focus === pane.id}
           title={p.tabTitle}
           renderTab={p.renderTab}
-          onFocus={() => onChange(focusPane(ws, pane.id))}
-          onActivate={(tabId) => onChange(activateTab(ws, pane.id, tabId))}
-          onClose={(tabId) => onChange(closeTab(ws, tabId))}
+          onFocus={() => onChange((w) => focusPane(w, pane.id))}
+          onActivate={(tabId) => onChange((w) => activateTab(w, pane.id, tabId))}
+          onClose={(tabId) => onChange((w) => closeTab(w, tabId))}
           onNewNote={() => p.onNewNote(pane.id)}
-          onSplit={() => onChange(splitActive(ws, pane.id, "right"))}
-          onClosePane={() => onChange(closePane(ws, pane.id))}
+          onSplit={() => onChange((w) => splitActive(w, pane.id, "right"))}
+          onClosePane={() => onChange((w) => closePane(w, pane.id))}
         />
       );
     }

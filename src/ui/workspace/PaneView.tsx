@@ -17,7 +17,8 @@ export interface PaneViewProps {
 
 export function PaneView(p: PaneViewProps) {
   const tab = activeTab(p.pane);
-  // Strip buttons make their own change from the same workspace; letting this also run would overwrite it.
+  // Bubbles after the inner handler, so onFocus must be an updater on the latest workspace. Only when not focused, so
+  // clicks inside a focused pane (typing in an editor) never re-render; strip buttons are left to their own change.
   const onClick = (e: MouseEvent) => {
     if (p.focused) return;
     if ((e.target as Element).closest(".ptabs button")) return;

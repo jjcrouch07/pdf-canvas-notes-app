@@ -7,6 +7,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newId } from "../core/highlight";
 import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
+import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
   addManualEntry, addPage, addSection, addTextbook, applyLiveDocs, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName,
@@ -42,8 +43,8 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 /** The notebook was not switched because the current one could not be saved. */
 class SaveBlocked extends Error {}
 interface Toast { text: string; action?: { label: string; run: () => void } }
-/** A text selection in a PDF, with the textbook it came from. */
-interface Clip { sel: PdfSelection; bookId: string }
+/** A text selection in a PDF, with the textbook it came from and the tab (`owner`) it was made in. */
+interface Clip { sel: PdfSelection; bookId: string; owner: string }
 
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 const folderName = (folder: string) => folder.replace(/\/+$/, "").split("/").pop() ?? folder;
@@ -497,9 +498,14 @@ export default function App() {
     void openPage(page.id, { paneId: paneId ?? wsRef.current.target ?? undefined });
   };
 
-  const onWorkspaceChange = (next: Ws) => {
-    const closing = tabCount(next) < tabCount(wsRef.current);
-    mutateWs(() => next);
+  /** Strip and focus changes arrive as updaters, applied to the latest workspace so they never undo a change made earlier in the same click. */
+  const onWorkspaceChange = (fn: (w: Ws) => Ws) => {
+    let closing = false;
+    mutateWs((w) => {
+      const next = fn(w);
+      closing = tabCount(next) < tabCount(w);
+      return next;
+    });
     if (closing) void flushRef.current();
   };
 
@@ -683,9 +689,10 @@ export default function App() {
   const addHighlightRef = useRef(addHighlight);
   addHighlightRef.current = addHighlight;
   // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
-  const stableSelect = useCallback((s: PdfSelection | null, bookId: string) => {
-    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current({ sel: s, bookId });
-    else setSelection(s ? { sel: s, bookId } : null);
+  // Every textbook pane reports on each mouseup; a pane's null only clears a selection that pane made.
+  const stableSelect = useCallback((s: PdfSelection | null, bookId: string, tabId: string) => {
+    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current({ sel: s, bookId, owner: tabId });
+    else setSelection((cur) => reportSelection(cur, tabId, s ? { sel: s, bookId, owner: tabId } : null));
   }, []);
   const stableHighlightClick = useCallback((id: string) => { void jumpToNotes(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const getBook = useCallback(() => {

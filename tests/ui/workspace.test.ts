@@ -26,8 +26,13 @@ function twoPanes(): Ws {
 const titles: Record<string, string> = { bk1: "Algebra Basics", pg1: "Chapter One Notes", pg2: "Practice Set" };
 const tabTitle = (t: Tab) => titles[t.kind === "book" ? t.bookId : t.pageId];
 
-function mount(ws: Ws) {
+/**
+ * Mirrors App: `ref.ws` is the latest workspace, each onChange updater is applied to it (not to the rendered one).
+ * `inner` lets a tab body make its own change in a click handler, before the click bubbles to the pane.
+ */
+function mount(ws: Ws, inner?: (ref: { ws: Ws }) => void) {
   const calls: Ws[] = [];
+  const ref = { ws };
   let newNotes: string[] = [];
   const el = document.createElement("div");
   document.body.appendChild(el);
@@ -36,15 +41,16 @@ function mount(ws: Ws) {
     root.render(
       h(Workspace, {
         ws,
-        onChange: (next: Ws) => calls.push(next),
-        renderTab: (_p, t, focused) => h("div", { className: "marker", "data-tab": t.id, "data-focused": String(focused) }, "body"),
+        onChange: (update: (w: Ws) => Ws) => { ref.ws = update(ref.ws); calls.push(ref.ws); },
+        renderTab: (_p, t, focused) =>
+          h("div", { className: "marker", "data-tab": t.id, "data-focused": String(focused), onClick: () => inner?.(ref) }, "body"),
         tabTitle,
         onNewNote: (paneId: string) => newNotes.push(paneId),
         empty: h("div", { className: "empty-node" }, "nothing open"),
       }),
     ),
   );
-  return { el, calls, newNotes: () => newNotes, unmount: () => act(() => root.unmount()) };
+  return { el, calls, ref, newNotes: () => newNotes, unmount: () => act(() => root.unmount()) };
 }
 
 const click = (n: Element) => act(() => { n.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
@@ -109,6 +115,23 @@ describe("Workspace", () => {
     click(focused.el.querySelector(`.pane[data-pane="${other}"] .marker`) as HTMLElement);
     expect(focused.calls.length).toBe(0);
     focused.unmount();
+  });
+
+  it("a click on an unfocused pane keeps the change its inner handler just made", () => {
+    const ws = twoPanes();
+    const focusedBefore = ws.focus as string;
+    const other = Object.keys(ws.panes).find((id) => id !== ws.focus) as string;
+    const counterId = counter();
+    // Like a Travel or highlight jump: the handler opens a note in the focused pane, then the click bubbles to the other pane.
+    const { el, calls, ref, unmount } = mount(ws, (r) => {
+      r.ws = openItem(r.ws, { kind: "note", pageId: "pg3" }, { id: () => `jump-${counterId()}`, paneId: focusedBefore });
+    });
+    click(el.querySelector(`.pane[data-pane="${other}"] .marker`) as HTMLElement);
+    expect(calls.length).toBe(1);
+    expect(ref.ws.focus).toBe(other);
+    const opened = Object.values(ref.ws.panes).flatMap((p) => p.tabs).filter((t) => t.kind === "note" && t.pageId === "pg3");
+    expect(opened.length).toBe(1);
+    unmount();
   });
 
   it("clicking a tab button activates it", () => {
