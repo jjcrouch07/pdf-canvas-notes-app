@@ -14,6 +14,7 @@ import { NotesRibbon } from "./ribbon/NotesRibbon";
 import { Ruler } from "./ribbon/Ruler";
 import { TabRails } from "./TabRails";
 import { TEXT_W_PX } from "./ribbon/rulerGeometry";
+import { placeCaretAt } from "../editor/placeCaret";
 import { pullTarget, tabBlocks } from "../editor/tabRuns";
 
 export interface NotesHandle {
@@ -185,7 +186,8 @@ export function NotesPane(props: Props) {
           onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()}
           onPull={setGhost} onPullDrop={dropStop} />
       )}
-      <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}>
+      <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
+        onDoubleClick={(e) => { if (editor && !(e.target as HTMLElement).closest(".tab-rail") && placeCaretAt(editor, e.clientX, e.clientY)) e.preventDefault(); }}>
         <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} /></div></div>
       </div>
       <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
