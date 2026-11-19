@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { snapTabStop } from "./ribbon/rulerGeometry";
+import { appendBlankLines, dropTrailingBlankLines, linesBelowLast } from "../editor/placeCaret";
 import { pullTarget, tabBlocks, tabRuns, type TabRun } from "../editor/tabRuns";
 
 interface Rail extends TabRun { top: number; height: number }
@@ -78,12 +79,18 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
     if (!editor || e.button) return;
     e.preventDefault(); e.stopPropagation();
     let cur = { a: run.a, b: run.b };
+    let added = 0; // blank lines this drag has added below the text, so pulling back can take them away again
     const move = (ev: PointerEvent) => {
+      const count = tabBlocks(editor.state.doc).length;
       let t = indexAt(ev.clientY);
+      const extra = isTop ? 0 : linesBelowLast(editor, ev.clientY);
+      if (extra > 0) t = count - 1 + extra; // below the last line: the rail grows over new blank lines
       t = isTop ? Math.min(t, cur.b) : Math.max(t, cur.a);
       const next = isTop ? { a: t, b: cur.b } : { a: cur.a, b: t };
       if (next.a === cur.a && next.b === cur.b) return;
+      if (next.b > count - 1) { appendBlankLines(editor, next.b - (count - 1)); added += next.b - (count - 1); }
       editor.commands.resizeTabStop({ stop: run.stop, oldA: cur.a, oldB: cur.b, a: next.a, b: next.b });
+      if (added > 0) added -= dropTrailingBlankLines(editor, next.b, added);
       cur = next;
     };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
