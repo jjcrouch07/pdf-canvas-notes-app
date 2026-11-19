@@ -25,7 +25,7 @@ import {
   activateTab, activeTab, clipTargetOrMessage, NO_CLIP_TARGET, dropItem, dropMissing, emptyWorkspace, findBookTab, focusPane, libraryTab, noteTabFor, openItem, setPage, setRail, setSearch, setZoom, targetNote,
   type Pane, type Tab, type Workspace as Ws,
 } from "../workspace/model";
-import { defaultWorkspace } from "../workspace/persist";
+import { loadWorkspace, restoreWorkspace, saveWorkspace } from "../workspace/persist";
 import { leaves } from "../workspace/tree";
 import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
@@ -240,7 +240,12 @@ export default function App() {
     let off: (() => void) | undefined;
     let cancelled = false;
     getCurrentWindow()
-      .onCloseRequested(async (event) => { if (!(await flushRef.current())) event.preventDefault(); })
+      .onCloseRequested(async (event) => {
+        if (!(await flushRef.current())) { event.preventDefault(); return; }
+        const s = store();
+        const folder = sessionRef.current?.folder;
+        if (s && folder) saveWorkspace(s, folder, wsRef.current);
+      })
       .then((f) => { if (cancelled) f(); else off = f; })
       .catch(() => {});
     return () => { cancelled = true; off?.(); };
@@ -264,6 +269,15 @@ export default function App() {
     const s = store();
     if (s && session) rememberOpenState(s, session.folder, JSON.parse(openStateKey) as OpenState);
   }, [session, openStateKey]);
+
+  // Remember this notebook's panes (debounced; also written when the window closes).
+  useEffect(() => {
+    const s = store();
+    const folder = session?.folder;
+    if (!s || !folder) return;
+    const t = window.setTimeout(() => saveWorkspace(s, folder, wsRef.current), 300);
+    return () => window.clearTimeout(t);
+  }, [session, ws]);
 
   // A deleted note or textbook closes every tab showing it (and a pane left empty).
   useEffect(() => {
@@ -377,13 +391,14 @@ export default function App() {
     setSession({ folder, name, fs });
     setSaveState("idle");
     const s = store();
-    const remembered = s ? loadOpenState(s, folder) : null;
+    const savedWs = s ? loadWorkspace(s, folder) : null;
+    const remembered = s && !savedWs ? loadOpenState(s, folder) : null;
     const openState: OpenState | null = remembered && {
       bookId: notebook.books.some((b) => b.id === remembered.bookId) ? remembered.bookId : null,
       pageIds: remembered.pageIds.filter((id) => id in notebook.pages),
       activePageId: remembered.activePageId,
     };
-    const next = defaultWorkspace({ open: openState, firstBookId: notebook.books[0]?.id ?? null, zoomPdf: layoutRef.current.zoomPdf, zoomNotes: layoutRef.current.zoomNotes });
+    const next = restoreWorkspace({ saved: savedWs, open: openState, data: notebook, zoomPdf: layoutRef.current.zoomPdf, zoomNotes: layoutRef.current.zoomNotes });
     wsRef.current = next;
     setWs(next);
     const shownNote = targetNote(next)?.tab.pageId;

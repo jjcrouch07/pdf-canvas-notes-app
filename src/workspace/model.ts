@@ -377,11 +377,12 @@ function mapTab(ws: Workspace, tabId: string, fn: (t: Tab) => Tab): Workspace {
   if (!found) return ws;
   const { pane } = found;
   const tabs = pane.tabs.map((t) => (t.id === tabId ? fn(t) : t));
+  if (tabs.every((t, i) => t === pane.tabs[i])) return ws;
   return { ...ws, panes: { ...ws.panes, [pane.id]: { ...pane, tabs } } };
 }
 
 export function setPage(ws: Workspace, tabId: string, page: number): Workspace {
-  return mapTab(ws, tabId, (t) => (t.kind === "book" ? { ...t, page: Math.max(1, page) } : t));
+  return mapTab(ws, tabId, (t) => (t.kind === "book" && t.page !== Math.max(1, page) ? { ...t, page: Math.max(1, page) } : t));
 }
 export function setZoom(ws: Workspace, tabId: string, zoom: number): Workspace {
   return mapTab(ws, tabId, (t) => ({ ...t, zoom }));

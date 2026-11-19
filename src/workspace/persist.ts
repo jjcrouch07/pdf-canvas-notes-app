@@ -6,7 +6,8 @@ import {
   PDF_ZOOM_MAX,
   PDF_ZOOM_MIN,
 } from "../layout/constants";
-import { emptyWorkspace, normalize, type BookTab, type NoteTab, type Pane, type Tab, type Workspace } from "./model";
+import { dropMissing, emptyWorkspace, normalize, type BookTab, type NoteTab, type Pane, type Tab, type Workspace } from "./model";
+import type { NotebookData } from "../core/types";
 import { leaves, type LayoutNode } from "./tree";
 
 export const WORKSPACE_KEY = "pdfnotes.workspace";
@@ -31,7 +32,7 @@ function noteZoom(x: unknown): number {
 function parseNode(raw: unknown, seen: Set<string>, depth: number): LayoutNode | null {
   if (!isObj(raw) || depth > 64) return null;
   if (raw.t === "pane") {
-    if (!nonEmpty(raw.id) || seen.has(raw.id)) return null;
+    if (!nonEmpty(raw.id) || raw.id === "__proto__" || seen.has(raw.id)) return null;
     seen.add(raw.id);
     return { t: "pane", id: raw.id };
   }
@@ -43,6 +44,7 @@ function parseNode(raw: unknown, seen: Set<string>, depth: number): LayoutNode |
       if (!node) return null;
       kids.push(node);
     }
+    if (kids.length === 1) return kids[0]; // a one-child split is just its child
     const rawSizes = Array.isArray(raw.sizes) ? raw.sizes : [];
     const sizes = kids.map((_, i) => {
       const n = num(rawSizes[i]);
@@ -185,5 +187,22 @@ export function defaultWorkspace(
     focus: (bookPane ?? notePane)!.id,
     target: notePane?.id ?? null,
     lastBook: bookPane ? bookPane.active : null,
+  });
+}
+
+/** The workspace to show when a notebook opens: the saved one (or the default), minus anything that no longer exists. */
+export function restoreWorkspace(
+  input: { saved: Workspace | null; open: OpenState | null; data: NotebookData; zoomPdf: number; zoomNotes: number },
+  id: () => string = newId,
+): Workspace {
+  const base =
+    input.saved ??
+    defaultWorkspace(
+      { open: input.open, firstBookId: input.data.books[0]?.id ?? null, zoomPdf: input.zoomPdf, zoomNotes: input.zoomNotes },
+      id,
+    );
+  return dropMissing(base, {
+    bookIds: new Set(input.data.books.map((b) => b.id)),
+    pageIds: new Set(Object.keys(input.data.pages)),
   });
 }
