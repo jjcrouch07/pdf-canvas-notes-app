@@ -74,11 +74,11 @@ describe("parseLayout", () => {
 describe("clampLayout", () => {
   it("raises widths to the minimums and lowers them to the maximums", () => {
     const high = clampLayout({ ...custom, tree: { pinned: true, width: 5000 }, hl: { pinned: true, width: 5000 } }, 5000);
-    expect(high.tree.width).toBe(360);
+    expect(high.tree.width).toBe(420);
     expect(high.hl.width).toBe(460);
     const low = clampLayout({ ...custom, tree: { pinned: true, width: 1 }, hl: { pinned: true, width: 1 } }, 5000);
-    expect(low.tree.width).toBe(170);
-    expect(low.hl.width).toBe(170);
+    expect(low.tree.width).toBe(200);
+    expect(low.hl.width).toBe(200);
   });
 
   it("leaves the pinned flags alone", () => {
@@ -93,13 +93,13 @@ describe("clampLayout", () => {
       const l = clampLayout(wide, w);
       expect(w - 16 - l.tree.width - l.hl.width - 24).toBeGreaterThanOrEqual(WORKSPACE_MIN);
     }
-    expect(clampLayout(wide, 1000)).toMatchObject({ tree: { width: 360 }, hl: { width: 180 } });
+    expect(clampLayout(wide, 1000)).toMatchObject({ tree: { width: 340 }, hl: { width: 200 } });
   });
 
   it("gives both bars the smallest open width when the window is too narrow for the workspace", () => {
     const l = clampLayout({ ...DEFAULT_LAYOUT, tree: { pinned: true, width: 360 }, hl: { pinned: true, width: 460 } }, 700);
-    expect(l.tree.width).toBe(170);
-    expect(l.hl.width).toBe(170);
+    expect(l.tree.width).toBe(200);
+    expect(l.hl.width).toBe(200);
   });
 
   it("counts an unpinned tree as its rail, so the pinned highlights bar keeps its width", () => {
@@ -118,7 +118,7 @@ describe("maxBarWidth", () => {
   });
 
   it("never goes below the smallest open width", () => {
-    expect(maxBarWidth(700, 290, 460)).toBe(170);
+    expect(maxBarWidth(700, 290, 460)).toBe(200);
   });
 
   it("is the plain maximum when the container width is unusable", () => {

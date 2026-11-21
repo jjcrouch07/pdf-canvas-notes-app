@@ -850,8 +850,16 @@ export default function App() {
         onRevealNotebook={(f) => void revealItemInDir(f).catch(() => say("Could not show that folder in Finder."))}
         onOpenBook={openBook}
         onOpenPage={(id) => void openPage(id)}
-        onNewNote={() => newNote()}
+        renameRequest={null}
+        onNewNote={(parentId) => newNote(undefined, parentId)}
         onAddTextbook={() => void addTextbookFlow()}
+        onRenameNote={() => {}} // Task 6 wires the edit handlers
+        onRenameBook={() => {}}
+        onDuplicateNote={() => {}}
+        onMoveNote={() => {}}
+        onDeleteNote={() => {}}
+        onRevealBook={() => {}}
+        onRemoveBook={() => {}}
         onDragStart={drag.beginTreeDrag}
       />
         )}
