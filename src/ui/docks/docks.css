@@ -1,0 +1,33 @@
+/* Side docks (notebook tree on the left, highlights on the right). Every class here starts with dk-. */
+:root {
+  --dk-ink-3: #66707f;
+  --dk-bad: var(--danger, #b3261e);
+  --dk-row-h: 32px;
+  --dk-menu-ms: 140ms;
+}
+
+.dk-ib { width: 26px; height: 26px; border: 1px solid transparent; border-radius: 5px; background: transparent; display: grid; place-items: center; flex: none; color: var(--ink-2); padding: 0; transition: background 120ms, transform 120ms var(--ease-out); }
+.dk-ib:active { transform: scale(0.94); }
+.dk-ib[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-ink); border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .dk-ib:hover { background: var(--chrome); color: var(--ink); } }
+
+.dk-menu { position: fixed; z-index: 90; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(23, 32, 46, 0.2); padding: 4px; min-width: 190px; max-width: calc(100vw - 8px); transform-origin: top right; animation: dk-pop var(--dk-menu-ms) var(--ease-out); }
+.dk-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none; background: none; padding: 7px 10px; border-radius: 5px; font-size: 12px; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
+.dk-menu-item:disabled { opacity: 0.45; cursor: default; }
+.dk-menu-item--danger { color: var(--dk-bad); }
+.dk-menu-item:focus-visible { outline: none; background: var(--chrome); box-shadow: inset 0 0 0 2px var(--accent); }
+.dk-menu-sep { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
+@media (hover: hover) and (pointer: fine) { .dk-menu-item:not(:disabled):hover { background: var(--chrome); } }
+
+.dk-rename { flex: 1; min-width: 0; height: 24px; margin: 3px 0; border: 1px solid var(--accent); border-radius: 4px; padding: 0 6px; font: inherit; background: var(--surface); color: var(--ink); }
+
+/* Quotes: full text by default, clamped only on a highlight card and a compact row. */
+.dk-hl-q--clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
+.dk-cmp-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+@keyframes dk-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .dk-menu { animation: none; }
+  .dk-ib { transition: none; }
+  .dk-ib:active { transform: none; }
+}
