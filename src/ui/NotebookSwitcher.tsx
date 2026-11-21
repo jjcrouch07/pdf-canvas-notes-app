@@ -57,13 +57,13 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
   const items = (m: Menu): MenuEntry[] => {
     if (m.kind === "edit") {
       return [
-        { label: "Rename notebook", onSelect: () => { setOpen(true); setRenaming(m.folder); } },
+        { label: "Rename notebook", disabled: !!find(m.folder)?.fresh, onSelect: () => { setOpen(true); setRenaming(m.folder); } },
         { label: "Show in Finder", onSelect: () => onReveal(m.folder) },
         { label: "All notebooks", onSelect: () => { setOpen(true); setRenaming(null); } },
       ];
     }
     return [
-      { label: "Rename", onSelect: () => setRenaming(m.folder) },
+      { label: find(m.folder)?.fresh ? "Rename (open it once first)" : "Rename", disabled: !!find(m.folder)?.fresh, onSelect: () => setRenaming(m.folder) },
       { label: "Show in Finder", onSelect: () => onReveal(m.folder) },
       "separator",
       { label: "Remove from list", danger: true, disabled: m.folder === currentFolder, onSelect: () => { close(); onRemove(m.folder); } },
@@ -104,7 +104,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
                   <button type="button" className="dk-nb-main" aria-current={current || undefined} onClick={() => { if (!current) { close(); onPick(r.folder); } }}>
                     <span className="dk-nb-nm">
                       <b>{label}</b>
-                      <span>{plural(r.books, "textbook")} · {plural(r.notes, "note")}</span>
+                      <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}</span>
                     </span>
                     {current && <Check size={14} strokeWidth={2.5} aria-label="Open now" />}
                   </button>

@@ -49,6 +49,23 @@ describe("NotebookSwitcher notebooks folder", () => {
   });
 });
 
+describe("NotebookSwitcher fresh notebooks", () => {
+  it("says a notebook found in the folder has not been opened yet", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const fns = { onPick: vi.fn(), onNew: vi.fn(), onOpenFolder: vi.fn(), onSetNotebooksFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() };
+    const fresh: RecentNotebook[] = [{ folder: "/nb/New One", name: "New One", books: 0, notes: 0, openedAt: 0, fresh: true }];
+    act(() => root.render(h(NotebookSwitcher, { name: "x", recent: fresh, currentFolder: null, disabled: false, notebooksFolder: "/nb", ...fns })));
+    act(() => { document.querySelector<HTMLElement>(".dk-nb-switch")!.click(); });
+    const text = document.querySelector(".dk-nb-panel")!.textContent!;
+    expect(text).toContain("New One");
+    expect(text).toContain("Not opened yet");
+    expect(text).not.toContain("0 textbooks");
+    act(() => root.unmount()); el.remove();
+  });
+});
+
 describe("NotebookSwitcher", () => {
   it("opening lists every notebook's full name and counts", () => {
     const m = mount();
