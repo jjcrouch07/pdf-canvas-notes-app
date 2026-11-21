@@ -59,6 +59,15 @@ drag it onto a pane). The tree tags what is open (`PDF`, `Note`).
 and note counts, a search box, and New notebook. Switching swaps the tree, both panes' open
 tabs and the highlight library together. Each notebook remembers what was open.
 
+**Updated 2026-11-20:** the tree and the switcher were reworked; see
+`docs/superpowers/specs/2026-11-20-side-docks-redesign-design.md`. Main changes: names wrap
+instead of being cut off (usable at 200 px wide), notes can have one level of sub-notes,
+rename / move / duplicate / delete from an Edit toggle, `+` and `⋯` menus, double-click or F2,
+and removing a textbook sticks across restarts. `notes.json` is now version 3 (sections became
+parent notes; the old file is kept as `notes.v2.json.bak`). Dock CSS lives in
+`src/ui/docks/docks.css` (`dk-` classes). `scripts/makeLongNameNotebook.mjs <folder>` makes a
+fixture notebook with very long names.
+
 ### PDF pane
 
 One slim header: file name and the rail toggle. The tab strip above it picks the textbook;
@@ -93,6 +102,12 @@ A docked right panel, scoped to the open notebook (for example "14 in Biology 10
 - Footer hint: drag a highlight into the note.
 - A highlight gets into a note three ways: drag it from the library, **Add to note** on its
   card, or **Clip to note** in the PDF toolbar. There is no `@` insert for highlights.
+
+**Updated 2026-11-20:** reworked, see
+`docs/superpowers/specs/2026-11-20-side-docks-redesign-design.md`. Main changes: Cards and
+Compact layouts, colour filter dots, quotes wrap with More / Less (a card clamps at 4 lines, a
+compact row at 2) and are never cut with an ellipsis, and the dock works down to 200 px wide.
+Where this section differs from the spec, the spec wins.
 
 ## Look
 

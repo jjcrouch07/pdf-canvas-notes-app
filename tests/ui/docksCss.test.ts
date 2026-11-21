@@ -1,0 +1,42 @@
+// @ts-expect-error type error without @types/node package (same as vite.config.ts)
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const docks = strip(readFileSync("src/ui/docks/docks.css", "utf8"));
+const styles = strip(readFileSync("src/styles.css", "utf8"));
+
+/** Each rule as [selector, body], skipping at-rule headers but descending into @media blocks. */
+function rules(css: string): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  for (const [, sel, body] of css.matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) out.push([sel.trim(), body]);
+  return out;
+}
+function startClasses(css: string): Set<string> {
+  const out = new Set<string>();
+  for (const [sel] of rules(css)) {
+    for (const part of sel.split(",")) {
+      const m = part.trim().match(/^\.([A-Za-z][\w-]*)/);
+      if (m) out.add(m[1]);
+    }
+  }
+  return out;
+}
+
+describe("docks stylesheet", () => {
+  it("never truncates with an ellipsis", () => expect(docks).not.toContain("text-overflow"));
+  it("clamps lines only for highlight-card and compare quotes", () => {
+    const clamped = rules(docks).filter(([, body]) => body.includes("line-clamp"));
+    expect(clamped.length).toBeGreaterThan(0);
+    for (const [sel] of clamped) {
+      for (const part of sel.split(",")) expect(part.trim()).toMatch(/^\.(dk-hl-q--clamp|dk-cmp-q)\b/);
+    }
+  });
+  it("starts every selector with a dk- class", () => {
+    for (const c of startClasses(docks)) expect(c.startsWith("dk-")).toBe(true);
+  });
+  it("defines no class that styles.css also defines", () => {
+    const global = startClasses(styles);
+    for (const c of startClasses(docks)) expect(global.has(c)).toBe(false);
+  });
+});

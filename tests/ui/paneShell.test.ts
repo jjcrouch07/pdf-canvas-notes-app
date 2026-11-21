@@ -1,6 +1,6 @@
 import { createElement as h, act } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LAYOUT, type PaneLayout } from "../../src/layout/layoutState";
 import { PaneShell, type PaneShellProps } from "../../src/ui/panes/PaneShell";
 
@@ -52,6 +52,55 @@ describe("PaneShell", () => {
     slot.style.width = "123px"; // what the animator does mid-flight
     act(() => root.render(h(PaneShell, { ...base, layout: { ...DEFAULT_LAYOUT, tree: { pinned: false, width: 250 } } } as PaneShellProps)));
     expect(slot.style.width).toBe("123px");
+    act(() => root.unmount());
+  });
+
+  it("closes a floating tree when a tree row is clicked", async () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const props = { layout: unpinned, onLayoutChange() {}, treeLabel: "x", tree: () => h("div", { className: "dk-row" }, h("button", { className: "dk-ib", id: "ib" }, "x"), h("button", { className: "dk-row-t", id: "r" }, "row")), workspace: h("div", null, "ws"), hl: () => h("div", null, "hl") };
+    act(() => root.render(h(PaneShell, props as PaneShellProps)));
+    const panel = el.querySelector(".bar-panel-tree") as HTMLElement;
+    act(() => (el.querySelector(".bar-tree") as HTMLElement).click());
+    await vi.waitFor(() => expect(panel.style.visibility).toBe("visible"));
+    act(() => (el.querySelector("#r") as HTMLElement).click());
+    await vi.waitFor(() => expect(panel.style.visibility).toBe("hidden"));
+    act(() => root.unmount());
+  });
+
+  it("clicking a row's action button leaves a floating tree open", async () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const props = { layout: unpinned, onLayoutChange() {}, treeLabel: "x", tree: () => h("div", { className: "dk-row" }, h("button", { className: "dk-ib", id: "ib" }, "x"), h("button", { className: "dk-row-t", id: "r" }, "row")), workspace: h("div", null, "ws"), hl: () => h("div", null, "hl") };
+    act(() => root.render(h(PaneShell, props as PaneShellProps)));
+    const panel = el.querySelector(".bar-panel-tree") as HTMLElement;
+    act(() => (el.querySelector(".bar-tree") as HTMLElement).click());
+    await vi.waitFor(() => expect(panel.style.visibility).toBe("visible"));
+    act(() => (el.querySelector("#ib") as HTMLElement).click());
+    await new Promise((r) => setTimeout(r, 400));
+    expect(panel.style.visibility).toBe("visible");
+    act(() => root.unmount());
+  });
+
+  it("a portaled row menu does not close a floating tree on pointerdown or Escape-free hover-leave", async () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const menu = document.createElement("div");
+    menu.className = "dk-menu";
+    document.body.appendChild(menu);
+    const props = { layout: unpinned, onLayoutChange() {}, treeLabel: "x", tree: () => h("div", null, "t"), workspace: h("div", null, "ws"), hl: () => h("div", null, "hl") };
+    act(() => root.render(h(PaneShell, props as PaneShellProps)));
+    const panel = el.querySelector(".bar-panel-tree") as HTMLElement;
+    act(() => (el.querySelector(".bar-tree") as HTMLElement).click());
+    await vi.waitFor(() => expect(panel.style.visibility).toBe("visible"));
+    act(() => { menu.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })); });
+    act(() => { document.dispatchEvent(new MouseEvent("pointermove", { clientX: 900, clientY: 900 })); });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(panel.style.visibility).toBe("visible");
+    menu.remove();
     act(() => root.unmount());
   });
 });

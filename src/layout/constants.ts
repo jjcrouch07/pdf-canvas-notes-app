@@ -3,10 +3,10 @@
 /** Width of a collapsed side bar (the strip). */
 export const RAIL = 40;
 /** A side bar never rests open narrower than this. */
-export const MIN_OPEN = 170;
-export const TREE_DEFAULT = 220;
-export const TREE_MAX = 360;
-export const HL_DEFAULT = 290;
+export const MIN_OPEN = 200;
+export const TREE_DEFAULT = 250;
+export const TREE_MAX = 420;
+export const HL_DEFAULT = 310;
 export const HL_MAX = 460;
 /** The workspace (all panes together) never gets narrower than this when the bars are open. */
 export const WORKSPACE_MIN = 420;

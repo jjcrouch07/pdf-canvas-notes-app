@@ -13,20 +13,23 @@ export interface ManualEntry { title: string; page: number }
 
 export interface Textbook { id: string; file: string; title: string; pageOffset: number | null; manualEntries: ManualEntry[] }
 
-export interface NoteSection { id: string; title: string; pageIds: string[] }
-
 /** Extra keys (future text boxes, ink) must round-trip untouched. */
 export interface NotePage {
   id: string;
   title: string;
   created: number;
   doc: JSONContent;
+  /** Set on a sub-note: the id of its top-level parent. One level only. */
+  parentId?: string;
   [extra: string]: unknown;
 }
 
 export interface NotebookData {
   books: Textbook[];
-  sections: NoteSection[];
+  /** Every page id once, in display order. A child sits among its siblings in this order. */
+  order: string[];
   pages: Record<string, NotePage>;
   highlights: Highlight[];
+  /** Textbook files the user removed from the notebook, so a rescan does not bring them back. */
+  removedFiles: string[];
 }

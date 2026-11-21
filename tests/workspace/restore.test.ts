@@ -7,7 +7,8 @@ import type { Workspace } from "../../src/workspace/model";
 const data = (bookIds: string[], pageIds: string[]): NotebookData =>
   ({
     books: bookIds.map((id) => ({ id, title: id, file: `${id}.pdf` })),
-    sections: [],
+    order: [],
+    removedFiles: [],
     pages: Object.fromEntries(pageIds.map((id) => [id, { id, title: id, doc: null }])),
     highlights: [],
   }) as unknown as NotebookData;

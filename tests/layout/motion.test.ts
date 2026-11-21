@@ -76,7 +76,7 @@ describe("restingWidth", () => {
   });
 
   it("a flick outward keeps it open at no less than the minimum open width", () => {
-    expect(restingWidth(100, 2000, 360)).toBeGreaterThanOrEqual(170);
+    expect(restingWidth(100, 2000, 360)).toBeGreaterThanOrEqual(200);
   });
 
   it("clamps to the maximum", () => {
@@ -84,7 +84,7 @@ describe("restingWidth", () => {
   });
 
   it("stays open when the projection is exactly 120", () => {
-    expect(restingWidth(120, 0, 360)).toBe(170);
+    expect(restingWidth(120, 0, 360)).toBe(200);
   });
 
   it("a width below the strip collapses to the strip", () => {

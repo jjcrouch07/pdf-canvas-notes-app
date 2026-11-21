@@ -1,8 +1,11 @@
-import type { Highlight, NotebookData, NotePage, NoteSection, Textbook } from "./types";
+import { newId } from "./highlight";
+import { migrateSectionsToNotes } from "./migrate";
+import { normalizeNotes } from "./noteTree";
+import type { Highlight, NotebookData, NotePage, Textbook } from "./types";
 
 /**
- * Notebook folder storage (version 2): notes.json {version, books, sections, pages} and
- * annotations.json {version, highlights}. Textbook PDFs live in textbooks/.
+ * Notebook folder storage: notes.json (version 3) {version, books, order, pages, removedFiles} and
+ * annotations.json (version 2) {version, highlights}. Textbook PDFs live in textbooks/.
  * Saves are atomic (write a temp file, then rename). A bad file is never silently overwritten:
  * corrupt files and files from the old spike format (version 1) are moved aside, and files from a
  * newer app version are left alone and saving over them is refused.
@@ -15,11 +18,12 @@ export interface NotebookFs {
   rename(from: string, to: string): Promise<void>;
 }
 
-const VERSION = 2;
+const NOTES_VERSION = 3;
+const ANNOTATIONS_VERSION = 2;
 const NOTES = "notes.json";
 const ANNOTATIONS = "annotations.json";
 
-export const emptyNotebook = (): NotebookData => ({ books: [], sections: [], pages: {}, highlights: [] });
+export const emptyNotebook = (): NotebookData => ({ books: [], order: [], pages: {}, highlights: [], removedFiles: [] });
 
 export const textbookPath = (book: Textbook): string => `textbooks/${book.file}`;
 
@@ -27,10 +31,11 @@ type Read =
   | { state: "missing" }
   | { state: "newer" }
   | { state: "older" }
+  | { state: "migrate"; text: string; value: Record<string, unknown> }
   | { state: "corrupt" }
   | { state: "ok"; value: Record<string, unknown> };
 
-async function readJson(fs: NotebookFs, name: string): Promise<Read> {
+async function readJson(fs: NotebookFs, name: string, version: number, migrateFrom?: number): Promise<Read> {
   const text = await fs.readText(name);
   if (text === null) return { state: "missing" };
   try {
@@ -38,8 +43,9 @@ async function readJson(fs: NotebookFs, name: string): Promise<Read> {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return { state: "corrupt" };
     const v = (value as Record<string, unknown>).version;
     if (typeof v !== "number") return { state: "corrupt" };
-    if (v > VERSION) return { state: "newer" };
-    if (v < VERSION) return { state: "older" };
+    if (v > version) return { state: "newer" };
+    if (v === migrateFrom) return { state: "migrate", text, value: value as Record<string, unknown> };
+    if (v < version) return { state: "older" };
     return { state: "ok", value: value as Record<string, unknown> };
   } catch {
     return { state: "corrupt" };
@@ -60,25 +66,41 @@ async function setAsideOld(fs: NotebookFs, name: string): Promise<string> {
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
-export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData; warnings: string[] }> {
+/** First free of notes.v2.json.bak, .bak.1, .bak.2; never overwrites an earlier backup. */
+async function backupV2(fs: NotebookFs, text: string): Promise<string> {
+  for (const name of ["notes.v2.json.bak", "notes.v2.json.bak.1", "notes.v2.json.bak.2"]) {
+    if ((await fs.readText(name)) === null) { await fs.writeText(name, text); return name; }
+  }
+  const name = `notes.v2.json.bak.${Date.now()}`;
+  await fs.writeText(name, text);
+  return name;
+}
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData; warnings: string[]; migrated: boolean }> {
   const data = emptyNotebook();
   const warnings: string[] = [];
+  let migrated = false;
 
-  const notes = await readJson(fs, NOTES);
+  const notes = await readJson(fs, NOTES, NOTES_VERSION, 2);
   if (notes.state === "corrupt") warnings.push(await quarantine(fs, NOTES));
   else if (notes.state === "older") warnings.push(await setAsideOld(fs, NOTES));
   else if (notes.state === "newer") warnings.push(`${NOTES} is from a newer version of this app, so it was not loaded and will not be changed.`);
-  else if (notes.state === "ok") {
-    const { books, sections, pages } = notes.value;
-    if (!Array.isArray(books) || !Array.isArray(sections) || !isObject(pages)) warnings.push(await quarantine(fs, NOTES));
+  else if (notes.state === "ok" || notes.state === "migrate") {
+    const isV2 = notes.state === "migrate";
+    const { books, sections, order, pages } = notes.value;
+    if (!Array.isArray(books) || (isV2 && !Array.isArray(sections)) || !isObject(pages)) warnings.push(await quarantine(fs, NOTES));
     else {
       data.books = (books as Partial<Textbook>[]).filter(isObject).map((b) => ({
         ...b,
         manualEntries: Array.isArray(b.manualEntries) ? b.manualEntries : [],
         pageOffset: typeof b.pageOffset === "number" ? b.pageOffset : null,
       })) as Textbook[];
+      const removed = notes.value.removedFiles;
+      data.removedFiles = Array.isArray(removed) && removed.every((x) => typeof x === "string") ? (removed as string[]) : [];
       let noDoc = 0;
-      data.pages = Object.fromEntries(
+      let loadedPages = Object.fromEntries(
         Object.entries(pages as Record<string, NotePage>).map(([id, page]) => {
           if (isObject(page) && isObject(page.doc)) return [id, page];
           noDoc++;
@@ -86,18 +108,28 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
         }),
       ) as Record<string, NotePage>;
       if (noDoc > 0) warnings.push(`${noDoc} note${noDoc === 1 ? " had" : "s had"} no readable content and ${noDoc === 1 ? "was" : "were"} opened empty.`);
+      let rawOrder: unknown = order;
       let dropped = 0;
-      data.sections = (sections as Partial<NoteSection>[]).filter(isObject).map((s) => {
-        const listed = Array.isArray(s.pageIds) ? s.pageIds : [];
-        const pageIds = listed.filter((id) => id in data.pages);
-        dropped += listed.length - pageIds.length;
-        return { ...s, pageIds } as NoteSection;
-      });
-      if (dropped > 0) warnings.push(`${dropped} page${dropped === 1 ? "" : "s"} listed in a section could not be found and ${dropped === 1 ? "was" : "were"} left out.`);
+      if (isV2) {
+        const m = migrateSectionsToNotes(sections as unknown[], loadedPages, Date.now(), newId);
+        loadedPages = m.pages;
+        rawOrder = m.order;
+        dropped = m.dropped;
+        const backup = await backupV2(fs, notes.text);
+        warnings.push(`Your notes were updated to the new format. The old file was kept as ${backup}.`);
+        migrated = true;
+      }
+      const fixedNotes = normalizeNotes(loadedPages, rawOrder);
+      data.pages = fixedNotes.pages;
+      data.order = fixedNotes.order;
+      if (fixedNotes.fixed > 0 || dropped > 0) {
+        const n = fixedNotes.fixed + dropped;
+        warnings.push(`${n} ${plural(n, "problem", "problems")} in the notes list ${plural(n, "was", "were")} repaired${dropped > 0 ? `; ${dropped} ${plural(dropped, "page", "pages")} listed in a section could not be found and ${plural(dropped, "was", "were")} left out` : ""}.`);
+      }
     }
   }
 
-  const ann = await readJson(fs, ANNOTATIONS);
+  const ann = await readJson(fs, ANNOTATIONS, ANNOTATIONS_VERSION);
   if (ann.state === "corrupt") warnings.push(await quarantine(fs, ANNOTATIONS));
   else if (ann.state === "older") warnings.push(await setAsideOld(fs, ANNOTATIONS));
   else if (ann.state === "newer") warnings.push(`${ANNOTATIONS} is from a newer version of this app, so it was not loaded and will not be changed.`);
@@ -111,18 +143,18 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
     }
   }
 
-  return { data, warnings };
+  return { data, warnings, migrated };
 }
 
-async function atomicSave(fs: NotebookFs, name: string, payload: unknown): Promise<void> {
-  const existing = await readJson(fs, name);
+async function atomicSave(fs: NotebookFs, name: string, version: number, payload: unknown): Promise<void> {
+  const existing = await readJson(fs, name, version);
   if (existing.state === "newer") throw new Error(`${name} is from a newer version of this app; refusing to overwrite it`);
   await fs.writeText(`${name}.tmp`, JSON.stringify(payload, null, 2));
   await fs.rename(`${name}.tmp`, name);
 }
 
 export const saveNotes = (fs: NotebookFs, data: NotebookData): Promise<void> =>
-  atomicSave(fs, NOTES, { version: VERSION, books: data.books, sections: data.sections, pages: data.pages });
+  atomicSave(fs, NOTES, NOTES_VERSION, { version: NOTES_VERSION, books: data.books, order: data.order, pages: data.pages, removedFiles: data.removedFiles });
 
 export const saveAnnotations = (fs: NotebookFs, data: NotebookData): Promise<void> =>
-  atomicSave(fs, ANNOTATIONS, { version: VERSION, highlights: data.highlights });
+  atomicSave(fs, ANNOTATIONS, ANNOTATIONS_VERSION, { version: ANNOTATIONS_VERSION, highlights: data.highlights });
