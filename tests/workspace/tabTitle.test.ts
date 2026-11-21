@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPage, addTextbook } from "../../src/core/notebookOps";
+import { addNote, addTextbook } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
 import type { BookTab, NoteTab } from "../../src/workspace/model";
 import { tabTitle } from "../../src/ui/workspace/tabTitle";
@@ -9,7 +9,7 @@ const noteTab = (pageId: string): NoteTab => ({ kind: "note", id: "n1", pageId, 
 
 describe("tabTitle", () => {
   const { data: withBook, book } = addTextbook(emptyNotebook(), { file: "algebra.pdf", title: "Algebra Basics" });
-  const { data, page } = addPage(withBook, null, "Practice Set", 1);
+  const { data, page } = addNote(withBook, null, "Practice Set", 1);
 
   it("names a book tab by its title and numbers copies after the first", () => {
     expect(tabTitle(bookTab(book.id, 1), data)).toBe("Algebra Basics");

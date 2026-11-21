@@ -26,19 +26,20 @@ const page = (id: string, extra: Record<string, unknown> = {}): NotePage => ({ i
 function sample(): NotebookData {
   return {
     books: [book],
-    sections: [{ id: "s1", title: "Lectures", pageIds: ["p1", "p2"] }],
-    pages: { p1: page("p1"), p2: page("p2") },
+    order: ["p1", "p2"],
+    pages: { p1: page("p1"), p2: page("p2", { parentId: "p1" }) },
     highlights: [hl],
+    removedFiles: [],
   };
 }
 
 describe("loadNotebook", () => {
   it("returns an empty notebook with no warnings when files are missing", async () => {
     const { fs } = memFs();
-    expect(await loadNotebook(fs)).toEqual({ data: emptyNotebook(), warnings: [] });
+    expect(await loadNotebook(fs)).toEqual({ data: emptyNotebook(), warnings: [], migrated: false });
   });
 
-  it("round-trips books, sections, pages and highlights (with bookId)", async () => {
+  it("round-trips books, notes, pages and highlights (with bookId)", async () => {
     const { fs } = memFs();
     const data = sample();
     await saveNotes(fs, data);
@@ -87,8 +88,8 @@ describe("loadNotebook", () => {
     expect([...files.keys()].some((k) => k.startsWith("annotations.json.v1-"))).toBe(true);
   });
 
-  it("leaves a version 3 file untouched, warns, and saveNotes rejects", async () => {
-    const newer = JSON.stringify({ version: 3, books: [] });
+  it("leaves a version 4 file untouched, warns, and saveNotes rejects", async () => {
+    const newer = JSON.stringify({ version: 4, books: [] });
     const { fs, files } = memFs({ "notes.json": newer });
     const { warnings } = await loadNotebook(fs);
     expect(warnings.some((w) => /newer/i.test(w))).toBe(true);
@@ -96,24 +97,26 @@ describe("loadNotebook", () => {
     expect(files.get("notes.json")).toBe(newer);
   });
 
-  it("drops a page id that a section lists but pages lacks, with a warning", async () => {
-    const { fs } = memFs();
-    const data = sample();
-    delete data.pages.p2;
-    await saveNotes(fs, data);
+  it("repairs an order that lists a missing page, with a warning", async () => {
+    const { fs } = memFs({ "notes.json": JSON.stringify({ version: 3, books: [], order: ["p1", "ghost"], pages: { p1: page("p1") }, removedFiles: [] }) });
     const { data: loaded, warnings } = await loadNotebook(fs);
-    expect(loaded.sections[0].pageIds).toEqual(["p1"]);
+    expect(loaded.order).toEqual(["p1"]);
     expect(warnings).toHaveLength(1);
   });
 
-  it("keeps a page that no section lists", async () => {
-    const { fs } = memFs();
-    const data = sample();
-    data.pages.loose = page("loose");
-    await saveNotes(fs, data);
-    const { data: loaded, warnings } = await loadNotebook(fs);
-    expect(loaded.pages.loose).toEqual(data.pages.loose);
-    expect(warnings).toEqual([]);
+  it("keeps a page that order does not list, appended as top-level", async () => {
+    const { fs } = memFs({ "notes.json": JSON.stringify({ version: 3, books: [], order: ["p1"], pages: { p1: page("p1"), loose: page("loose") }, removedFiles: [] }) });
+    const { data: loaded } = await loadNotebook(fs);
+    expect(loaded.order).toEqual(["p1", "loose"]);
+  });
+
+  it("removedFiles loads as [] when absent or not a string array", async () => {
+    for (const removedFiles of [undefined, "x", [1, "a"]]) {
+      const { fs } = memFs({ "notes.json": JSON.stringify({ version: 3, books: [], order: [], pages: {}, removedFiles }) });
+      expect((await loadNotebook(fs)).data.removedFiles).toEqual([]);
+    }
+    const { fs } = memFs({ "notes.json": JSON.stringify({ version: 3, books: [], order: [], pages: {}, removedFiles: ["a.pdf"] }) });
+    expect((await loadNotebook(fs)).data.removedFiles).toEqual(["a.pdf"]);
   });
 
   it("round-trips unknown extra keys on a page unchanged", async () => {
@@ -129,22 +132,58 @@ describe("loadNotebook", () => {
 });
 
 describe("saving", () => {
-  it("writes version 2 files with the documented shape", async () => {
+  it("writes notes as version 3 and annotations as version 2 with the documented shape", async () => {
     const { fs, files } = memFs();
     await saveNotes(fs, sample());
     await saveAnnotations(fs, sample());
     const notes = JSON.parse(files.get("notes.json")!);
-    expect(notes.version).toBe(2);
-    expect(Object.keys(notes).sort()).toEqual(["books", "pages", "sections", "version"]);
+    expect(notes.version).toBe(3);
+    expect(Object.keys(notes).sort()).toEqual(["books", "order", "pages", "removedFiles", "version"]);
     const ann = JSON.parse(files.get("annotations.json")!);
     expect(ann).toEqual({ version: 2, highlights: [hl] });
   });
 
   it("leaves the previous file intact when the write cannot finish", async () => {
-    const old = JSON.stringify({ version: 2, books: [], sections: [], pages: { p1: page("p1") } });
+    const old = JSON.stringify({ version: 3, books: [], order: ["p1"], pages: { p1: page("p1") }, removedFiles: [] });
     const { fs, files } = memFs({ "notes.json": old }, { failRename: true });
     await expect(saveNotes(fs, emptyNotebook())).rejects.toThrow();
     expect(files.get("notes.json")).toBe(old);
+  });
+});
+
+describe("version 2 migration", () => {
+  const v2 = JSON.stringify({
+    version: 2, books: [], sections: [{ id: "s1", title: "Lectures", pageIds: ["p1"] }], pages: { p1: page("p1") },
+  });
+  it("loads a version 2 file, migrates it, returns migrated: true, and writes the original text to notes.v2.json.bak", async () => {
+    const { fs, files } = memFs({ "notes.json": v2 });
+    const { data, warnings, migrated } = await loadNotebook(fs);
+    expect(migrated).toBe(true);
+    expect(data.order).toEqual(["s1", "p1"]);
+    expect(data.pages.s1.title).toBe("Lectures");
+    expect(data.pages.p1.parentId).toBe("s1");
+    expect(data.removedFiles).toEqual([]);
+    expect(files.get("notes.v2.json.bak")).toBe(v2);
+    expect(warnings).toEqual(["Your notes were updated to the new format. The old file was kept as notes.v2.json.bak."]);
+  });
+  it("a second migration with notes.v2.json.bak already present writes notes.v2.json.bak.1 and leaves the first untouched", async () => {
+    const { fs, files } = memFs({ "notes.json": v2, "notes.v2.json.bak": "first" });
+    await loadNotebook(fs);
+    expect(files.get("notes.v2.json.bak")).toBe("first");
+    expect(files.get("notes.v2.json.bak.1")).toBe(v2);
+  });
+  it("reports repairs and dropped pages from a version 2 file", async () => {
+    const bad = JSON.stringify({ version: 2, books: [], sections: [{ id: "s1", title: "L", pageIds: ["ghost"] }], pages: {} });
+    const { fs } = memFs({ "notes.json": bad });
+    const { warnings } = await loadNotebook(fs);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[1]).toMatch(/1 page/);
+  });
+  it("a version 3 file does not migrate", async () => {
+    const { fs, files } = memFs();
+    await saveNotes(fs, sample());
+    expect((await loadNotebook(fs)).migrated).toBe(false);
+    expect(files.has("notes.v2.json.bak")).toBe(false);
   });
 });
 
@@ -155,28 +194,26 @@ describe("textbookPath", () => {
 });
 
 describe("loading files with missing fields", () => {
-  const file = (o: object) => JSON.stringify({ version: 2, ...o });
-  it("treats a section without pageIds and a book without manualEntries as empty lists", async () => {
+  const file = (o: object) => JSON.stringify({ version: 3, order: [], ...o });
+  it("treats a book without manualEntries as an empty list", async () => {
     const { fs } = memFs({
       "notes.json": file({
         books: [{ id: "b1", file: "c.pdf", title: "C", pageOffset: null }],
-        sections: [{ id: "s1", title: "Lectures" }],
         pages: {},
       }),
     });
     const { data, warnings } = await loadNotebook(fs);
-    expect(data.sections[0].pageIds).toEqual([]);
     expect(data.books[0].manualEntries).toEqual([]);
     expect(warnings).toEqual([]);
   });
   it("gives a page with no document an empty one and says so", async () => {
-    const { fs } = memFs({ "notes.json": file({ books: [], sections: [], pages: { p1: { id: "p1", title: "T", created: 1 } } }) });
+    const { fs } = memFs({ "notes.json": file({ books: [], order: ["p1"], pages: { p1: { id: "p1", title: "T", created: 1 } } }) });
     const { data, warnings } = await loadNotebook(fs);
     expect(data.pages.p1.doc).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
     expect(warnings).toHaveLength(1);
   });
   it("drops highlights that are not objects with a book id, page and text, and says so", async () => {
-    const { fs } = memFs({ "annotations.json": file({ highlights: [{ id: "h1", bookId: "b1", page: 1, text: "ok", rects: [], created: 1 }, { id: "bad" }, 5] }) });
+    const { fs } = memFs({ "annotations.json": JSON.stringify({ version: 2, highlights: [{ id: "h1", bookId: "b1", page: 1, text: "ok", rects: [], created: 1 }, { id: "bad" }, 5] }) });
     const { data, warnings } = await loadNotebook(fs);
     expect(data.highlights.map((h) => h.id)).toEqual(["h1"]);
     expect(warnings).toHaveLength(1);

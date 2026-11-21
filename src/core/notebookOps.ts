@@ -1,7 +1,8 @@
 import type { JSONContent } from "@tiptap/core";
 import { newId } from "./highlight";
+import { noteTree } from "./noteTree";
 import { unlinkHighlight } from "./quotes";
-import type { ManualEntry, NotebookData, NotePage, NoteSection, Textbook } from "./types";
+import type { ManualEntry, NotebookData, NotePage, Textbook } from "./types";
 
 /** Pure edits on NotebookData. Every function returns a new object and leaves its input alone. */
 
@@ -44,34 +45,26 @@ export function registerUnlistedTextbooks(data: NotebookData, filesInTextbooksFo
   return added.length ? { data: { ...data, books: [...data.books, ...added] }, added } : { data, added };
 }
 
-export function addSection(data: NotebookData, title: string): { data: NotebookData; section: NoteSection } {
-  const section: NoteSection = { id: newId(), title, pageIds: [] };
-  return { data: { ...data, sections: [...data.sections, section] }, section };
+/**
+ * Adds an empty, auto-titled note. With a top-level `parentId` it becomes a sub-note, placed right
+ * after that parent's last child; any other `parentId` (null, unknown, or a sub-note) makes it top-level, last.
+ */
+export function addNote(data: NotebookData, parentId: string | null, title = "Untitled", now = Date.now()): { data: NotebookData; page: NotePage } {
+  const parent = parentId === null ? undefined : data.pages[parentId];
+  const isChild = !!parent && !parent.parentId;
+  const page: NotePage = { id: newId(), title, created: now, doc: EMPTY_DOC(), autoTitle: true, ...(isChild ? { parentId: parent.id } : {}) };
+  let order = [...data.order, page.id];
+  if (isChild) {
+    let at = data.order.indexOf(parent.id);
+    data.order.forEach((id, i) => { if (data.pages[id]?.parentId === parent.id) at = Math.max(at, i); });
+    order = [...data.order.slice(0, at + 1), page.id, ...data.order.slice(at + 1)];
+  }
+  return { data: { ...data, order, pages: { ...data.pages, [page.id]: page } }, page };
 }
 
-/** A page with no chosen section goes in the first one; with no sections at all, a section called "Notes" is made. */
-export function addPage(data: NotebookData, sectionId: string | null, title = "Untitled", now = Date.now()): { data: NotebookData; page: NotePage } {
-  let next = data;
-  if (next.sections.length === 0) next = addSection(next, "Notes").data;
-  const target = next.sections.find((s) => s.id === sectionId) ?? next.sections[0];
-  const page: NotePage = { id: newId(), title, created: now, doc: EMPTY_DOC(), autoTitle: true };
-  return {
-    data: {
-      ...next,
-      sections: next.sections.map((s) => (s.id === target.id ? { ...s, pageIds: [...s.pageIds, page.id] } : s)),
-      pages: { ...next.pages, [page.id]: page },
-    },
-    page,
-  };
-}
-
-/** Section order first, then any page no section lists. */
+/** Depth-first: a note, its sub-notes, the next note. */
 export function pagesInOrder(data: NotebookData): NotePage[] {
-  const listed = new Set<string>();
-  const out: NotePage[] = [];
-  for (const s of data.sections) for (const id of s.pageIds) if (data.pages[id] && !listed.has(id)) { listed.add(id); out.push(data.pages[id]); }
-  for (const p of Object.values(data.pages)) if (!listed.has(p.id)) out.push(p);
-  return out;
+  return noteTree(data).flatMap((n) => [n.page, ...n.children]);
 }
 
 export function updatePageDoc(data: NotebookData, pageId: string, doc: JSONContent): NotebookData {

@@ -1,7 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import {
-  addManualEntry, addPage, applyAutoTitle, addSection, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
+  addManualEntry, addNote, applyAutoTitle, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
   applyLiveDocs, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
@@ -31,41 +31,44 @@ describe("addTextbook", () => {
   });
 });
 
-describe("addPage", () => {
-  it("creates a section called Notes when there is none, without asking", () => {
-    const { data, page } = addPage(emptyNotebook(), null, "First", 5);
-    expect(data.sections).toHaveLength(1);
-    expect(data.sections[0].title).toBe("Notes");
-    expect(data.sections[0].pageIds).toEqual([page.id]);
-    expect(data.pages[page.id]).toMatchObject({ title: "First", created: 5 });
+describe("addNote", () => {
+  it("appends a top-level auto-titled note with an empty doc", () => {
+    const { data, page } = addNote(emptyNotebook(), null, "A", 5);
+    expect(data.order).toEqual([page.id]);
+    expect(page).toMatchObject({ title: "A", created: 5, autoTitle: true, doc: { type: "doc", content: [{ type: "paragraph" }] } });
+    expect(page.parentId).toBeUndefined();
+    expect(addNote(emptyNotebook(), null).page.title).toBe("Untitled");
   });
-  it("adds to the chosen section and falls back to the first section", () => {
-    const s1 = addSection(emptyNotebook(), "Lectures");
-    const s2 = addSection(s1.data, "Labs");
-    const into2 = addPage(s2.data, s2.section.id, "L1");
-    expect(into2.data.sections[1].pageIds).toEqual([into2.page.id]);
-    const fallback = addPage(s2.data, "missing-id", "X");
-    expect(fallback.data.sections[0].pageIds).toEqual([fallback.page.id]);
+  it("inserts a sub-note right after the parent's last child", () => {
+    const a = addNote(emptyNotebook(), null, "A");
+    const b = addNote(a.data, null, "B");
+    const c1 = addNote(b.data, a.page.id, "C1");
+    const c2 = addNote(c1.data, a.page.id, "C2");
+    expect(c2.data.order).toEqual([a.page.id, c1.page.id, c2.page.id, b.page.id]);
+    expect(c2.page.parentId).toBe(a.page.id);
   });
-  it("starts a page as an empty document", () => {
-    const { page } = addPage(emptyNotebook(), null);
-    expect(page.doc).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
-    expect(page.title).toBe("Untitled");
+  it("makes a top-level note when the parent is itself a child or unknown", () => {
+    const a = addNote(emptyNotebook(), null, "A");
+    const c = addNote(a.data, a.page.id, "C");
+    const underChild = addNote(c.data, c.page.id, "X");
+    expect(underChild.page.parentId).toBeUndefined();
+    expect(underChild.data.order[underChild.data.order.length - 1]).toBe(underChild.page.id);
+    expect(addNote(a.data, "nope", "Y").page.parentId).toBeUndefined();
   });
 });
 
 describe("pagesInOrder", () => {
-  it("lists section pages in section order, then pages no section lists", () => {
-    let d = addPage(emptyNotebook(), null, "A").data;
-    const loose = { id: "loose", title: "Loose", created: 1, doc: doc() };
-    d = { ...d, pages: { ...d.pages, loose } };
-    expect(pagesInOrder(d).map((p) => p.title)).toEqual(["A", "Loose"]);
+  it("is depth-first: parent, its children, next parent", () => {
+    const a = addNote(emptyNotebook(), null, "A");
+    const b = addNote(a.data, null, "B");
+    const a1 = addNote(b.data, a.page.id, "A1");
+    expect(pagesInOrder(a1.data).map((p) => p.title)).toEqual(["A", "A1", "B"]);
   });
 });
 
 describe("updatePageDoc and pageTitleFromDoc", () => {
   it("replaces the doc and keeps other keys on the page", () => {
-    const { data, page } = addPage(emptyNotebook(), null, "A");
+    const { data, page } = addNote(emptyNotebook(), null, "A");
     const withExtra: NotebookData = { ...data, pages: { [page.id]: { ...page, boxes: [1] } } };
     const next = updatePageDoc(withExtra, page.id, doc({ type: "paragraph", content: [{ type: "text", text: "hi" }] }));
     expect(next.pages[page.id].boxes).toEqual([1]);
@@ -114,17 +117,17 @@ describe("book settings", () => {
 
 describe("auto titles", () => {
   it("marks a new page as auto-titled", () => {
-    expect(addPage(emptyNotebook(), null).page.autoTitle).toBe(true);
+    expect(addNote(emptyNotebook(), null).page.autoTitle).toBe(true);
   });
   it("keeps following the first line while the page is auto-titled", () => {
-    const { page } = addPage(emptyNotebook(), null);
+    const { page } = addNote(emptyNotebook(), null);
     const hel = applyAutoTitle(page, doc({ type: "paragraph", content: [{ type: "text", text: "Hel" }] }));
     expect(hel.title).toBe("Hel");
     const full = applyAutoTitle(hel, doc({ type: "paragraph", content: [{ type: "text", text: "Hello world" }] }));
     expect(full.title).toBe("Hello world");
   });
   it("keeps Untitled for an empty page and leaves a page that is not auto-titled alone", () => {
-    const { page } = addPage(emptyNotebook(), null);
+    const { page } = addNote(emptyNotebook(), null);
     expect(applyAutoTitle(page, doc({ type: "paragraph" })).title).toBe("Untitled");
     expect(applyAutoTitle({ ...page, autoTitle: false, title: "Mine" }, doc({ type: "paragraph", content: [{ type: "text", text: "x" }] })).title).toBe("Mine");
   });
@@ -150,8 +153,8 @@ describe("registerUnlistedTextbooks", () => {
 describe("applyLiveDocs", () => {
   const text = (t: string): JSONContent => doc({ type: "paragraph", content: [{ type: "text", text: t }] });
   const twoPages = () => {
-    const first = addPage(emptyNotebook(), null, "Untitled");
-    const second = addPage(first.data, null, "Untitled");
+    const first = addNote(emptyNotebook(), null, "Untitled");
+    const second = addNote(first.data, null, "Untitled");
     return { data: second.data, a: first.page.id, b: second.page.id };
   };
   it("applies each live doc to its own page so several open notes are all saved", () => {

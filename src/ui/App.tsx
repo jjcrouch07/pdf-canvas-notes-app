@@ -10,7 +10,7 @@ import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addPage, addSection, addTextbook, applyLiveDocs, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName,
+  addManualEntry, addNote, addTextbook, applyLiveDocs, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
@@ -68,7 +68,6 @@ export default function App() {
   /** Textbooks whose PDF could not be opened in this notebook (their tabs say so instead of retrying). */
   const [failedBooks, setFailedBooks] = useState<ReadonlySet<string>>(new Set());
   const [ws, setWs] = useState<Ws>(emptyWorkspace);
-  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState<Clip | null>(null);
   const [flashHighlightId, setFlashHighlightId] = useState<string | null>(null);
   const [entryFlash, setEntryFlash] = useState<{ tabId: string; entryId: string; nonce: number } | null>(null);
@@ -87,7 +86,7 @@ export default function App() {
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
-  const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string } | { kind: "section" }>(null);
+  const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string }>(null);
 
   /** Live PDF viewers by tab id, and live note editors by pane id. */
   const pdfRefs = useRef(new Map<string, PdfPaneHandle>()).current;
@@ -385,7 +384,7 @@ export default function App() {
     cycle.current.clear();
     dataRef.current = notebook;
     setData(notebook);
-    if (found.length) { dirty.current.notes = true; scheduleSave(); }
+    if (found.length || loaded.migrated) { dirty.current.notes = true; scheduleSave(); }
     setBanner(found.length ? [...loaded.warnings, `${found.length === 1 ? `${found[0].title} was` : `${found.length} textbooks were`} found in the textbooks folder and added.`] : loaded.warnings);
     setSelection(null);
     const name = folderName(folder);
@@ -403,8 +402,6 @@ export default function App() {
     const next = restoreWorkspace({ saved: savedWs, open: openState, data: notebook, zoomPdf: layoutRef.current.zoomPdf, zoomNotes: layoutRef.current.zoomNotes });
     wsRef.current = next;
     setWs(next);
-    const shownNote = targetNote(next)?.tab.pageId;
-    setSelectedSectionId(notebook.sections.find((sec) => shownNote && sec.pageIds.includes(shownNote))?.id ?? notebook.sections[0]?.id ?? null);
     setResetNonce((n) => n + 1);
     // Open the textbooks on show while "Opening notebook…" is still up, as before.
     for (const t of Object.values(next.panes).map(activeTab)) {
@@ -501,19 +498,16 @@ export default function App() {
       return opts.keepFocus && was && next.panes[was] && next.focus !== was ? focusPane(next, was) : next;
     });
     await flushRef.current();
-    const sec = dataRef.current.sections.find((s) => s.pageIds.includes(id));
-    if (sec) setSelectedSectionId(sec.id);
     await new Promise((r) => window.setTimeout(r, 80)); // let the editor mount
     return noteTabFor(wsRef.current, id)?.pane.id ?? null;
   };
   /** Where jumps open a note: the clip-target pane, without moving focus. */
   const jumpOpen = (id: string) => openPage(id, { paneId: wsRef.current.target ?? undefined, keepFocus: true });
 
-  const newNote = (paneId?: string) => {
+  const newNote = (paneId?: string, parentId: string | null = null) => {
     if (!sessionRef.current || busyRef.current) return;
-    const { data: next, page } = addPage(dataRef.current, selectedSectionId);
+    const { data: next, page } = addNote(dataRef.current, parentId);
     update(() => next, { notes: true });
-    setSelectedSectionId(next.sections.find((s) => s.pageIds.includes(page.id))?.id ?? null);
     void openPage(page.id, { paneId: paneId ?? wsRef.current.target ?? undefined });
   };
 
@@ -532,13 +526,6 @@ export default function App() {
     liveDocs.set(pageId, doc);
     scheduleSave();
   }, [liveDocs, scheduleSave]);
-
-  const createSection = (title: string) => {
-    const { data: next, section } = addSection(dataRef.current, title);
-    update(() => next, { notes: true });
-    setSelectedSectionId(section.id);
-    setNameDialog(null);
-  };
 
   /* -------------------------------------------------------------- highlights */
 
@@ -846,7 +833,6 @@ export default function App() {
         currentFolder={session?.folder ?? null}
         openBookIds={openBookIds}
         openPageIds={openPageIds}
-        selectedSectionId={selectedSectionId}
         busy={!!busy}
         onPickNotebook={(f) => void switchNotebook(f)}
         onNewNotebook={() => void startNewNotebook()}
@@ -854,9 +840,7 @@ export default function App() {
         onManage={() => setManaging(true)}
         onOpenBook={openBook}
         onOpenPage={(id) => void openPage(id)}
-        onSelectSection={setSelectedSectionId}
         onNewNote={() => newNote()}
-        onNewSection={() => setNameDialog({ kind: "section" })}
         onAddTextbook={() => void addTextbookFlow()}
         onDragStart={drag.beginTreeDrag}
       />
@@ -955,15 +939,6 @@ export default function App() {
           busy={!!busy}
           input={{ label: "Notebook name", placeholder: "Biology 101" }}
           onConfirm={(name) => void createNotebook(nameDialog.parent, name)}
-          onCancel={() => setNameDialog(null)}
-        />
-      )}
-      {nameDialog?.kind === "section" && (
-        <Modal
-          title="New section"
-          confirmLabel="Add section"
-          input={{ label: "Section name", placeholder: "Lectures" }}
-          onConfirm={createSection}
           onCancel={() => setNameDialog(null)}
         />
       )}
