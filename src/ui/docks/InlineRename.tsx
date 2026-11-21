@@ -26,8 +26,8 @@ export function InlineRename({ value, label, onCommit, onCancel }: { value: stri
       aria-label={label}
       defaultValue={value}
       onKeyDown={(e) => {
-        if (e.key === "Enter") { e.preventDefault(); settle(false); }
-        else if (e.key === "Escape") { e.preventDefault(); settle(true); }
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); settle(false); }
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); settle(true); }
       }}
       onBlur={() => settle(false)}
     />

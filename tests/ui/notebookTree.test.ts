@@ -233,4 +233,23 @@ describe("NotebookTree", () => {
     expect(m.fns.onDragStart).toHaveBeenCalledTimes(2);
     m.unmount();
   });
+
+  it("Escape and Enter in a row rename do not reach document or window listeners", () => {
+    const m = mount();
+    const spy = vi.fn();
+    document.addEventListener("keydown", spy);
+    window.addEventListener("keydown", spy);
+    m.dbl(m.titleBtn("Loose"));
+    m.key(m.q(".dk-rename")!, "Escape");
+    expect(m.q(".dk-rename")).toBeNull();
+    m.dbl(m.titleBtn("Loose"));
+    const input = m.q(".dk-rename") as HTMLInputElement;
+    m.setValue(input, "y");
+    m.key(input, "Enter");
+    expect(m.fns.onRenameNote).toHaveBeenCalledWith("p2", "y");
+    expect(spy).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", spy);
+    window.removeEventListener("keydown", spy);
+    m.unmount();
+  });
 });

@@ -73,4 +73,32 @@ describe("InlineRename", () => {
     expect(onCommit).toHaveBeenCalledWith("Next");
     unmount();
   });
+  it("Escape and Enter do not reach document or window listeners", () => {
+    const { type, key, onCommit, onCancel, unmount } = mount();
+    const spy = vi.fn();
+    document.addEventListener("keydown", spy);
+    window.addEventListener("keydown", spy);
+    key("Escape");
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    type("Next");
+    key("Enter");
+    expect(onCommit).not.toHaveBeenCalled(); // already settled by Escape
+    expect(spy).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", spy);
+    window.removeEventListener("keydown", spy);
+    unmount();
+  });
+  it("Enter commit does not reach document or window listeners", () => {
+    const { type, key, onCommit, unmount } = mount();
+    const spy = vi.fn();
+    document.addEventListener("keydown", spy);
+    window.addEventListener("keydown", spy);
+    type("Next");
+    key("Enter");
+    expect(onCommit).toHaveBeenCalledWith("Next");
+    expect(spy).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", spy);
+    window.removeEventListener("keydown", spy);
+    unmount();
+  });
 });
