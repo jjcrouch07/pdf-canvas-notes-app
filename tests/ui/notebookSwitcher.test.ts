@@ -1,0 +1,143 @@
+import { createElement as h, act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { NotebookSwitcher } from "../../src/ui/NotebookSwitcher";
+import type { RecentNotebook } from "../../src/core/recent";
+
+beforeAll(() => {
+  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+afterEach(() => { document.body.innerHTML = ""; });
+
+const LONG = "L".repeat(200);
+const recent: RecentNotebook[] = [
+  { folder: "/x/Sample Notebook", name: "Sample Notebook", books: 2, notes: 5, openedAt: 1000 },
+  { folder: "/x/Other Sample", name: "Other Sample", customName: "Shown Name", books: 0, notes: 1, openedAt: 500 },
+  { folder: "/x/Long", name: LONG, books: 1, notes: 0, openedAt: 100 },
+];
+
+function mount(disabled = false) {
+  const fns = { onPick: vi.fn(), onNew: vi.fn(), onOpenFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() };
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  const root = createRoot(el);
+  act(() => root.render(h(NotebookSwitcher, { name: "Sample Notebook", recent, currentFolder: "/x/Sample Notebook", disabled, ...fns })));
+  const q = (sel: string) => document.querySelector<HTMLElement>(sel);
+  const byText = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === text);
+  const click = (b: Element | null | undefined) => act(() => { (b as HTMLElement).click(); });
+  const open = () => click(q(".dk-nb-switch"));
+  const rowMenu = (name: string) => click(q(`button[aria-label="Actions for ${name}"]`));
+  return { el, fns, q, byText, click, open, rowMenu, unmount: () => { act(() => root.unmount()); el.remove(); } };
+}
+const setValue = (input: HTMLInputElement, v: string) => act(() => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, v);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+describe("NotebookSwitcher", () => {
+  it("opening lists every notebook's full name and counts", () => {
+    const m = mount();
+    m.open();
+    const text = m.q(".dk-nb-panel")!.textContent!;
+    expect(text).toContain("Sample Notebook");
+    expect(text).toContain("Shown Name");
+    expect(text).toContain("2 textbooks · 5 notes");
+    expect(text).toContain("0 textbooks · 1 note");
+    m.unmount();
+  });
+  it("a 200-character name appears whole", () => {
+    const m = mount();
+    m.open();
+    expect(m.q(".dk-nb-panel")!.textContent).toContain(LONG);
+    m.unmount();
+  });
+  it("clicking another row picks it; the current row does not", () => {
+    const m = mount();
+    m.open();
+    m.click(m.q('[data-folder="/x/Sample Notebook"] .dk-nb-main'));
+    expect(m.fns.onPick).not.toHaveBeenCalled();
+    expect(m.q(".dk-nb-panel")).not.toBeNull();
+    m.click(m.q('[data-folder="/x/Other Sample"] .dk-nb-main'));
+    expect(m.fns.onPick).toHaveBeenCalledWith("/x/Other Sample");
+    expect(m.q(".dk-nb-panel")).toBeNull();
+    m.unmount();
+  });
+  it("row menu Rename then typing and Enter renames", () => {
+    const m = mount();
+    m.open();
+    m.rowMenu("Shown Name");
+    m.click(m.byText("Rename"));
+    const input = m.q("input.dk-rename") as HTMLInputElement;
+    expect(input.value).toBe("Shown Name");
+    setValue(input, "New name");
+    act(() => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    expect(m.fns.onRename).toHaveBeenCalledWith("/x/Other Sample", "New name");
+    m.unmount();
+  });
+  it("Remove from list is disabled on the current row and works on another", () => {
+    const m = mount();
+    m.open();
+    m.rowMenu("Sample Notebook");
+    expect(m.byText("Remove from list")!.disabled).toBe(true);
+    m.click(m.byText("Remove from list"));
+    expect(m.fns.onRemove).not.toHaveBeenCalled();
+    act(() => { (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(m.q(".dk-menu")).toBeNull();
+    m.rowMenu("Shown Name");
+    m.click(m.byText("Remove from list"));
+    expect(m.fns.onRemove).toHaveBeenCalledWith("/x/Other Sample");
+    m.unmount();
+  });
+  it("Show in Finder reveals the row's folder", () => {
+    const m = mount();
+    m.open();
+    m.rowMenu("Shown Name");
+    m.click(m.byText("Show in Finder"));
+    expect(m.fns.onReveal).toHaveBeenCalledWith("/x/Other Sample");
+    m.unmount();
+  });
+  it("Edit this notebook menu: Rename opens the panel with the current row renaming", () => {
+    const m = mount();
+    m.click(m.q('button[aria-label="Edit this notebook"]'));
+    m.click(m.byText("Rename notebook"));
+    expect(m.q(".dk-nb-panel")).not.toBeNull();
+    const input = m.q('[data-folder="/x/Sample Notebook"] input.dk-rename') as HTMLInputElement;
+    expect(input.value).toBe("Sample Notebook");
+    m.unmount();
+  });
+  it("Edit this notebook menu: Show in Finder and All notebooks", () => {
+    const m = mount();
+    m.click(m.q('button[aria-label="Edit this notebook"]'));
+    m.click(m.byText("Show in Finder"));
+    expect(m.fns.onReveal).toHaveBeenCalledWith("/x/Sample Notebook");
+    m.click(m.q('button[aria-label="Edit this notebook"]'));
+    m.click(m.byText("All notebooks"));
+    expect(m.q(".dk-nb-panel")).not.toBeNull();
+    m.unmount();
+  });
+  it("footer buttons call New and Open folder", () => {
+    const m = mount();
+    m.open();
+    m.click(m.byText("New notebook"));
+    expect(m.fns.onNew).toHaveBeenCalled();
+    m.open();
+    m.click(m.byText("Open a notebook folder"));
+    expect(m.fns.onOpenFolder).toHaveBeenCalled();
+    m.unmount();
+  });
+  it("Escape closes the panel", () => {
+    const m = mount();
+    m.open();
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(m.q(".dk-nb-panel")).toBeNull();
+    m.unmount();
+  });
+  it("disabled prevents opening", () => {
+    const m = mount(true);
+    m.open();
+    expect(m.q(".dk-nb-panel")).toBeNull();
+    expect(m.q('button[aria-label="Edit this notebook"]')!.hasAttribute("disabled")).toBe(true);
+    m.unmount();
+  });
+});

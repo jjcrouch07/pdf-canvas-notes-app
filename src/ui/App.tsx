@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { copyFile, exists, mkdir, readDir, readFile } from "@tauri-apps/plugin-fs";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +31,6 @@ import { leaves } from "../workspace/tree";
 import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
-import { NotebookManager } from "./NotebookManager";
 import { NotebookTree } from "./NotebookTree";
 import { useWorkspaceDrag } from "./workspace/useWorkspaceDrag";
 import type { ClipTarget } from "./workspace/PaneView";
@@ -84,8 +84,7 @@ export default function App() {
   layoutRef.current = layout;
   /** The last zoom used seeds new tabs. */
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [managing, setManaging] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "highlight" | "note" | "book" | "notebook"; id: string } | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string }>(null);
 
   /** Live PDF viewers by tab id, and live note editors by pane id. */
@@ -627,14 +626,23 @@ export default function App() {
   };
 
   const confirmDeleteHighlight = () => guard("Deleting…", async () => {
-    const id = confirmDelete;
+    const id = pendingDelete?.kind === "highlight" ? pendingDelete.id : null;
     if (!id) return;
     await flushRef.current();
     update((d) => deleteHighlight(d, id), { notes: true, ann: true });
     await flushRef.current();
     setResetNonce((n) => n + 1);
-    setConfirmDelete(null);
+    setPendingDelete(null);
   });
+
+  const confirmForgetNotebook = () => {
+    const folder = pendingDelete?.kind === "notebook" ? pendingDelete.id : null;
+    setPendingDelete(null);
+    const s = store();
+    if (!folder || !s) return;
+    forgetNotebook(s, folder);
+    setRecent(loadRecent(s));
+  };
 
   /* -------------------------------------------------- tags, jumps and travel */
 
@@ -837,7 +845,9 @@ export default function App() {
         onPickNotebook={(f) => void switchNotebook(f)}
         onNewNotebook={() => void startNewNotebook()}
         onOpenFolder={() => void openNotebookFolder()}
-        onManage={() => setManaging(true)}
+        onRenameNotebook={(f, n) => { const s = store(); if (s) { renameNotebook(s, f, n); setRecent(loadRecent(s)); } }}
+        onRemoveNotebook={(f) => setPendingDelete({ kind: "notebook", id: f })}
+        onRevealNotebook={(f) => void revealItemInDir(f).catch(() => say("Could not show that folder in Finder."))}
         onOpenBook={openBook}
         onOpenPage={(id) => void openPage(id)}
         onNewNote={() => newNote()}
@@ -885,7 +895,7 @@ export default function App() {
             onGoToPage={goToHighlightPage}
             onAddToNote={addToNote}
             onJumpToNotes={(h) => void jumpToNotes(h.id)}
-            onDelete={setConfirmDelete}
+            onDelete={(id) => setPendingDelete({ kind: "highlight", id })}
           />
         ) : undefined}
       />
@@ -907,20 +917,18 @@ export default function App() {
           {toast.action && <button onClick={() => { toast.action?.run(); setToast(null); }}>{toast.action.label}</button>}
         </div>
       )}
-      {managing && (
-        <NotebookManager
-          recent={recent}
-          currentFolder={session?.folder ?? null}
+      {pendingDelete?.kind === "notebook" && (
+        <Modal
+          title="Remove this notebook from the list?"
+          body={`"${(() => { const r = recent.find((x) => x.folder === pendingDelete.id); return r ? displayName(r) : folderName(pendingDelete.id); })()}" stays on your disk. Only the shortcut here is removed.`}
+          confirmLabel="Remove from list"
+          danger
           busy={!!busy}
-          onOpen={(f) => { setManaging(false); void switchNotebook(f); }}
-          onRename={(f, n) => { const s = store(); if (s) { renameNotebook(s, f, n); setRecent(loadRecent(s)); } }}
-          onRemove={(f) => { const s = store(); if (s) { forgetNotebook(s, f); setRecent(loadRecent(s)); } }}
-          onNew={() => { setManaging(false); void startNewNotebook(); }}
-          onOpenFolder={() => { setManaging(false); void openNotebookFolder(); }}
-          onClose={() => setManaging(false)}
+          onConfirm={confirmForgetNotebook}
+          onCancel={() => setPendingDelete(null)}
         />
       )}
-      {confirmDelete && (
+      {pendingDelete?.kind === "highlight" && (
         <Modal
           title="Delete this highlight?"
           body="Quotes of it in your notes stay as plain text, without the page link."
@@ -928,7 +936,7 @@ export default function App() {
           danger
           busy={!!busy}
           onConfirm={() => void confirmDeleteHighlight()}
-          onCancel={() => setConfirmDelete(null)}
+          onCancel={() => setPendingDelete(null)}
         />
       )}
       {nameDialog?.kind === "notebook" && (
