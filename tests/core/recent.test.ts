@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayName, renameNotebook, forgetNotebook, loadOpenState, loadRecent, rememberOpenState, touchRecent, type KeyValueStore } from "../../src/core/recent";
+import { displayName, renameNotebook, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, saveNotebooksFolder, rememberOpenState, touchRecent, type KeyValueStore } from "../../src/core/recent";
 
 const mem = (): KeyValueStore & { map: Map<string, string> } => {
   const map = new Map<string, string>();
@@ -67,5 +67,22 @@ describe("open state per notebook", () => {
   it("displayName falls back to name", () => {
     expect(displayName({ folder: "/a", name: "N", books: 0, notes: 0, openedAt: 0 })).toBe("N");
     expect(displayName({ folder: "/a", name: "N", customName: "C", books: 0, notes: 0, openedAt: 0 })).toBe("C");
+  });
+});
+
+describe("notebooks folder", () => {
+  it("is null until saved, then returns what was saved", () => {
+    const s = mem();
+    expect(loadNotebooksFolder(s)).toBeNull();
+    saveNotebooksFolder(s, "/Users/x/Notebooks");
+    expect(loadNotebooksFolder(s)).toBe("/Users/x/Notebooks");
+  });
+  it("treats an empty stored value as unset and survives a throwing store", () => {
+    const s = mem();
+    s.setItem("pdfnotes.notebooksFolder", "  ");
+    expect(loadNotebooksFolder(s)).toBeNull();
+    const bad: KeyValueStore = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+    expect(loadNotebooksFolder(bad)).toBeNull();
+    expect(() => saveNotebooksFolder(bad, "/a")).not.toThrow();
   });
 });

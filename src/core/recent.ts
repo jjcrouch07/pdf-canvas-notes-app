@@ -10,6 +10,7 @@ export interface OpenState { bookId: string | null; pageIds: string[]; activePag
 
 const RECENT = "pdfnotes.recent";
 const OPEN = "pdfnotes.open";
+const NB_FOLDER = "pdfnotes.notebooksFolder";
 
 function readJson(store: KeyValueStore, key: string): unknown {
   try {
@@ -73,4 +74,18 @@ export function rememberOpenState(store: KeyValueStore, folder: string, state: O
   const all = readJson(store, OPEN);
   const base = all && typeof all === "object" && !Array.isArray(all) ? (all as Record<string, unknown>) : {};
   try { store.setItem(OPEN, JSON.stringify({ ...base, [folder]: state })); } catch { /* convenience only */ }
+}
+
+/** The folder new notebooks go in and the Open dialog starts in; null until the owner sets one. */
+export function loadNotebooksFolder(store: KeyValueStore): string | null {
+  try {
+    const v = store.getItem(NB_FOLDER);
+    return v && v.trim() ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveNotebooksFolder(store: KeyValueStore, folder: string): void {
+  try { store.setItem(NB_FOLDER, folder); } catch { /* storage blocked: the folder just gets asked again */ }
 }

@@ -17,7 +17,7 @@ import {
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { displayName, forgetNotebook, loadOpenState, loadRecent, renameNotebook, rememberOpenState, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
+import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
@@ -78,6 +78,7 @@ export default function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
+  const [notebooksFolder, setNotebooksFolder] = useState<string | null>(() => { const s = store(); return s ? loadNotebooksFolder(s) : null; });
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
   // Saved widths are range-checked but not fitted to this window: the CSS shrinks the panes when the window is narrow, so the saved preference survives a small window.
   const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
@@ -420,11 +421,22 @@ export default function App() {
     }
   };
 
-  const pickFolder = (title: string) => open({ directory: true, recursive: true, title });
+  const pickFolder = (title: string, defaultPath?: string) => open({ directory: true, recursive: true, title, ...(defaultPath ? { defaultPath } : {}) });
+
+  const rememberNotebooksFolder = (folder: string) => {
+    const s = store();
+    if (s) saveNotebooksFolder(s, folder);
+    setNotebooksFolder(folder);
+  };
 
   const openNotebookFolder = () => guard("Opening notebook…", async () => {
-    const folder = await pickFolder("Open a notebook folder");
+    const folder = await pickFolder("Open a notebook folder", notebooksFolder ?? undefined);
     if (typeof folder === "string") await openFolder(folder);
+  });
+
+  const chooseNotebooksFolder = () => guard("Setting notebooks folder…", async () => {
+    const folder = await pickFolder("Choose the folder your notebooks live in", notebooksFolder ?? undefined);
+    if (typeof folder === "string") rememberNotebooksFolder(folder);
   });
 
   const switchNotebook = (folder: string) => guard("Opening notebook…", async () => {
@@ -442,8 +454,18 @@ export default function App() {
 
   const startNewNotebook = async () => {
     if (busyRef.current) return;
-    const parent = await pickFolder("Choose where the notebook folder goes");
-    if (typeof parent === "string") setNameDialog({ kind: "notebook", parent });
+    // Use the saved notebooks folder when it is still there; otherwise ask once and remember the answer.
+    let parent: string | null = null;
+    if (notebooksFolder) {
+      try { if (await exists(notebooksFolder)) parent = notebooksFolder; } catch { /* no access any more: ask again */ }
+    }
+    if (!parent) {
+      const picked = await pickFolder("Choose the folder your notebooks live in", notebooksFolder ?? undefined);
+      if (typeof picked !== "string") return;
+      rememberNotebooksFolder(picked);
+      parent = picked;
+    }
+    setNameDialog({ kind: "notebook", parent });
   };
 
   const createNotebook = (parent: string, name: string) => guard("Creating notebook…", async () => {
@@ -893,6 +915,8 @@ export default function App() {
         onPickNotebook={(f) => void switchNotebook(f)}
         onNewNotebook={() => void startNewNotebook()}
         onOpenFolder={() => void openNotebookFolder()}
+        notebooksFolder={notebooksFolder}
+        onSetNotebooksFolder={() => void chooseNotebooksFolder()}
         onRenameNotebook={(f, n) => { const s = store(); if (s) { renameNotebook(s, f, n); setRecent(loadRecent(s)); } }}
         onRemoveNotebook={(f) => setPendingDelete({ kind: "notebook", id: f })}
         onRevealNotebook={(f) => void revealItemInDir(f).catch(() => say("Could not show that folder in Finder."))}
