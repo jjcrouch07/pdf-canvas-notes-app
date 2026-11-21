@@ -41,6 +41,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || menu) return; // an open menu handles its own Escape
+      if ((e.target as Element | null)?.closest?.(".dk-rename")) return; // the rename field cancels itself
       if (renaming) setRenaming(null); else close();
     };
     document.addEventListener("pointerdown", onDown);

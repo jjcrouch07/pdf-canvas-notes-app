@@ -126,6 +126,25 @@ describe("NotebookSwitcher", () => {
     expect(m.fns.onOpenFolder).toHaveBeenCalled();
     m.unmount();
   });
+  it("Escape in a rename field only cancels the rename; a second Escape closes the panel", async () => {
+    const m = mount();
+    m.open();
+    m.rowMenu("Shown Name");
+    m.click(m.byText("Rename"));
+    const input = m.q("input.dk-rename") as HTMLInputElement;
+    setValue(input, "Nope");
+    // outside act(), as in the browser: React flushes the state change and effects before the event reaches window
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    expect(m.q(".dk-nb-panel")).not.toBeNull();
+    expect(m.q("input.dk-rename")).toBeNull();
+    expect(m.fns.onRename).not.toHaveBeenCalled();
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(m.q(".dk-nb-panel")).toBeNull();
+    m.unmount();
+  });
   it("Escape closes the panel", () => {
     const m = mount();
     m.open();
