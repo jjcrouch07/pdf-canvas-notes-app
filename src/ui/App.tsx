@@ -667,6 +667,7 @@ export default function App() {
     }
     update((d) => removeTextbook(d, id), { notes: true, ann: true });
     await flushRef.current();
+    setResetNonce((n) => n + 1);
     setPendingDelete(null);
   });
 
@@ -896,7 +897,7 @@ export default function App() {
         onAddTextbook={() => void addTextbookFlow()}
         onRenameNote={(id, title) => update((d) => renameNote(d, id, title), { notes: true })}
         onRenameBook={(id, title) => update((d) => renameTextbook(d, id, title), { notes: true })}
-        onDuplicateNote={(id) => update((d) => duplicateNote(d, id).data, { notes: true })}
+        onDuplicateNote={(id) => { commitLive(); update((d) => duplicateNote(d, id).data, { notes: true }); }}
         onMoveNote={(id) => setMovingId(id)}
         onDeleteNote={(id) => setPendingDelete({ kind: "note", id })}
         onRevealBook={revealBook}

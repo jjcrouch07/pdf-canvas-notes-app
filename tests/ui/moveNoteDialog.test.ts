@@ -21,7 +21,8 @@ function mount(over: Record<string, unknown> = {}) {
   act(() => root.render(h(MoveNoteDialog, props)));
   const radios = () => [...el.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
   const moveBtn = () => [...el.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Move")!;
-  return { el, calls, radios, moveBtn, done: () => { act(() => root.unmount()); el.remove(); } };
+  const rerender = (more: Record<string, unknown>) => act(() => root.render(h(MoveNoteDialog, { ...props, ...more } as never)));
+  return { el, calls, radios, rerender, moveBtn, done: () => { act(() => root.unmount()); el.remove(); } };
 }
 
 describe("MoveNoteDialog", () => {
@@ -62,6 +63,17 @@ describe("MoveNoteDialog", () => {
     const m = mount();
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(m.calls.cancel).toBe(1);
+    m.done();
+  });
+  it("keeps focus on a radio and calls the latest onCancel after a re-render", () => {
+    const m = mount();
+    const second = { n: 0 };
+    act(() => m.radios()[1].focus());
+    m.rerender({ onCancel: () => { second.n++; } });
+    expect(document.activeElement).toBe(m.radios()[1]);
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(second.n).toBe(1);
+    expect(m.calls.cancel).toBe(0);
     m.done();
   });
 });

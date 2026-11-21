@@ -14,12 +14,14 @@ interface Props {
 export function MoveNoteDialog({ noteTitle, hasChildren, currentParentId, targets, onMove, onCancel }: Props) {
   const [choice, setChoice] = useState<string | null>(currentParentId);
   const cancel = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
   useEffect(() => {
     cancel.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") cancelRef.current(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  }, []);
   const options: { id: string | null; title: string }[] = [{ id: null, title: "Top level" }, ...(hasChildren ? [] : targets)];
   const unchanged = choice === currentParentId;
   return (
