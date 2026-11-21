@@ -6,13 +6,13 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { newId } from "../core/highlight";
+import { colorOf, newId } from "../core/highlight";
 import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
   addManualEntry, addNote, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, moveNote, pagesInOrder, registerUnlistedTextbooks,
-  removeTextbook, renameNote, renameTextbook, setBookOffset, uniqueFileName,
+  nextHlColor, removeTextbook, renameNote, renameTextbook, setBookOffset, setHighlightColor, uniqueFileName,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
@@ -127,6 +127,9 @@ export default function App() {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), action ? 6000 : 2800);
   }, []);
+  const copyQuote = useCallback(async (h: Highlight) => {
+    try { await navigator.clipboard.writeText(h.text); say("Quote copied"); } catch { say("Could not copy the quote."); }
+  }, [say]);
   const warn = useCallback((msg: string) => setBanner((b) => (b.includes(msg) ? b : [...b, msg])), []);
 
   /** Printed page label for a page of a textbook (the book's offset wins, then PDF page labels, then the file page). */
@@ -946,6 +949,8 @@ export default function App() {
             onAddToNote={addToNote}
             onJumpToNotes={(h) => void jumpToNotes(h.id)}
             onDelete={(id) => setPendingDelete({ kind: "highlight", id })}
+            onChangeColor={(h) => update((d) => setHighlightColor(d, h.id, nextHlColor(colorOf(h))), { ann: true })}
+            onCopyQuote={(h) => void copyQuote(h)}
           />
         ) : undefined}
       />

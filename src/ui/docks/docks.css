@@ -110,3 +110,64 @@
 .dk-move-opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .dk-move-opt input { margin-top: 3px; flex: none; }
 @media (hover: hover) and (pointer: fine) { .dk-move-opt:hover { background: var(--chrome); } }
+
+/* Highlights dock */
+.dk-lib { background: var(--chrome); }
+.dk-head--hl { padding: 0 8px; height: 44px; flex: none; }
+.dk-badge { font: 700 10px var(--font-mono); background: var(--line-soft); color: var(--ink-2); border-radius: 10px; padding: 0 7px; line-height: 16px; flex: none; }
+.dk-vseg { display: flex; background: #e3e6ec; border-radius: 7px; padding: 2px; gap: 2px; flex: none; }
+.dk-vseg .dk-ib { width: 26px; height: 22px; border-radius: 5px; color: var(--dk-ink-3); }
+.dk-vseg .dk-ib[aria-pressed="true"] { background: var(--surface); color: var(--ink); border-color: transparent; box-shadow: 0 1px 2px rgba(23, 32, 46, 0.14); }
+.dk-hhead { padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 10px; flex: none; }
+.dk-ctx { font-size: 11.5px; color: var(--dk-ink-3); padding: 2px 2px 0; overflow-wrap: anywhere; line-height: 1.35; }
+.dk-tabs { display: flex; background: #e3e6ec; border-radius: 8px; padding: 2px; gap: 2px; }
+.dk-tabs button { flex: 1; min-width: 0; border: 1px solid transparent; background: none; border-radius: 6px; padding: 5px 4px; font-size: 12px; font-weight: 700; color: var(--ink-2); display: inline-flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 2px 6px; transition: transform 120ms var(--ease-out); }
+.dk-tabs button:active { transform: scale(0.97); }
+.dk-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(23, 32, 46, 0.14); }
+.dk-n { font: 700 10px var(--font-mono); opacity: 0.8; }
+.dk-hrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dk-sf { position: relative; flex: 1; min-width: 0; }
+.dk-sf svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--dk-ink-3); pointer-events: none; }
+.dk-sf .field { width: 100%; padding-left: 30px; height: 32px; border-color: var(--line); border-radius: 8px; background: var(--surface); }
+.dk-sf .field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.dk-dots { display: flex; gap: 6px; align-items: center; flex: none; }
+.dk-dotf { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--surface); background: var(--dk-c); box-shadow: 0 0 0 1px rgba(23, 32, 46, 0.14); padding: 0; transition: transform 120ms var(--ease-out); }
+.dk-dotf:active { transform: scale(0.97); }
+.dk-dotf[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.dk-hbody { padding: 0 10px 14px; gap: 10px; overflow-x: hidden; }
+.dk-hgrp { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dk-hgh { position: sticky; top: 0; z-index: 2; background: var(--chrome); display: flex; align-items: flex-start; gap: 6px; padding: 10px 2px 4px; min-width: 0; border: none; width: 100%; text-align: left; color: var(--dk-ink-3); }
+.dk-hgh svg { flex: none; margin-top: 1px; }
+.dk-hgh-t { flex: 1; min-width: 0; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; overflow-wrap: anywhere; line-height: 1.4; }
+.dk-count { flex: none; background: #e3e6ec; border-radius: 10px; padding: 0 7px; font: 10px var(--font-mono); color: var(--ink-2); line-height: 16px; }
+.dk-hl { position: relative; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 9px; box-shadow: 0 1px 2px rgba(23, 32, 46, 0.05); min-width: 0; display: flex; flex-direction: column; }
+.dk-hl::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--dk-c); }
+.dk-card { cursor: grab; }
+.dk-inner { padding: 12px 14px 12px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dk-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font: 11px var(--font-mono); color: var(--dk-ink-3); }
+.dk-chip { width: 10px; height: 10px; border-radius: 3px; background: var(--dk-c); flex: none; display: inline-block; }
+.dk-intag { height: 18px; padding: 0 7px; font-size: 10.5px; font-weight: 700; border: 1px solid transparent; border-radius: 10px; background: var(--accent-tint); color: var(--accent-ink); }
+.dk-hl-q { font-size: 13.5px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.dk-more { border: none; background: none; padding: 0; color: var(--accent-ink); font-weight: 700; font-size: 12px; text-align: left; width: max-content; }
+.dk-facts { display: flex; gap: 6px; align-items: center; min-width: 0; padding-top: 10px; border-top: 1px solid var(--line-soft); margin-top: 2px; }
+.dk-add { flex: 1; min-width: 0; height: 30px; border-radius: 7px; background: var(--surface); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); white-space: normal; line-height: 1.2; }
+.dk-add:disabled { color: var(--ink-2); border-color: var(--line); }
+.dk-ib--bd { width: 30px; height: 30px; border-color: var(--line); border-radius: 7px; color: var(--dk-ink-3); }
+.dk-cmp { cursor: pointer; }
+.dk-cmp:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dk-cmp-top { display: flex; gap: 8px; padding: 9px 12px 9px 16px; min-width: 0; align-items: flex-start; }
+.dk-pg { font: 700 11px var(--font-mono); color: var(--ink-2); flex: none; min-width: 3.4ch; padding-top: 2px; }
+.dk-cmp-top > .dk-cmp-q, .dk-cmp-top > .dk-hl-q { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.4; }
+.dk-mark { margin-top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.dk-open { padding: 0 14px 12px 16px; cursor: default; }
+.dk-lfoot { color: var(--dk-ink-3); background: var(--chrome); overflow-wrap: anywhere; }
+.dk-flash { animation: flash 1.2s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .dk-add:not(:disabled):hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .dk-cmp:not(.dk-cmp--sel):hover { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dk-tabs button, .dk-dotf { transition: none; }
+  .dk-tabs button:active, .dk-dotf:active { transform: none; }
+  .dk-flash { animation: none; outline: 2px solid var(--accent); }
+}
