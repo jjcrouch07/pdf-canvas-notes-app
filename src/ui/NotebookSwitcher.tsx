@@ -13,6 +13,8 @@ interface Props {
   onPick: (folder: string) => void;
   onNew: () => void;
   onOpenFolder: () => void;
+  notebooksFolder: string | null;
+  onSetNotebooksFolder: () => void;
   onRename: (folder: string, name: string) => void;
   onRemove: (folder: string) => void;
   onReveal: (folder: string) => void;
@@ -24,7 +26,7 @@ const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); re
 type Menu = { kind: "edit" | "row"; folder: string; anchor: Rect };
 
 /** The notebook name at the top of the tree, with a panel listing every notebook and a menu per notebook. */
-export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder, onRename, onRemove, onReveal }: Props) {
+export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder, notebooksFolder, onSetNotebooksFolder, onRename, onRemove, onReveal }: Props) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -116,6 +118,9 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
           <hr className="dk-menu-sep" />
           <button type="button" className="dk-nb-act" onClick={() => { close(); onNew(); }}><Plus size={14} strokeWidth={2.5} />New notebook</button>
           <button type="button" className="dk-nb-act" onClick={() => { close(); onOpenFolder(); }}>Open a notebook folder</button>
+          <button type="button" className="dk-nb-act" onClick={() => { close(); onSetNotebooksFolder(); }} title={notebooksFolder ?? undefined}>
+            {notebooksFolder ? `Notebooks folder: ${notebooksFolder.split("/").filter(Boolean).pop() ?? notebooksFolder}` : "Set notebooks folder…"}
+          </button>
         </div>
       )}
       {menu && find(menu.folder) && (

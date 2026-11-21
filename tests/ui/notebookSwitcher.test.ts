@@ -17,12 +17,12 @@ const recent: RecentNotebook[] = [
   { folder: "/x/Long", name: LONG, books: 1, notes: 0, openedAt: 100 },
 ];
 
-function mount(disabled = false) {
-  const fns = { onPick: vi.fn(), onNew: vi.fn(), onOpenFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() };
+function mount(disabled = false, notebooksFolder: string | null = null) {
+  const fns = { onPick: vi.fn(), onNew: vi.fn(), onOpenFolder: vi.fn(), onSetNotebooksFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() };
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
-  act(() => root.render(h(NotebookSwitcher, { name: "Sample Notebook", recent, currentFolder: "/x/Sample Notebook", disabled, ...fns })));
+  act(() => root.render(h(NotebookSwitcher, { name: "Sample Notebook", recent, currentFolder: "/x/Sample Notebook", disabled, notebooksFolder, ...fns })));
   const q = (sel: string) => document.querySelector<HTMLElement>(sel);
   const byText = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === text);
   const click = (b: Element | null | undefined) => act(() => { (b as HTMLElement).click(); });
@@ -33,6 +33,20 @@ function mount(disabled = false) {
 const setValue = (input: HTMLInputElement, v: string) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, v);
   input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+describe("NotebookSwitcher notebooks folder", () => {
+  it("offers to set the folder when none is saved, and shows its name once saved", () => {
+    const a = mount();
+    a.open();
+    a.click(a.byText("Set notebooks folder…"));
+    expect(a.fns.onSetNotebooksFolder).toHaveBeenCalledTimes(1);
+    a.unmount();
+    const b = mount(false, "/x/My Notebooks");
+    b.open();
+    expect(b.byText("Notebooks folder: My Notebooks")).toBeTruthy();
+    b.unmount();
+  });
 });
 
 describe("NotebookSwitcher", () => {

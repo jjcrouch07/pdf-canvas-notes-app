@@ -26,6 +26,8 @@ interface Props {
   onPickNotebook: (folder: string) => void;
   onNewNotebook: () => void;
   onOpenFolder: () => void;
+  notebooksFolder: string | null;
+  onSetNotebooksFolder: () => void;
   onRenameNotebook: (folder: string, name: string) => void;
   onRemoveNotebook: (folder: string) => void;
   onRevealNotebook: (folder: string) => void;
@@ -174,7 +176,7 @@ export function NotebookTree(p: Props) {
         </button>
       </div>
       <div className="dk-nbblock">
-        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={off} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} onRename={p.onRenameNotebook} onRemove={p.onRemoveNotebook} onReveal={p.onRevealNotebook} />
+        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={off} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} notebooksFolder={p.notebooksFolder} onSetNotebooksFolder={p.onSetNotebooksFolder} onRename={p.onRenameNotebook} onRemove={p.onRemoveNotebook} onReveal={p.onRevealNotebook} />
         <input className="field dk-search" placeholder="Search this notebook" aria-label="Search this notebook" value={q} onChange={(e) => setQ(e.target.value)} disabled={!hasNotebook} />
       </div>
       <div className="dk-body">
