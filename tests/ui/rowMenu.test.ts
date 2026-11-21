@@ -2,6 +2,7 @@ import { createElement as h, act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { RowMenu, type MenuEntry } from "../../src/ui/docks/RowMenu";
+import { placeMenu } from "../../src/ui/docks/placeMenu";
 
 beforeAll(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -80,5 +81,25 @@ describe("RowMenu", () => {
     act(() => { document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
     expect(fns.onClose).toHaveBeenCalledTimes(1);
     unmount();
+  });
+
+  it("places the menu from its untransformed offset size", () => {
+    const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth");
+    const hh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 190 });
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 120 });
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const anchor = { left: 100, right: 126, top: 10, bottom: 36 };
+    act(() => root.render(h(RowMenu, { anchor, items: [{ label: "A", onSelect: () => {} }], label: "m", onClose: () => {} })));
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    const want = placeMenu(anchor, { width: 190, height: 120 }, { width: window.innerWidth, height: window.innerHeight });
+    expect(menu.style.left).toBe(`${want.left}px`);
+    expect(menu.style.top).toBe(`${want.top}px`);
+    act(() => root.unmount());
+    el.remove();
+    if (w) Object.defineProperty(HTMLElement.prototype, "offsetWidth", w); else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetWidth;
+    if (hh) Object.defineProperty(HTMLElement.prototype, "offsetHeight", hh); else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight;
   });
 });

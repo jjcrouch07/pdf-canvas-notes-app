@@ -11,8 +11,9 @@ export function RowMenu({ anchor, items, label, onClose }: { anchor: Rect; items
   const buttons = () => Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)') ?? []);
 
   useLayoutEffect(() => {
-    const r = ref.current!.getBoundingClientRect();
-    setPos(placeMenu(anchor, { width: r.width, height: r.height }, { width: window.innerWidth, height: window.innerHeight }));
+    // offset sizes ignore the mid-animation scale transform that getBoundingClientRect would include
+    const el = ref.current!;
+    setPos(placeMenu(anchor, { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }));
     buttons()[0]?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
