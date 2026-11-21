@@ -1,6 +1,8 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { memo, useEffect, useRef, useState, type RefObject } from "react";
+import { Bookmark, LayoutGrid, List } from "lucide-react";
 import { ContentsPanel, type ContentsPanelProps } from "./ContentsPanel";
+import { BookmarksPanel, type BookmarksPanelProps } from "./BookmarksPanel";
 
 interface Props {
   pdf: PDFDocumentProxy;
@@ -9,15 +11,16 @@ interface Props {
   labelOf: (page: number) => string;
   onGo: (page: number) => void;
   /** Which view the rail shows, and a request to change it. */
-  view: "pages" | "toc";
-  onView: (v: "pages" | "toc") => void;
+  view: "pages" | "toc" | "marks";
+  onView: (v: "pages" | "toc" | "marks") => void;
   contents: ContentsPanelProps;
+  bookmarks: BookmarksPanelProps;
 }
 
 const THUMB_W = 72;
 
-/** The left rail: a Pages / Contents switch over either page thumbnails or the chapter list. Every page gets a fixed-size placeholder; only the ones near the rail's viewport are drawn. */
-export function Thumbnails({ pdf, current, labelOf, onGo, view, onView, contents }: Props) {
+/** The left rail: a Pages / Contents / Marks switch over page thumbnails, the chapter list or the bookmarks. Every page gets a fixed-size placeholder; only the ones near the rail's viewport are drawn. */
+export function Thumbnails({ pdf, current, labelOf, onGo, view, onView, contents, bookmarks }: Props) {
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
     rail.current?.querySelector<HTMLElement>(`[data-thumb="${current}"]`)?.scrollIntoView({ block: "nearest" });
@@ -25,8 +28,9 @@ export function Thumbnails({ pdf, current, labelOf, onGo, view, onView, contents
   return (
     <div className={"rail rail-" + view}>
       <div className="rail-seg" role="group" aria-label="Rail view">
-        <button type="button" className="btn ghost" aria-pressed={view === "pages"} onClick={() => onView("pages")}>Pages</button>
-        <button type="button" className="btn ghost" aria-pressed={view === "toc"} onClick={() => onView("toc")}>Contents</button>
+        <button type="button" className="btn ghost" aria-label="Pages" title="Pages" aria-pressed={view === "pages"} onClick={() => onView("pages")}><LayoutGrid size={14} strokeWidth={2.2} /><span className="lbl">Pages</span></button>
+        <button type="button" className="btn ghost" aria-label="Contents" title="Contents" aria-pressed={view === "toc"} onClick={() => onView("toc")}><List size={14} strokeWidth={2.2} /><span className="lbl">Contents</span></button>
+        <button type="button" className="btn ghost" aria-label="Marks" title="Bookmarks" aria-pressed={view === "marks"} onClick={() => onView("marks")}><Bookmark size={14} strokeWidth={2.2} /><span className="lbl">Marks</span>{bookmarks.marks.length > 0 && <span className="cnt">{bookmarks.marks.length}</span>}</button>
       </div>
       {view === "pages" ? (
         <div className="thumbs" ref={rail} role="list" aria-label="Page thumbnails">
@@ -34,8 +38,10 @@ export function Thumbnails({ pdf, current, labelOf, onGo, view, onView, contents
             <Thumb key={n} pdf={pdf} n={n} label={labelOf(n)} active={n === current} root={rail} onGo={onGo} />
           ))}
         </div>
-      ) : (
+      ) : view === "toc" ? (
         <ContentsPanel {...contents} />
+      ) : (
+        <BookmarksPanel {...bookmarks} />
       )}
     </div>
   );

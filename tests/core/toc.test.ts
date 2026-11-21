@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentsEntries, entryChain, filterEntries, resolveOutline, type OutlineSource, type TocEntry } from "../../src/core/toc";
+import { ancestorIds, contentsEntries, entryChain, filterEntries, parentIds, resolveOutline, visibleEntries, type ContentsEntry, type OutlineSource, type TocEntry } from "../../src/core/toc";
 
 const e = (title: string, page: number | null, level: number, hasChildren = false): TocEntry =>
   ({ title, page, level, hasChildren });
@@ -102,5 +102,23 @@ describe("resolveOutline", () => {
       getPageIndex: async () => 0,
     };
     expect(await resolveOutline(doc)).toEqual([]);
+  });
+});
+
+describe("folding the contents", () => {
+  const ce = (id: string, level: number, page = 1): ContentsEntry => ({ id, title: id, page, level });
+  const list = [ce("a", 0), ce("a1", 1), ce("a1x", 2), ce("a2", 1), ce("b", 0), ce("c", 0), ce("c1", 1)];
+  it("finds the entries that have sub-entries", () => {
+    expect(parentIds(list)).toEqual(["a", "a1", "c"]);
+  });
+  it("lists ancestors nearest first", () => {
+    expect(ancestorIds(list, "a1x")).toEqual(["a1", "a"]);
+    expect(ancestorIds(list, "a")).toEqual([]);
+    expect(ancestorIds(list, "nope")).toEqual([]);
+  });
+  it("hides everything under a folded parent, including deeper levels", () => {
+    expect(visibleEntries(list, new Set(["a"])).map((x) => x.id)).toEqual(["a", "b", "c", "c1"]);
+    expect(visibleEntries(list, new Set(["a1"])).map((x) => x.id)).toEqual(["a", "a1", "a2", "b", "c", "c1"]);
+    expect(visibleEntries(list, new Set()).length).toBe(7);
   });
 });

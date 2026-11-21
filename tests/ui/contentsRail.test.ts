@@ -16,13 +16,14 @@ beforeAll(() => {
 });
 
 const pdf = { numPages: 3, getPage: () => new Promise(() => {}) } as unknown as PDFDocumentProxy;
+const marks = [{ id: "m1", page: 2, title: "Energy diagram" }];
 const entries: ContentsEntry[] = [
   { id: "e1", title: "Cells", page: 1, level: 0 } as ContentsEntry,
   { id: "e2", title: "Energy", page: 2, level: 1 } as ContentsEntry,
 ];
 
-function mount(rail: "off" | "pages" | "toc") {
-  const calls = { rail: [] as string[], goto: [] as string[] };
+function mount(rail: "off" | "pages" | "toc" | "marks") {
+  const calls = { rail: [] as string[], goto: [] as string[], toggle: [] as string[], mark: [] as number[], remove: [] as string[] };
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
@@ -36,6 +37,8 @@ function mount(rail: "off" | "pages" | "toc") {
     onGotoEntry: (e: ContentsEntry) => calls.goto.push(e.id),
     onSetOffset: noop, onAddEntry: noop,
     rail, onRail: (r: string) => calls.rail.push(r),
+    onToggleBookmark: () => calls.toggle.push("t"),
+    bookmarks: { marks, currentPage: 1, labelOf: (n: number) => String(n), chapterOf: () => "Cells", onGoto: (n: number) => calls.mark.push(n), onRemove: (id: string) => calls.remove.push(id), onRename: noop },
   };
   act(() => root.render(h(PdfColumn, props as never)));
   return { el, calls, unmount: () => { act(() => root.unmount()); el.remove(); } };
@@ -84,6 +87,38 @@ describe("Contents in the pages rail", () => {
   it("the strip has no Contents button", () => {
     const { el, unmount } = mount("off");
     expect(btn(el, "Contents")).toBeUndefined();
+    unmount();
+  });
+  it("Marks lists the bookmarks, jumps on click and removes with ×", () => {
+    const { el, calls, unmount } = mount("marks");
+    expect(el.textContent).toContain("Energy diagram");
+    expect(btn(el, "Marks")?.getAttribute("aria-pressed")).toBe("true");
+    act(() => (el.querySelector(".bm-go") as HTMLButtonElement).click());
+    expect(calls.mark).toEqual([2]);
+    act(() => (el.querySelector(".bm-x") as HTMLButtonElement).click());
+    expect(calls.remove).toEqual(["m1"]);
+    unmount();
+  });
+  it("pressing Marks asks for the marks view", () => {
+    const { el, calls, unmount } = mount("toc");
+    act(() => btn(el, "Marks")!.click());
+    expect(calls.rail).toEqual(["marks"]);
+    unmount();
+  });
+  it("the header star and ⌘D toggle a bookmark on the current page", () => {
+    const { el, calls, unmount } = mount("off");
+    act(() => (el.querySelector(".star") as HTMLButtonElement).click());
+    act(() => { el.querySelector("section")!.dispatchEvent(new KeyboardEvent("keydown", { key: "d", metaKey: true, bubbles: true })); });
+    expect(calls.toggle).toEqual(["t", "t"]);
+    unmount();
+  });
+  it("folds a chapter's sub-entries and marks a bookmarked entry", () => {
+    const { el, unmount } = mount("toc");
+    expect(el.textContent).toContain("Energy");
+    expect(el.querySelectorAll('[aria-label="bookmarked"]').length).toBe(1);
+    act(() => (el.querySelector('[aria-label="Collapse Cells"]') as HTMLButtonElement).click());
+    expect(el.textContent).not.toContain("Energy");
+    expect(el.querySelectorAll('[aria-label="bookmarked"]').length).toBe(0);
     unmount();
   });
 });

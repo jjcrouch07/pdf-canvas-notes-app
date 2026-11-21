@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addManualEntry, addNote, applyAutoTitle, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
   applyLiveDocs, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
+  toggleBookmark, removeBookmark, renameBookmark, sortedBookmarks, defaultBookmarkTitle,
   renameNote, duplicateNote, moveNote, deleteNote, renameTextbook, removeTextbook, setHighlightColor, nextHlColor,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
@@ -348,5 +349,35 @@ describe("highlight colour", () => {
     expect(nextHlColor("yellow")).toBe("teal");
     expect(nextHlColor("teal")).toBe("pink");
     expect(nextHlColor("pink")).toBe("yellow");
+  });
+});
+
+describe("bookmarks", () => {
+  const { data, book } = addTextbook(emptyNotebook(), { file: "c.pdf", title: "C" });
+  it("toggles a bookmark on a page, and a second toggle removes it", () => {
+    const on = toggleBookmark(data, book.id, 33, "Water");
+    expect(on.books[0].bookmarks).toMatchObject([{ page: 33, title: "Water" }]);
+    expect(toggleBookmark(on, book.id, 33, "Water").books[0].bookmarks).toEqual([]);
+  });
+  it("falls back to 'Page N' for a blank title", () => {
+    expect(toggleBookmark(data, book.id, 7, "  ").books[0].bookmarks?.[0].title).toBe("Page 7");
+  });
+  it("lists bookmarks in page order and leaves other books alone", () => {
+    const two = addTextbook(data, { file: "d.pdf", title: "D" });
+    let d = toggleBookmark(two.data, book.id, 50, "B");
+    d = toggleBookmark(d, book.id, 5, "A");
+    expect(sortedBookmarks(d.books[0]).map((m) => m.page)).toEqual([5, 50]);
+    expect(d.books[1].bookmarks).toBeUndefined();
+  });
+  it("removes and renames by id, ignoring a blank rename", () => {
+    const d = toggleBookmark(data, book.id, 3, "Old");
+    const id = d.books[0].bookmarks![0].id;
+    expect(renameBookmark(d, book.id, id, " New ").books[0].bookmarks![0].title).toBe("New");
+    expect(renameBookmark(d, book.id, id, "  ")).toBe(d);
+    expect(removeBookmark(d, book.id, id).books[0].bookmarks).toEqual([]);
+  });
+  it("builds a default title from the chapter and printed page", () => {
+    expect(defaultBookmarkTitle("2.2  Water", "31")).toBe("p. 31 · 2.2  Water");
+    expect(defaultBookmarkTitle(undefined, "iv")).toBe("Page iv");
   });
 });

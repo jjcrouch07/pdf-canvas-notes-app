@@ -11,7 +11,7 @@ import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addNote, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, moveNote, pagesInOrder, registerUnlistedTextbooks,
+  addManualEntry, addNote, removeBookmark, renameBookmark, toggleBookmark, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, moveNote, pagesInOrder, registerUnlistedTextbooks,
   nextHlColor, removeTextbook, renameNote, renameTextbook, setBookOffset, setHighlightColor, uniqueFileName,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
@@ -888,6 +888,9 @@ export default function App() {
         onAddEntry={(bookId, title, printed) => update((d) => addManualEntry(d, bookId, { title, page: toFilePage(bookId, printed) }), { notes: true })}
         onSearchChange={(tabId, q) => patchWs((w) => setSearch(w, tabId, q))}
         onRail={(tabId, r) => patchWs((w) => setRail(w, tabId, r))}
+        onToggleBookmark={(bookId, page, title) => update((d) => toggleBookmark(d, bookId, page, title), { notes: true })}
+        onRemoveBookmark={(bookId, id) => update((d) => removeBookmark(d, bookId, id), { notes: true })}
+        onRenameBookmark={(bookId, id, title) => update((d) => renameBookmark(d, bookId, id, title), { notes: true })}
       />
     );
   };

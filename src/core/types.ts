@@ -11,7 +11,14 @@ export interface Highlight { id: string; bookId: string; page: number; text: str
 
 export interface ManualEntry { title: string; page: number }
 
-export interface Textbook { id: string; file: string; title: string; pageOffset: number | null; manualEntries: ManualEntry[] }
+/** A page the reader returns to often. `page` is the 1-based file page. */
+export interface Bookmark { id: string; page: number; title: string }
+
+export interface Textbook {
+  id: string; file: string; title: string; pageOffset: number | null; manualEntries: ManualEntry[];
+  /** Absent in notebooks saved before bookmarks existed; read it as []. */
+  bookmarks?: Bookmark[];
+}
 
 /** Extra keys (future text boxes, ink) must round-trip untouched. */
 export interface NotePage {
