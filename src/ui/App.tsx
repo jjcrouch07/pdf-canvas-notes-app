@@ -17,6 +17,7 @@ import {
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
+import { hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook } from "../core/notebookFolder";
 import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
@@ -79,6 +80,8 @@ export default function App() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
   const [notebooksFolder, setNotebooksFolder] = useState<string | null>(() => { const s = store(); return s ? loadNotebooksFolder(s) : null; });
+  const [scanned, setScanned] = useState<{ folder: string; name: string }[]>([]);
+  const [hidden, setHidden] = useState<string[]>(() => { const s = store(); return s ? loadHidden(s) : []; });
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
   // Saved widths are range-checked but not fitted to this window: the CSS shrinks the panes when the window is narrow, so the saved preference survives a small window.
   const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
@@ -89,6 +92,7 @@ export default function App() {
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [renameRequest, setRenameRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
+  const notebooks = useMemo(() => listNotebooks(recent, scanned, notebooksFolder, hidden), [recent, scanned, notebooksFolder, hidden]);
   const [pendingDelete, setPendingDelete] = useState<{ kind: "highlight" | "note" | "book" | "notebook"; id: string } | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string }>(null);
 
@@ -417,9 +421,23 @@ export default function App() {
     }
     if (s) {
       touchRecent(s, { folder, name, books: notebook.books.length, notes: Object.keys(notebook.pages).length });
+      unhideNotebook(s, folder);
+      setHidden(loadHidden(s));
       setRecent(loadRecent(s));
     }
   };
+
+  // Look for notebooks in the saved folder at start, when it changes, and whenever the window comes back to the front
+  // (so a notebook added in Finder shows up without restarting).
+  useEffect(() => {
+    if (!notebooksFolder) { setScanned([]); return; }
+    let live = true;
+    const scan = () => void scanNotebooks({ readDir: async (p) => (await readDir(p)).map((e) => ({ name: e.name, isDirectory: e.isDirectory })), exists }, notebooksFolder)
+      .then((found) => { if (live) setScanned(found); });
+    scan();
+    window.addEventListener("focus", scan);
+    return () => { live = false; window.removeEventListener("focus", scan); };
+  }, [notebooksFolder]);
 
   const pickFolder = (title: string, defaultPath?: string) => open({ directory: true, recursive: true, title, ...(defaultPath ? { defaultPath } : {}) });
 
@@ -711,6 +729,8 @@ export default function App() {
     const s = store();
     if (!folder || !s) return;
     forgetNotebook(s, folder);
+    hideNotebook(s, folder); // otherwise the folder scan would bring it straight back
+    setHidden(loadHidden(s));
     setRecent(loadRecent(s));
   };
 
@@ -907,7 +927,7 @@ export default function App() {
         pin={pin}
         data={data}
         notebookName={shownName}
-        recent={recent}
+        recent={notebooks}
         currentFolder={session?.folder ?? null}
         openBookIds={openBookIds}
         openPageIds={openPageIds}
@@ -1002,7 +1022,7 @@ export default function App() {
       {pendingDelete?.kind === "notebook" && (
         <Modal
           title="Remove this notebook from the list?"
-          body={`"${(() => { const r = recent.find((x) => x.folder === pendingDelete.id); return r ? displayName(r) : folderName(pendingDelete.id); })()}" stays on your disk. Only the shortcut here is removed.`}
+          body={`"${(() => { const r = notebooks.find((x) => x.folder === pendingDelete.id); return r ? displayName(r) : folderName(pendingDelete.id); })()}" stays on your disk. Only the shortcut here is removed.`}
           confirmLabel="Remove from list"
           danger
           busy={!!busy}

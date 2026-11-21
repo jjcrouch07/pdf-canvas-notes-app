@@ -1,11 +1,11 @@
 /**
- * Remembered notebooks and what was open in each, kept in localStorage (the app never scans the disk).
+ * Remembered notebooks and what was open in each, kept in localStorage (the only scan is the one-level look inside the notebooks folder, in notebookFolder.ts).
  * Storage is passed in, so this stays free of the DOM and can be tested with a Map.
  */
 
 export interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; openedAt: number }
+export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; openedAt: number; /** Set only on list entries found in the notebooks folder that were never opened here (no counts yet); never stored. */ fresh?: boolean }
 export interface OpenState { bookId: string | null; pageIds: string[]; activePageId: string | null }
 
 const RECENT = "pdfnotes.recent";

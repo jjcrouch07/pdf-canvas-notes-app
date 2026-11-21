@@ -14,3 +14,6 @@
 **Approaches.** (1) Setting plus switcher item: chosen. (2) Reuse the last-picked parent automatically: rejected, hidden and can't be changed. (3) Settings screen: rejected, none exists and it is far bigger.
 
 **Builder calls (mine).** Access after restart relies on the existing `tauri-plugin-persisted-scope`. Stored path only, no PII beyond a local path. No deploy; `main` only on "go live".
+
+## Addendum: list follows the folder
+With a notebooks folder set, the switcher lists only the notebooks inside it (subfolders with `textbooks/` or `notes.json`, one level, rescanned at start, on folder change and on window focus). Notebooks outside it are hidden, not forgotten. "Remove from list" hides a notebook (`pdfnotes.hiddenNotebooks`); opening or creating it on purpose unhides it. Never-opened notebooks show "Not opened yet" and cannot be renamed until opened once (my call: rename is stored with the recents). No folder set: list behaves as before. Nothing on disk is ever deleted.
