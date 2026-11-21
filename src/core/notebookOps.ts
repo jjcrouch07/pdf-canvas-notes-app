@@ -2,7 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { newId } from "./highlight";
 import { noteTree } from "./noteTree";
 import { unlinkHighlight } from "./quotes";
-import type { ManualEntry, NotebookData, NotePage, Textbook } from "./types";
+import type { HlColor, ManualEntry, NotebookData, NotePage, Textbook } from "./types";
 
 /** Pure edits on NotebookData. Every function returns a new object and leaves its input alone. */
 
@@ -28,7 +28,7 @@ export function addTextbook(data: NotebookData, input: { file: string; title: st
     pageOffset: null,
     manualEntries: [],
   };
-  return { data: { ...data, books: [...data.books, book] }, book };
+  return { data: { ...data, books: [...data.books, book], removedFiles: data.removedFiles.filter((f) => f !== book.file) }, book };
 }
 
 /**
@@ -36,7 +36,7 @@ export function addTextbook(data: NotebookData, input: { file: string; title: st
  * one the notebook doesn't know yet (by file name) so opening the notebook can pick them up.
  */
 export function registerUnlistedTextbooks(data: NotebookData, filesInTextbooksFolder: string[]): { data: NotebookData; added: Textbook[] } {
-  const known = new Set(data.books.map((b) => b.file));
+  const known = new Set([...data.books.map((b) => b.file), ...data.removedFiles]);
   const added: Textbook[] = [];
   for (const file of [...filesInTextbooksFolder].sort((a, b) => a.localeCompare(b))) {
     if (!/\.pdf$/i.test(file) || file.startsWith(".") || known.has(file)) continue;
@@ -122,3 +122,99 @@ export const setBookOffset = (data: NotebookData, bookId: string, offset: number
 
 export const addManualEntry = (data: NotebookData, bookId: string, entry: ManualEntry): NotebookData =>
   mapBook(data, bookId, (b) => ({ ...b, manualEntries: [...b.manualEntries, entry] }));
+
+/** Renames a note. A blank title is ignored; a renamed note stops following its first line. */
+export function renameNote(data: NotebookData, id: string, title: string): NotebookData {
+  const page = data.pages[id];
+  const t = title.trim();
+  if (!page || !t) return data;
+  return { ...data, pages: { ...data.pages, [id]: { ...page, title: t, autoTitle: false } } };
+}
+
+/** Ids of a note and its sub-notes, in `order`. */
+const groupIds = (data: NotebookData, id: string): string[] =>
+  data.order.filter((x) => x === id || data.pages[x]?.parentId === id);
+
+/**
+ * Copies a note and its sub-notes (fresh ids, deep-copied docs). The top copy is titled "<title> copy"
+ * and sits right after the original group; a copied sub-note sits right after its original.
+ * `ids[0]` is the copy of `id`.
+ */
+export function duplicateNote(data: NotebookData, id: string, now = Date.now()): { data: NotebookData; ids: string[] } {
+  const src = data.pages[id];
+  if (!src) return { data, ids: [] };
+  const members = src.parentId ? [id] : groupIds(data, id);
+  const copyId = new Map(members.map((m) => [m, newId()]));
+  const pages = { ...data.pages };
+  for (const m of members) {
+    const p = data.pages[m];
+    pages[copyId.get(m)!] = {
+      ...p,
+      id: copyId.get(m)!,
+      title: m === id ? `${p.title} copy` : p.title,
+      created: now,
+      doc: structuredClone(p.doc),
+      ...(!src.parentId && p.parentId ? { parentId: copyId.get(p.parentId)! } : {}),
+    };
+  }
+  const ids = members.map((m) => copyId.get(m)!);
+  const last = Math.max(...members.map((m) => data.order.indexOf(m)));
+  return { data: { ...data, pages, order: [...data.order.slice(0, last + 1), ...ids, ...data.order.slice(last + 1)] }, ids };
+}
+
+/**
+ * Moves a note under a top-level note (after its last child) or to the top level (end of the list).
+ * Unchanged for: unknown ids, itself, its own sub-note, a target that is itself a sub-note, or a note
+ * with sub-notes going under another note.
+ */
+export function moveNote(data: NotebookData, id: string, newParentId: string | null): NotebookData {
+  const page = data.pages[id];
+  if (!page) return data;
+  if (newParentId === null) {
+    if (!page.parentId) return data;
+    const { parentId: _drop, ...rest } = page;
+    void _drop;
+    return { ...data, pages: { ...data.pages, [id]: rest as NotePage }, order: [...data.order.filter((x) => x !== id), id] };
+  }
+  const parent = data.pages[newParentId];
+  if (!parent || newParentId === id || parent.parentId || page.parentId === newParentId) return data;
+  if (data.order.some((x) => data.pages[x]?.parentId === id)) return data;
+  const rest = data.order.filter((x) => x !== id);
+  let at = rest.indexOf(newParentId);
+  rest.forEach((x, i) => { if (data.pages[x]?.parentId === newParentId) at = i; });
+  rest.splice(at + 1, 0, id);
+  return { ...data, order: rest, pages: { ...data.pages, [id]: { ...page, parentId: newParentId } } };
+}
+
+/** Removes a note and its sub-notes. Highlights are left alone. */
+export function deleteNote(data: NotebookData, id: string): { data: NotebookData; removed: string[] } {
+  if (!data.pages[id]) return { data, removed: [] };
+  const removed = data.pages[id].parentId ? [id] : groupIds(data, id);
+  const gone = new Set(removed);
+  return {
+    data: { ...data, order: data.order.filter((x) => !gone.has(x)), pages: Object.fromEntries(Object.entries(data.pages).filter(([k]) => !gone.has(k))) },
+    removed,
+  };
+}
+
+/** Display name only; the file name is untouched. A blank title is ignored. */
+export function renameTextbook(data: NotebookData, id: string, title: string): NotebookData {
+  const t = title.trim();
+  return t ? mapBook(data, id, (b) => ({ ...b, title: t })) : data;
+}
+
+/** Drops a book and its highlights (quotes keep their text, lose the link) and remembers its file so a rescan skips it. */
+export function removeTextbook(data: NotebookData, id: string): NotebookData {
+  const book = data.books.find((b) => b.id === id);
+  if (!book) return data;
+  let next = data.highlights.filter((h) => h.bookId === id).reduce((d, h) => deleteHighlight(d, h.id), data);
+  next = { ...next, books: next.books.filter((b) => b.id !== id) };
+  return next.removedFiles.includes(book.file) ? next : { ...next, removedFiles: [...next.removedFiles, book.file] };
+}
+
+export function setHighlightColor(data: NotebookData, id: string, color: HlColor): NotebookData {
+  return { ...data, highlights: data.highlights.map((h) => (h.id === id ? { ...h, color } : h)) };
+}
+
+const HL_CYCLE: HlColor[] = ["yellow", "teal", "pink"];
+export const nextHlColor = (c: HlColor): HlColor => HL_CYCLE[(HL_CYCLE.indexOf(c) + 1) % HL_CYCLE.length];

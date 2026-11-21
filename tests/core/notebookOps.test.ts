@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addManualEntry, addNote, applyAutoTitle, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
   applyLiveDocs, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
+  renameNote, duplicateNote, moveNote, deleteNote, renameTextbook, removeTextbook, setHighlightColor, nextHlColor,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
 import type { Highlight, NotebookData } from "../../src/core/types";
@@ -185,5 +186,160 @@ describe("applyLiveDocs", () => {
     const before = JSON.stringify(data);
     applyLiveDocs(data, new Map([[a, text("Changed")]]));
     expect(JSON.stringify(data)).toBe(before);
+  });
+});
+
+const mkPage = (id: string, parentId?: string, d: JSONContent = doc({ type: "paragraph" })) =>
+  ({ id, title: id, created: 1, doc: d, ...(parentId ? { parentId } : {}) });
+/** Order: A, A1, A2, B, C. */
+const tree = (): NotebookData => ({
+  ...emptyNotebook(),
+  order: ["A", "A1", "A2", "B", "C"],
+  pages: { A: mkPage("A"), A1: mkPage("A1", "A", doc(quote("h1"))), A2: mkPage("A2", "A"), B: mkPage("B"), C: mkPage("C") },
+  highlights: [hl("h1")],
+});
+
+describe("renameNote", () => {
+  it("trims, turns off auto-title, and ignores a blank title", () => {
+    const d = tree();
+    const r = renameNote(d, "B", "  New  ");
+    expect(r.pages.B).toMatchObject({ title: "New", autoTitle: false });
+    expect(renameNote(d, "B", "   ")).toBe(d);
+    expect(d.pages.B.title).toBe("B");
+  });
+});
+
+describe("duplicateNote", () => {
+  it("copies a parent and its children after the group with fresh ids and deep-copied docs", () => {
+    const d = tree();
+    const { data, ids } = duplicateNote(d, "A");
+    expect(ids).toHaveLength(3);
+    expect(data.order.slice(0, 3)).toEqual(["A", "A1", "A2"]);
+    expect(data.order.slice(3, 6)).toEqual(ids);
+    expect(data.order.slice(6)).toEqual(["B", "C"]);
+    expect(new Set(data.order).size).toBe(8);
+    expect(data.pages[ids[0]].title).toBe("A copy");
+    expect(data.pages[ids[0]].parentId).toBeUndefined();
+    expect(data.pages[ids[1]]).toMatchObject({ title: "A1", parentId: ids[0] });
+    expect(data.pages[ids[2]]).toMatchObject({ title: "A2", parentId: ids[0] });
+    expect(data.pages[ids[1]].doc.content?.[0].attrs?.highlightId).toBe("h1");
+    (data.pages[ids[1]].doc.content as JSONContent[]).push({ type: "paragraph" });
+    expect(d.pages.A1.doc.content).toHaveLength(1);
+  });
+  it("puts a copy of a sub-note right after it under the same parent", () => {
+    const { data, ids } = duplicateNote(tree(), "A1");
+    expect(ids).toHaveLength(1);
+    expect(data.order).toEqual(["A", "A1", ids[0], "A2", "B", "C"]);
+    expect(data.pages[ids[0]]).toMatchObject({ title: "A1 copy", parentId: "A" });
+  });
+  it("returns no ids for an unknown note", () => {
+    const d = tree();
+    expect(duplicateNote(d, "zzz")).toEqual({ data: d, ids: [] });
+  });
+});
+
+describe("moveNote", () => {
+  it("moves a top-level note under another, after its last child", () => {
+    const r = moveNote(tree(), "B", "A");
+    expect(r.order).toEqual(["A", "A1", "A2", "B", "C"]);
+    expect(r.pages.B.parentId).toBe("A");
+    const r2 = moveNote(tree(), "C", "A");
+    expect(r2.order).toEqual(["A", "A1", "A2", "C", "B"]);
+    expect(r2.pages.C.parentId).toBe("A");
+  });
+  it("moves a sub-note to the top level, at the end", () => {
+    const r = moveNote(tree(), "A1", null);
+    expect(r.order).toEqual(["A", "A2", "B", "C", "A1"]);
+    expect(r.pages.A1.parentId).toBeUndefined();
+    expect("parentId" in r.pages.A1).toBe(false);
+  });
+  it("moves a sub-note to another parent", () => {
+    const r = moveNote(tree(), "A1", "B");
+    expect(r.order).toEqual(["A", "A2", "B", "A1", "C"]);
+    expect(r.pages.A1.parentId).toBe("B");
+  });
+  it("refuses: self, own child, a child as target, a parent with children going under a note", () => {
+    const d = tree();
+    expect(moveNote(d, "A", "A")).toBe(d);
+    expect(moveNote(d, "A", "A1")).toBe(d);
+    expect(moveNote(d, "B", "A1")).toBe(d);
+    expect(moveNote(d, "A", "B")).toBe(d);
+    expect(moveNote(d, "zzz", null)).toBe(d);
+  });
+});
+
+describe("deleteNote", () => {
+  it("removes a parent with its children and reports their ids", () => {
+    const d = tree();
+    const { data, removed } = deleteNote(d, "A");
+    expect(removed).toEqual(["A", "A1", "A2"]);
+    expect(data.order).toEqual(["B", "C"]);
+    expect(Object.keys(data.pages).sort()).toEqual(["B", "C"]);
+    expect(data.highlights).toBe(d.highlights);
+  });
+  it("removes a sub-note and leaves its parent", () => {
+    const { data, removed } = deleteNote(tree(), "A1");
+    expect(removed).toEqual(["A1"]);
+    expect(data.order).toEqual(["A", "A2", "B", "C"]);
+    expect(data.pages.A).toBeDefined();
+  });
+});
+
+describe("textbook edits", () => {
+  const withBooks = (): NotebookData => {
+    const d = tree();
+    return {
+      ...d,
+      books: [
+        { id: "b1", file: "a.pdf", title: "A", pageOffset: null, manualEntries: [] },
+        { id: "b2", file: "a.pdf", title: "A dup", pageOffset: null, manualEntries: [] },
+        { id: "b3", file: "c.pdf", title: "C", pageOffset: null, manualEntries: [] },
+      ],
+      highlights: [hl("h1"), { ...hl("h2"), bookId: "b3" }],
+    };
+  };
+  it("renameTextbook trims, ignores blank, keeps the file", () => {
+    const d = withBooks();
+    const r = renameTextbook(d, "b3", "  New ");
+    expect(r.books[2]).toMatchObject({ title: "New", file: "c.pdf" });
+    expect(renameTextbook(d, "b3", " ")).toBe(d);
+  });
+  it("removeTextbook drops the book and its highlights, keeps quote text, records the file once", () => {
+    const d = withBooks();
+    const r = removeTextbook(d, "b1");
+    expect(r.books.map((b) => b.id)).toEqual(["b2", "b3"]);
+    expect(r.highlights.map((h) => h.id)).toEqual(["h2"]);
+    const q = r.pages.A1.doc.content?.[0].attrs;
+    expect(q?.text).toBe("kept");
+    expect(q?.highlightId).toBeFalsy();
+    expect(r.removedFiles).toEqual(["a.pdf"]);
+    expect(removeTextbook(r, "b2").removedFiles).toEqual(["a.pdf"]);
+  });
+  it("removeTextbook ignores an unknown id", () => {
+    const d = withBooks();
+    expect(removeTextbook(d, "zzz")).toBe(d);
+  });
+  it("registerUnlistedTextbooks skips removed files", () => {
+    const d = { ...emptyNotebook(), removedFiles: ["a.pdf"] };
+    const r = registerUnlistedTextbooks(d, ["a.pdf", "b.pdf"]);
+    expect(r.added.map((b) => b.file)).toEqual(["b.pdf"]);
+  });
+  it("addTextbook clears its file from removedFiles", () => {
+    const d = { ...emptyNotebook(), removedFiles: ["a.pdf", "x.pdf"] };
+    expect(addTextbook(d, { file: "a.pdf", title: "A" }).data.removedFiles).toEqual(["x.pdf"]);
+  });
+});
+
+describe("highlight colour", () => {
+  it("setHighlightColor changes only that highlight", () => {
+    const d = { ...emptyNotebook(), highlights: [hl("h1"), hl("h2")] };
+    const r = setHighlightColor(d, "h2", "pink");
+    expect(r.highlights[0]).toBe(d.highlights[0]);
+    expect(r.highlights[1].color).toBe("pink");
+  });
+  it("nextHlColor cycles yellow, teal, pink", () => {
+    expect(nextHlColor("yellow")).toBe("teal");
+    expect(nextHlColor("teal")).toBe("pink");
+    expect(nextHlColor("pink")).toBe("yellow");
   });
 });
