@@ -115,3 +115,33 @@ export function filterEntries(entries: ContentsEntry[], query: string): Contents
   const rest = entries.filter((x) => !x.title.toLowerCase().startsWith(q) && x.title.toLowerCase().includes(q));
   return [...starts, ...rest];
 }
+
+/** Ids of the entries that have sub-entries (the next entry sits deeper). */
+export function parentIds(entries: ContentsEntry[]): string[] {
+  return entries.filter((e, i) => i + 1 < entries.length && entries[i + 1].level > e.level).map((e) => e.id);
+}
+
+/** Ids of an entry's ancestors, nearest first. [] for a top-level or unknown entry. */
+export function ancestorIds(entries: ContentsEntry[], id: string): string[] {
+  const at = entries.findIndex((e) => e.id === id);
+  if (at === -1) return [];
+  const out: string[] = [];
+  let level = entries[at].level;
+  for (let i = at - 1; i >= 0 && level > 0; i--) {
+    if (entries[i].level < level) { out.push(entries[i].id); level = entries[i].level; }
+  }
+  return out;
+}
+
+/** The entries to list when `folded` parents hide their sub-entries. */
+export function visibleEntries(entries: ContentsEntry[], folded: ReadonlySet<string>): ContentsEntry[] {
+  const out: ContentsEntry[] = [];
+  let hideBelow = Infinity;
+  for (const e of entries) {
+    if (e.level > hideBelow) continue;
+    hideBelow = Infinity;
+    out.push(e);
+    if (folded.has(e.id)) hideBelow = e.level;
+  }
+  return out;
+}

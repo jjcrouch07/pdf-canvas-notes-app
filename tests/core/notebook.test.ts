@@ -20,7 +20,7 @@ function memFs(initial: Record<string, string> = {}, opts: { failRename?: boolea
 
 const hl: Highlight = { id: "h1", bookId: "b1", page: 3, text: "cristae", created: 1, rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.02 }] };
 const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }] };
-const book: Textbook = { id: "b1", file: "cell.pdf", title: "Cell Signalling", pageOffset: 12, manualEntries: [{ title: "Intro", page: 1 }] };
+const book: Textbook = { id: "b1", file: "cell.pdf", title: "Cell Signalling", pageOffset: 12, manualEntries: [{ title: "Intro", page: 1 }], bookmarks: [] };
 const page = (id: string, extra: Record<string, unknown> = {}): NotePage => ({ id, title: "Page " + id, created: 5, doc, ...extra });
 
 function sample(): NotebookData {
@@ -205,6 +205,20 @@ describe("loading files with missing fields", () => {
     const { data, warnings } = await loadNotebook(fs);
     expect(data.books[0].manualEntries).toEqual([]);
     expect(warnings).toEqual([]);
+  });
+  it("keeps valid bookmarks, drops malformed ones, and defaults to none", async () => {
+    const { fs } = memFs({
+      "notes.json": file({
+        books: [
+          { id: "b1", file: "c.pdf", title: "C", pageOffset: null, bookmarks: [{ id: "m1", page: 3, title: "T" }, { id: 5 }, "x"] },
+          { id: "b2", file: "d.pdf", title: "D", pageOffset: null },
+        ],
+        pages: {},
+      }),
+    });
+    const { data } = await loadNotebook(fs);
+    expect(data.books[0].bookmarks).toEqual([{ id: "m1", page: 3, title: "T" }]);
+    expect(data.books[1].bookmarks).toEqual([]);
   });
   it("gives a page with no document an empty one and says so", async () => {
     const { fs } = memFs({ "notes.json": file({ books: [], order: ["p1"], pages: { p1: { id: "p1", title: "T", created: 1 } } }) });

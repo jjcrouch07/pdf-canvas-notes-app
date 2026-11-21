@@ -67,7 +67,7 @@ function parseTab(raw: unknown): Tab | null {
       bookId: raw.bookId,
       page: page === null ? 1 : Math.max(1, Math.floor(page)),
       zoom: bookZoom(raw.zoom),
-      rail: raw.rail === "pages" || raw.rail === "toc" ? raw.rail : "off",
+      rail: raw.rail === "pages" || raw.rail === "toc" || raw.rail === "marks" ? raw.rail : "off",
       copy: copy === null ? 1 : Math.max(1, Math.floor(copy)),
       search: typeof raw.search === "string" ? raw.search : "",
     };

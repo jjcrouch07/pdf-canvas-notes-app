@@ -19,9 +19,14 @@
 .pdf-main .pdf-scroll { min-width: 0; }
 .rail { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--chrome); border-right: 1px solid var(--line); }
 .rail-pages { width: 104px; }
-.rail-toc { width: 260px; }
+.rail-toc, .rail-marks { width: 260px; }
 .rail-seg { flex: none; display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--line-soft); }
 .rail-seg .btn { flex: 1; min-width: 0; height: 30px; padding: 0 6px; font-size: 12px; justify-content: center; }
+.rail-seg .btn { gap: 5px; }
+.rail-seg .cnt { font: 10px var(--font-mono); background: var(--line-soft); color: var(--ink-2); border-radius: 8px; padding: 0 5px; }
+.rail-pages .rail-seg .lbl, .rail-pages .rail-seg .cnt { display: none; }
+.btn.star[aria-pressed="true"] { background: var(--note-tint); border-color: var(--note-line); color: var(--hl-ink); }
+.btn.star[aria-pressed="true"] svg { fill: currentColor; }
 .rail-seg .btn[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-ink); font-weight: 700; }
 .thumbs { flex: 1; min-height: 0; overflow: auto; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .contents-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); overflow: auto; }

@@ -95,6 +95,9 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
       data.books = (books as Partial<Textbook>[]).filter(isObject).map((b) => ({
         ...b,
         manualEntries: Array.isArray(b.manualEntries) ? b.manualEntries : [],
+        bookmarks: Array.isArray(b.bookmarks)
+          ? b.bookmarks.filter((m) => isObject(m) && typeof m.id === "string" && typeof m.page === "number" && typeof m.title === "string")
+          : [],
         pageOffset: typeof b.pageOffset === "number" ? b.pageOffset : null,
       })) as Textbook[];
       const removed = notes.value.removedFiles;

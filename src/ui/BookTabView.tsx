@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import type { HlColor, Highlight, Textbook } from "../core/types";
 import { contentsEntries, entryChain, type TocEntry } from "../core/toc";
+import { defaultBookmarkTitle, sortedBookmarks } from "../core/notebookOps";
 import { taggedEntryIds } from "../core/tags";
 import { pageLabel } from "../core/pageNumbers";
 import type { BookTab } from "../workspace/model";
@@ -38,6 +39,10 @@ export interface BookTabViewProps {
   onAddEntry: (bookId: string, title: string, printedPage: number) => void;
   /** The tab's search text changed (kept in the model so a rebuilt tab restores it). */
   onSearchChange: (tabId: string, query: string) => void;
+  /** Bookmark a file page of the book, or remove its bookmark when it has one. */
+  onToggleBookmark: (bookId: string, page: number, title: string) => void;
+  onRemoveBookmark: (bookId: string, id: string) => void;
+  onRenameBookmark: (bookId: string, id: string, title: string) => void;
   /** The rail view of the tab changed (stored on the tab). */
   onRail: (tabId: string, rail: BookTab["rail"]) => void;
 }
@@ -82,6 +87,9 @@ export function BookTabView(p: BookTabViewProps) {
     (page: number) => pageLabel(page, { labels: runtime.labels, offset: book.pageOffset ?? null }),
     [runtime.labels, book.pageOffset],
   );
+
+  const marks = useMemo(() => sortedBookmarks(book), [book]);
+  const chapterOf = useCallback((page: number) => entryChain(entries, page)[0]?.title ?? "", [entries]);
 
   const pageRef = useRef(tab.page);
   pageRef.current = tab.page;
@@ -137,6 +145,13 @@ export function BookTabView(p: BookTabViewProps) {
       onSearchChange={onSearchChange}
       rail={tab.rail}
       onRail={onRail}
+      onToggleBookmark={() => p.onToggleBookmark(book.id, pageRef.current, defaultBookmarkTitle(chapterOf(pageRef.current), labelOf(pageRef.current)))}
+      bookmarks={{
+        marks, currentPage: tab.page, labelOf, chapterOf,
+        onGoto: (pg) => handle.current?.toPage(pg),
+        onRemove: (id) => p.onRemoveBookmark(book.id, id),
+        onRename: (id, t) => p.onRenameBookmark(book.id, id, t),
+      }}
     />
   );
 }

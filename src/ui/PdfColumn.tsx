@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, Search } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, Search } from "lucide-react";
 import { useRef, useState, type RefObject } from "react";
 import type { ContentsEntry } from "../core/toc";
 import { HL_COLORS, colorVar } from "../core/highlight";
@@ -9,6 +9,7 @@ import { FindBar } from "./FindBar";
 import type { SearchHit } from "../core/pdfSearch";
 import { PageBox } from "./PageBox";
 import { Thumbnails } from "./Thumbnails";
+import type { BookmarksPanelProps } from "./BookmarksPanel";
 import { PdfPane, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
 
 interface Props {
@@ -51,9 +52,13 @@ interface Props {
   initialSearch?: string;
   /** The find bar's text whenever it changes ("" when the find bar closes). */
   onSearchChange?: (query: string) => void;
-  /** The left rail: off, page thumbnails, or Contents. */
-  rail: "off" | "pages" | "toc";
-  onRail: (r: "off" | "pages" | "toc") => void;
+  /** The left rail: off, page thumbnails, Contents, or bookmarks. */
+  rail: "off" | "pages" | "toc" | "marks";
+  onRail: (r: "off" | "pages" | "toc" | "marks") => void;
+  /** The bookmarks list for the Marks view. */
+  bookmarks: BookmarksPanelProps;
+  /** Bookmark the current page, or remove its bookmark. */
+  onToggleBookmark: () => void;
 }
 
 
@@ -65,14 +70,22 @@ export function PdfColumn(p: Props) {
   const [search, setSearch] = useState<{ query: string; active: SearchHit | null } | undefined>(undefined);
   const closeFind = () => { setFinding(false); setSearch(undefined); p.onSearchChange?.(""); };
   /** The view the toggle returns to after hiding the rail. */
-  const lastView = useRef<"pages" | "toc">(p.rail === "toc" ? "toc" : "pages");
+  const lastView = useRef<"pages" | "toc" | "marks">(p.rail === "off" ? "pages" : p.rail);
   if (p.rail !== "off") lastView.current = p.rail;
   const toggleRail = () => p.onRail(p.rail === "off" ? lastView.current : "off");
+  const bookmarked = p.bookmarks.marks.some((m) => m.page === p.currentPage);
   return (
-    <section className="col pdf-col" aria-label="Textbook">
+    <section
+      className="col pdf-col" aria-label="Textbook" tabIndex={-1}
+      onKeyDownCapture={(e) => {
+        if (e.nativeEvent.isComposing || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "d") { e.preventDefault(); p.onToggleBookmark(); }
+      }}
+    >
       <div className="strip">
         <span className="fname">{p.fileName}</span>
         <span className="spacer" />
+        <button className="btn ghost icon star" aria-pressed={bookmarked} aria-label={bookmarked ? "Remove bookmark from this page" : "Bookmark this page"} title={(bookmarked ? "Remove bookmark" : "Bookmark this page") + " (⌘D)"} onClick={p.onToggleBookmark}><Bookmark size={16} strokeWidth={2.2} /></button>
         <button className="btn ghost icon" aria-pressed={finding} aria-label="Search the textbook" title="Search the textbook" onClick={() => (finding ? closeFind() : setFinding(true))}><Search size={16} strokeWidth={2.2} /></button>
       </div>
       <div className="toolbar" role="toolbar" aria-label="PDF navigation">
@@ -105,7 +118,9 @@ export function PdfColumn(p: Props) {
           <Thumbnails
             pdf={p.pdf} current={p.currentPage} labelOf={p.labelOf} onGo={p.onGoto}
             view={p.rail} onView={p.onRail}
+            bookmarks={p.bookmarks}
             contents={{
+              bookmarkedPages: new Set(p.bookmarks.marks.map((m) => m.page)),
               entries: p.entries, currentEntryId: p.currentEntryId, taggedIds: p.taggedIds, flashId: p.flashEntryId,
               labelOf: p.labelOf, currentPage: p.currentPage, offset: p.offset, hasLabels: p.hasLabels,
               onGoto: p.onGotoEntry, onSetOffset: p.onSetOffset, onAddEntry: p.onAddEntry,

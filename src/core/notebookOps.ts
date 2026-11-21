@@ -2,7 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { newId } from "./highlight";
 import { noteTree } from "./noteTree";
 import { unlinkHighlight } from "./quotes";
-import type { HlColor, ManualEntry, NotebookData, NotePage, Textbook } from "./types";
+import type { Bookmark, HlColor, ManualEntry, NotebookData, NotePage, Textbook } from "./types";
 
 /** Pure edits on NotebookData. Every function returns a new object and leaves its input alone. */
 
@@ -122,6 +122,32 @@ export const setBookOffset = (data: NotebookData, bookId: string, offset: number
 
 export const addManualEntry = (data: NotebookData, bookId: string, entry: ManualEntry): NotebookData =>
   mapBook(data, bookId, (b) => ({ ...b, manualEntries: [...b.manualEntries, entry] }));
+
+/** A book's bookmarks in page order. */
+export const sortedBookmarks = (book: Textbook): Bookmark[] => [...(book.bookmarks ?? [])].sort((a, b) => a.page - b.page);
+
+/** Bookmarks the page when it has none, otherwise removes the bookmark on it. A blank title falls back to "Page N". */
+export function toggleBookmark(data: NotebookData, bookId: string, page: number, title: string): NotebookData {
+  return mapBook(data, bookId, (b) => {
+    const marks = b.bookmarks ?? [];
+    if (marks.some((m) => m.page === page)) return { ...b, bookmarks: marks.filter((m) => m.page !== page) };
+    return { ...b, bookmarks: [...marks, { id: newId(), page, title: title.trim() || `Page ${page}` }] };
+  });
+}
+
+export const removeBookmark = (data: NotebookData, bookId: string, id: string): NotebookData =>
+  mapBook(data, bookId, (b) => ({ ...b, bookmarks: (b.bookmarks ?? []).filter((m) => m.id !== id) }));
+
+/** A blank title is ignored. */
+export function renameBookmark(data: NotebookData, bookId: string, id: string, title: string): NotebookData {
+  const t = title.trim();
+  if (!t) return data;
+  return mapBook(data, bookId, (b) => ({ ...b, bookmarks: (b.bookmarks ?? []).map((m) => (m.id === id ? { ...m, title: t } : m)) }));
+}
+
+/** "Water" when the page sits under a chapter, otherwise "Page 33" using the printed label. */
+export const defaultBookmarkTitle = (chapterTitle: string | undefined, label: string): string =>
+  chapterTitle?.trim() ? `${label ? `p. ${label} · ` : ""}${chapterTitle.trim()}` : `Page ${label}`;
 
 /** Renames a note. A blank title is ignored; a renamed note stops following its first line. */
 export function renameNote(data: NotebookData, id: string, title: string): NotebookData {

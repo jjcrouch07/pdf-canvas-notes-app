@@ -14,7 +14,7 @@ export interface BookTab {
   bookId: string;
   page: number;
   zoom: number;
-  rail: "off" | "pages" | "toc";
+  rail: "off" | "pages" | "toc" | "marks";
   copy: number;
   /** The tab's search text, kept so a background tab rebuilt from model state restores it. */
   search: string;
