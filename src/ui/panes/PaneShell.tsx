@@ -272,7 +272,7 @@ export function PaneShell(p: PaneShellProps) {
             <span className="rail-label">{label}</span>
           </div>
         </div>
-        <div className={`pane-card bar-panel bar-panel-${side}`} ref={reg("panel")} style={{ width: init.width }} onClick={(e) => { if ((e.target as HTMLElement).closest(".row") && isFloating(side)) closeFloat(side); }}>
+        <div className={`pane-card bar-panel bar-panel-${side}`} ref={reg("panel")} style={{ width: init.width }} onClick={(e) => { if ((e.target as HTMLElement).closest(".dk-row") && isFloating(side)) closeFloat(side); }}>
           {content}
         </div>
       </>

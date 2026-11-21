@@ -30,6 +30,7 @@ const pages = {
   p2: page("p2", "Active transport", "Pumps use ATP."),
   p3: page("p3", unbroken, "A note whose title has no break points."),
   p4: page("p4", "A page that no section lists", "Orphan page."),
+  p6: page("p6", "", "A note the user left with an empty title."),
   p5: page("p5", "Shared page listed in two sections", "Appears under both sections."),
 };
 const notes = {
@@ -39,7 +40,7 @@ const notes = {
     { id: "b2", file: "physical-chemistry-life-sciences.pdf", title: textbookB, pageOffset: null, manualEntries: [] },
   ],
   sections: [
-    { id: "s1", title: sectionA, pageIds: ["p1", "p2", "p5"] },
+    { id: "s1", title: sectionA, pageIds: ["p1", "p2", "p5", "p6"] },
     { id: "s2", title: sectionB, pageIds: ["p3", "p5"] },
     { id: "s3", title: "A section with no pages in it at all", pageIds: [] },
   ],
