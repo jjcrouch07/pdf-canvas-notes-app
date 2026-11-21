@@ -23,6 +23,9 @@ const q = (s: string) => el.querySelector<HTMLElement>(s)!;
 const qa = (s: string) => Array.from(el.querySelectorAll<HTMLElement>(s));
 const click = (e: HTMLElement) => act(() => { e.click(); });
 const byText = (s: string, t: string) => qa(s).find((b) => b.textContent === t)!;
+// the row menu is portaled into the body, outside the pane's container
+const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+const menuItem = (t: string) => menuItems().find((b) => b.textContent === t)!;
 
 beforeEach(() => { localStorage.clear(); el = document.createElement("div"); document.body.appendChild(el); root = createRoot(el); });
 afterEach(() => { act(() => root.unmount()); el.remove(); document.querySelectorAll(".dk-menu").forEach((m) => m.remove()); });
@@ -92,14 +95,14 @@ describe("LibraryPane", () => {
   it("the menu offers Copy quote, Change colour and Delete highlight…", () => {
     const f = mount();
     click(q('[data-hid="a"] button[aria-label="More actions"]'));
-    expect(qa('[role="menuitem"]').map((m) => m.textContent)).toEqual(["Copy quote", "Change colour", "Delete highlight…"]);
-    click(byText('[role="menuitem"]', "Copy quote"));
+    expect(menuItems().map((m) => m.textContent)).toEqual(["Copy quote", "Change colour", "Delete highlight…"]);
+    click(menuItem("Copy quote"));
     expect(f.onCopyQuote).toHaveBeenCalledWith(data[0]);
     click(q('[data-hid="a"] button[aria-label="More actions"]'));
-    click(byText('[role="menuitem"]', "Change colour"));
+    click(menuItem("Change colour"));
     expect(f.onChangeColor).toHaveBeenCalledWith(data[0]);
     click(q('[data-hid="a"] button[aria-label="More actions"]'));
-    click(byText('[role="menuitem"]', "Delete highlight…"));
+    click(menuItem("Delete highlight…"));
     expect(f.onDelete).toHaveBeenCalledWith("a");
   });
 

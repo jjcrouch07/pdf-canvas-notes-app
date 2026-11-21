@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { placeMenu, type Rect } from "./placeMenu";
 
 export type MenuEntry = "separator" | { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean };
@@ -33,10 +34,11 @@ export function RowMenu({ anchor, items, label, onClose }: { anchor: Rect; items
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(list.length - 1);
     else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (document.activeElement as HTMLButtonElement | null)?.click(); }
-    else if (e.key === "Escape") { e.preventDefault(); onClose(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
   };
 
-  return (
+  // Portaled to the body: a dock panel has will-change: transform (a containing block for fixed children) and overflow: hidden.
+  return createPortal(
     <div ref={ref} className="dk-menu" role="menu" aria-label={label} style={{ left: pos.left, top: pos.top }} onKeyDown={onKeyDown}>
       {items.map((it, i) =>
         it === "separator" ? (
@@ -54,6 +56,7 @@ export function RowMenu({ anchor, items, label, onClose }: { anchor: Rect; items
           </button>
         ),
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

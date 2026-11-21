@@ -98,7 +98,8 @@ export function NotebookTree(p: Props) {
           { label: "Delete note…", danger: true, onSelect: () => p.onDeleteNote(m.id) },
         ];
 
-  const row = (kind: Kind, id: string, title: string, opts: { sub?: boolean; chevron?: "open" | "closed" | "none"; add?: boolean }) => {
+  const row = (kind: Kind, id: string, rawTitle: string, opts: { sub?: boolean; chevron?: "open" | "closed" | "none"; add?: boolean }) => {
+    const title = rawTitle.trim() || "Untitled";
     const on = (kind === "book" ? p.openBookIds : p.openPageIds).has(id);
     const item: Item = kind === "book" ? { kind: "book", bookId: id } : { kind: "note", pageId: id };
     const Icon = kind === "book" ? BookOpen : FileText;
@@ -121,7 +122,7 @@ export function NotebookTree(p: Props) {
         <Icon size={14} className="dk-row-ic" aria-hidden="true" />
         {renaming === id ? (
           <InlineRename
-            value={title}
+            value={rawTitle}
             label={"Rename " + title}
             onCancel={() => setRenaming(null)}
             onCommit={(next) => { setRenaming(null); if (kind === "book") p.onRenameBook(id, next); else p.onRenameNote(id, next); }}

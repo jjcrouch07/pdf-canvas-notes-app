@@ -67,6 +67,22 @@ describe("RowMenu", () => {
     unmount();
   });
 
+  it("renders in the body, outside its React container", () => {
+    const { unmount } = mount();
+    expect(document.querySelector(".dk-menu")!.parentElement).toBe(document.body);
+    unmount();
+  });
+
+  it("Escape does not reach document keydown listeners", () => {
+    const { key, unmount } = mount();
+    const spy = vi.fn();
+    document.addEventListener("keydown", spy);
+    key("Escape");
+    document.removeEventListener("keydown", spy);
+    expect(spy).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it("Escape closes", () => {
     const { fns, key, unmount } = mount();
     key("Escape");

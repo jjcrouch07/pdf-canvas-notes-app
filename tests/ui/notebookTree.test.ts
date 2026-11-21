@@ -60,6 +60,13 @@ describe("NotebookTree", () => {
     m.unmount();
   });
 
+  it("an empty-title note shows as Untitled, with a named actions button", () => {
+    const m = mount({ data: { ...data, order: [...data.order, "p4"], pages: { ...data.pages, p4: page("p4", "  ") } } });
+    expect(m.titleBtn("Untitled")).toBeTruthy();
+    expect(m.actions("Untitled")).not.toBeNull();
+    m.unmount();
+  });
+
   it("the chevron toggles without opening; the title opens", () => {
     const m = mount();
     const chev = m.q('button[aria-label="Collapse Limits"]')!;

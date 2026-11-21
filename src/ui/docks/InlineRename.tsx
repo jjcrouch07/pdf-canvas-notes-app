@@ -26,6 +26,7 @@ export function InlineRename({ value, label, onCommit, onCancel }: { value: stri
       aria-label={label}
       defaultValue={value}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return; // Enter confirms an IME candidate, not the name
         if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); settle(false); }
         else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); settle(true); }
       }}

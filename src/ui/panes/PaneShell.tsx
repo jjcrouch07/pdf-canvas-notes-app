@@ -192,7 +192,7 @@ export function PaneShell(p: PaneShellProps) {
   // A floating bar closes by itself once the pointer has been outside it (and its strip) for a moment.
   useEffect(() => {
     const onMove = (e: globalThis.PointerEvent) => {
-      if (document.body.classList.contains("dragging") || document.querySelector(".backdrop")) return;
+      if (document.body.classList.contains("dragging") || document.querySelector(".backdrop") || document.querySelector(".dk-menu")) return;
       for (const side of SIDE_KEYS) {
         if (!isFloating(side)) continue;
         const { panel, slot } = els.current[side];
@@ -206,6 +206,8 @@ export function PaneShell(p: PaneShellProps) {
       for (const side of SIDE_KEYS) {
         const { panel, slot } = els.current[side];
         if (!isFloating(side)) continue;
+        // a row menu is portaled out of the panel but belongs to it
+        if ((e.target as Element | null)?.closest?.(".dk-menu")) { heldInside.current[side] = true; continue; }
         if (!panel?.contains(e.target as Node) && !slot?.contains(e.target as Node)) closeFloat(side);
         else heldInside.current[side] = true;
       }
@@ -272,7 +274,7 @@ export function PaneShell(p: PaneShellProps) {
             <span className="rail-label">{label}</span>
           </div>
         </div>
-        <div className={`pane-card bar-panel bar-panel-${side}`} ref={reg("panel")} style={{ width: init.width }} onClick={(e) => { if ((e.target as HTMLElement).closest(".dk-row") && isFloating(side)) closeFloat(side); }}>
+        <div className={`pane-card bar-panel bar-panel-${side}`} ref={reg("panel")} style={{ width: init.width }} onClick={(e) => { if ((e.target as HTMLElement).closest(".dk-row-t") && isFloating(side)) closeFloat(side); }}>
           {content}
         </div>
       </>

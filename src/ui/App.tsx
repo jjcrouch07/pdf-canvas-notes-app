@@ -465,7 +465,10 @@ export default function App() {
     if (!s) return;
     const pdfPath = await open({ multiple: false, directory: false, filters: [{ name: "PDF", extensions: ["pdf"] }], title: "Choose a textbook PDF" });
     if (typeof pdfPath !== "string") return;
-    const wanted = uniqueFileName(dataRef.current.books.map((b) => b.file), `${fileStem(pdfPath)}.pdf`);
+    // A removed book's PDF is still in textbooks/, so its name counts as taken: a different PDF with that name must not
+    // overwrite it. Trade-off: re-adding the very same file after removal also lands as "name-2.pdf" (we do not compare
+    // contents), and the old name stays in removedFiles so Finder pickup does not resurrect the old copy.
+    const wanted = uniqueFileName([...dataRef.current.books.map((b) => b.file), ...dataRef.current.removedFiles], `${fileStem(pdfPath)}.pdf`);
     await mkdir(`${s.folder}/textbooks`, { recursive: true });
     await copyFile(pdfPath, `${s.folder}/textbooks/${wanted}`);
     const { data: next, book: added } = addTextbook(dataRef.current, { file: wanted, title: fileStem(pdfPath) });
@@ -1010,10 +1013,10 @@ export default function App() {
       )}
       {movingId && data.pages[movingId] && (
         <MoveNoteDialog
-          noteTitle={data.pages[movingId].title}
+          noteTitle={data.pages[movingId].title.trim() || "Untitled"}
           hasChildren={subNoteCount(movingId) > 0}
           currentParentId={data.pages[movingId].parentId ?? null}
-          targets={data.order.filter((x) => x !== movingId && !data.pages[x]?.parentId).map((x) => ({ id: x, title: data.pages[x].title }))}
+          targets={data.order.filter((x) => x !== movingId && !data.pages[x]?.parentId).map((x) => ({ id: x, title: data.pages[x].title.trim() || "Untitled" }))}
           onMove={(parentId) => { const id = movingId; setMovingId(null); update((d) => moveNote(d, id, parentId), { notes: true }); }}
           onCancel={() => setMovingId(null)}
         />

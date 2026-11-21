@@ -34,6 +34,17 @@ describe("InlineRename", () => {
     expect(input.getAttribute("aria-label")).toBe("Rename note");
     unmount();
   });
+  it("Enter during IME composition does not commit", () => {
+    const { input, type, onCommit, unmount } = mount();
+    type("Next");
+    const spy = vi.fn();
+    document.addEventListener("keydown", spy);
+    act(() => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true })); });
+    document.removeEventListener("keydown", spy);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalled();
+    unmount();
+  });
   it("Enter commits the new name", () => {
     const { type, key, onCommit, unmount } = mount();
     type("Next");
