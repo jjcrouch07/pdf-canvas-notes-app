@@ -11,7 +11,8 @@ import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addNote, addTextbook, applyLiveDocs, deleteHighlight, pagesInOrder, registerUnlistedTextbooks, setBookOffset, uniqueFileName,
+  addManualEntry, addNote, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, moveNote, pagesInOrder, registerUnlistedTextbooks,
+  removeTextbook, renameNote, renameTextbook, setBookOffset, uniqueFileName,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
@@ -30,6 +31,7 @@ import { loadWorkspace, restoreWorkspace, saveWorkspace } from "../workspace/per
 import { leaves } from "../workspace/tree";
 import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
+import { MoveNoteDialog } from "./docks/MoveNoteDialog";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
 import { useWorkspaceDrag } from "./workspace/useWorkspaceDrag";
@@ -84,6 +86,8 @@ export default function App() {
   layoutRef.current = layout;
   /** The last zoom used seeds new tabs. */
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
+  const [renameRequest, setRenameRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ kind: "highlight" | "note" | "book" | "notebook"; id: string } | null>(null);
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string }>(null);
 
@@ -507,6 +511,7 @@ export default function App() {
     if (!sessionRef.current || busyRef.current) return;
     const { data: next, page } = addNote(dataRef.current, parentId);
     update(() => next, { notes: true });
+    setRenameRequest({ id: page.id, nonce: Date.now() });
     void openPage(page.id, { paneId: paneId ?? wsRef.current.target ?? undefined });
   };
 
@@ -634,6 +639,42 @@ export default function App() {
     setResetNonce((n) => n + 1);
     setPendingDelete(null);
   });
+
+  const subNoteCount = (id: string) => dataRef.current.order.filter((x) => dataRef.current.pages[x]?.parentId === id).length;
+
+  const confirmDeleteNote = () => guard("Deleting…", async () => {
+    const id = pendingDelete?.kind === "note" ? pendingDelete.id : null;
+    if (!id) return;
+    await flushRef.current();
+    const { removed } = deleteNote(dataRef.current, id);
+    removed.forEach((r) => liveDocs.delete(r));
+    update((d) => deleteNote(d, id).data, { notes: true });
+    await flushRef.current();
+    setPendingDelete(null);
+  });
+
+  const confirmRemoveBook = () => guard("Removing…", async () => {
+    const id = pendingDelete?.kind === "book" ? pendingDelete.id : null;
+    if (!id) return;
+    await flushRef.current();
+    const rt = runtimesRef.current.get(id);
+    if (rt) {
+      window.setTimeout(rt.release, 1000);
+      const next = new Map(runtimesRef.current);
+      next.delete(id);
+      runtimesRef.current = next;
+      setRuntimes(next);
+    }
+    update((d) => removeTextbook(d, id), { notes: true, ann: true });
+    await flushRef.current();
+    setPendingDelete(null);
+  });
+
+  const revealBook = (id: string) => {
+    const b = bookById(id);
+    if (!b || !session) return;
+    void revealItemInDir(`${session.folder}/textbooks/${b.file}`).catch(() => say("Could not show that file in Finder."));
+  };
 
   const confirmForgetNotebook = () => {
     const folder = pendingDelete?.kind === "notebook" ? pendingDelete.id : null;
@@ -850,16 +891,16 @@ export default function App() {
         onRevealNotebook={(f) => void revealItemInDir(f).catch(() => say("Could not show that folder in Finder."))}
         onOpenBook={openBook}
         onOpenPage={(id) => void openPage(id)}
-        renameRequest={null}
+        renameRequest={renameRequest}
         onNewNote={(parentId) => newNote(undefined, parentId)}
         onAddTextbook={() => void addTextbookFlow()}
-        onRenameNote={() => {}} // Task 6 wires the edit handlers
-        onRenameBook={() => {}}
-        onDuplicateNote={() => {}}
-        onMoveNote={() => {}}
-        onDeleteNote={() => {}}
-        onRevealBook={() => {}}
-        onRemoveBook={() => {}}
+        onRenameNote={(id, title) => update((d) => renameNote(d, id, title), { notes: true })}
+        onRenameBook={(id, title) => update((d) => renameTextbook(d, id, title), { notes: true })}
+        onDuplicateNote={(id) => update((d) => duplicateNote(d, id).data, { notes: true })}
+        onMoveNote={(id) => setMovingId(id)}
+        onDeleteNote={(id) => setPendingDelete({ kind: "note", id })}
+        onRevealBook={revealBook}
+        onRemoveBook={(id) => setPendingDelete({ kind: "book", id })}
         onDragStart={drag.beginTreeDrag}
       />
         )}
@@ -934,6 +975,41 @@ export default function App() {
           busy={!!busy}
           onConfirm={confirmForgetNotebook}
           onCancel={() => setPendingDelete(null)}
+        />
+      )}
+      {pendingDelete?.kind === "note" && (() => {
+        const n = subNoteCount(pendingDelete.id);
+        return (
+          <Modal
+            title="Delete this note?"
+            body={n > 0 ? `Its ${n} sub-note${n === 1 ? "" : "s"} go${n === 1 ? "es" : ""} too. This can't be undone.` : "This can't be undone."}
+            confirmLabel="Delete note"
+            danger
+            busy={!!busy}
+            onConfirm={() => void confirmDeleteNote()}
+            onCancel={() => setPendingDelete(null)}
+          />
+        );
+      })()}
+      {pendingDelete?.kind === "book" && (
+        <Modal
+          title="Remove this textbook?"
+          body="Its highlights go with it. The PDF file on your disk is not touched."
+          confirmLabel="Remove textbook"
+          danger
+          busy={!!busy}
+          onConfirm={() => void confirmRemoveBook()}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+      {movingId && data.pages[movingId] && (
+        <MoveNoteDialog
+          noteTitle={data.pages[movingId].title}
+          hasChildren={subNoteCount(movingId) > 0}
+          currentParentId={data.pages[movingId].parentId ?? null}
+          targets={data.order.filter((x) => x !== movingId && !data.pages[x]?.parentId).map((x) => ({ id: x, title: data.pages[x].title }))}
+          onMove={(parentId) => { const id = movingId; setMovingId(null); update((d) => moveNote(d, id, parentId), { notes: true }); }}
+          onCancel={() => setMovingId(null)}
         />
       )}
       {pendingDelete?.kind === "highlight" && (

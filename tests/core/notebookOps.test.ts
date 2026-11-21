@@ -226,6 +226,13 @@ describe("duplicateNote", () => {
     (data.pages[ids[1]].doc.content as JSONContent[]).push({ type: "paragraph" });
     expect(d.pages.A1.doc.content).toHaveLength(1);
   });
+  it("keeps an auto-titled original's copy from being retitled by its first line", () => {
+    const d = tree();
+    d.pages.A = { ...d.pages.A, autoTitle: true };
+    const { data, ids } = duplicateNote(d, "A");
+    expect(data.pages[ids[0]].autoTitle).toBe(false);
+    expect(data.pages[ids[1]].autoTitle).toBe(d.pages.A1.autoTitle);
+  });
   it("puts a copy of a sub-note right after it under the same parent", () => {
     const { data, ids } = duplicateNote(tree(), "A1");
     expect(ids).toHaveLength(1);

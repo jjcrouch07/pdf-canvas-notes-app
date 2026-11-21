@@ -104,3 +104,9 @@
   .dk-edtog, .dk-row-acts { transition: none; }
   .dk-edtog:active { transform: none; }
 }
+.dk-move { max-width: min(380px, calc(100vw - 32px)); }
+.dk-move-t { overflow-wrap: anywhere; }
+.dk-move-list { display: flex; flex-direction: column; gap: 2px; max-height: 40vh; overflow-y: auto; margin: 8px 0 4px; }
+.dk-move-opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.dk-move-opt input { margin-top: 3px; flex: none; }
+@media (hover: hover) and (pointer: fine) { .dk-move-opt:hover { background: var(--chrome); } }

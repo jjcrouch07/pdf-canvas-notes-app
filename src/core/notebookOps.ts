@@ -152,6 +152,7 @@ export function duplicateNote(data: NotebookData, id: string, now = Date.now()):
       ...p,
       id: copyId.get(m)!,
       title: m === id ? `${p.title} copy` : p.title,
+      ...(m === id ? { autoTitle: false } : {}),
       created: now,
       doc: structuredClone(p.doc),
       ...(!src.parentId && p.parentId ? { parentId: copyId.get(p.parentId)! } : {}),
