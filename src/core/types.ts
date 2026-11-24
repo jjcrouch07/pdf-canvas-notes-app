@@ -1,0 +1,42 @@
+import type { JSONContent } from "@tiptap/core";
+
+/** Rect as fractions of the page, 0-1, so it survives zoom and resize. */
+export interface HlRect { x: number; y: number; w: number; h: number }
+
+/** The swatch a highlight was made with. Highlights saved before colours existed have none and read as yellow. */
+export type HlColor = "yellow" | "teal" | "pink";
+
+/** `page` is the 1-based file page. */
+export interface Highlight { id: string; bookId: string; page: number; text: string; rects: HlRect[]; created: number; color?: HlColor }
+
+export interface ManualEntry { title: string; page: number }
+
+/** A page the reader returns to often. `page` is the 1-based file page. */
+export interface Bookmark { id: string; page: number; title: string }
+
+export interface Textbook {
+  id: string; file: string; title: string; pageOffset: number | null; manualEntries: ManualEntry[];
+  /** Absent in notebooks saved before bookmarks existed; read it as []. */
+  bookmarks?: Bookmark[];
+}
+
+/** Extra keys (future text boxes, ink) must round-trip untouched. */
+export interface NotePage {
+  id: string;
+  title: string;
+  created: number;
+  doc: JSONContent;
+  /** Set on a sub-note: the id of its top-level parent. One level only. */
+  parentId?: string;
+  [extra: string]: unknown;
+}
+
+export interface NotebookData {
+  books: Textbook[];
+  /** Every page id once, in display order. A child sits among its siblings in this order. */
+  order: string[];
+  pages: Record<string, NotePage>;
+  highlights: Highlight[];
+  /** Textbook files the user removed from the notebook, so a rescan does not bring them back. */
+  removedFiles: string[];
+}

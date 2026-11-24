@@ -1,0 +1,489 @@
+<title>Pane Headers Mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: the real app window (cards on a --work backdrop). Everything above "PROPOSED" is copied from the app's src/styles.css and panes.css. The app is light-only, so this page is too. */
+:root {
+  --bg: #f7f8fa; --chrome: #edeff3; --surface: #ffffff; --work: #eef0f4;
+  --line: #d9dde5; --line-strong: #c5cbd6; --line-soft: #e3e6ec;
+  --ink: #17202e; --ink-2: #4a5568;
+  --accent: #0f766e; --accent-tint: #ccefea; --accent-ink: #0b5c55;
+  --hl: #f5c542; --hl-teal: #5eead4; --hl-pink: #f9a8d4; --hl-ink: #b45309; --note-tint: #fff7db; --note-line: #e8d48a;
+  --danger: #b3261e;
+  --font-ui: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --h-strip: 40px; --h-tabs: 30px; --h-toolbar: 48px; --h-status: 26px;
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); padding-block: 14px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Buttons */
+.btn { height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--surface); font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform 140ms var(--ease-out), border-color 140ms; white-space: nowrap; }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .btn:hover:not(:disabled) { border-color: var(--accent); } }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.tint { background: var(--accent-tint); border-color: var(--accent-tint); color: var(--accent-ink); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.icon { width: 30px; padding: 0; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
+input.field, select.field { height: 30px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--surface); padding: 0 10px; min-width: 0; }
+
+/* Layout */
+.col { min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.strip { height: var(--h-strip); flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.toolbar { height: var(--h-toolbar); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--surface); border-block: 1px solid var(--line); overflow: hidden; }
+.posbar { height: var(--h-status); flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--line); font: 10px var(--font-mono); color: var(--ink-2); }
+.statusbar { height: var(--h-status); flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: var(--chrome); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; flex: none; }
+.spacer { flex: 1; }
+.fname { font: 700 12px var(--font-mono); color: var(--accent-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-line { display: inline-flex; align-items: center; gap: 6px; }
+
+/* PDF column */
+.pdf-col { background: var(--bg); }
+.pdf-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 16px; background: var(--work); position: relative; }
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; width: max-content; min-width: 100%; margin: 0 auto; }
+.pdf-page { position: relative; background: #fff; border: 1px solid #cbd1db; flex: none; color: #1b1b1b; font-family: Georgia, "Times New Roman", serif; }
+.pdf-page h4 { font-size: 1.55em; line-height: 1.2; margin: 0 0 .6em; }
+.pdf-page p { margin: 0 0 .7em; text-align: justify; line-height: 1.6; }
+.pdf-page .pn { text-align: center; color: #666; font-size: .85em; margin-top: 1.2em; }
+.hl { background: color-mix(in srgb, var(--hl) 55%, transparent); border-bottom: 2px solid var(--hl); border-radius: 2px; color: inherit; }
+.swatches { display: flex; gap: 6px; }
+.swatches i { width: 22px; height: 22px; border-radius: 4px; display: block; }
+
+/* Notes column */
+.notes-col { background: var(--bg); }
+.tabs { height: var(--h-strip); flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); overflow: hidden; }
+.tab { height: 32px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 6px; background: var(--line-soft); border: none; border-top: 3px solid var(--line-strong); border-radius: 4px 4px 0 0; font-size: 12px; max-width: 180px; }
+.tab .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: none; padding: 0; font-weight: inherit; color: inherit; }
+.tab.on { background: var(--accent-tint); border-top-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.tab .x { width: 20px; height: 20px; border: none; background: none; border-radius: 4px; display: grid; place-items: center; padding: 0; }
+.notes-work { flex: 1; min-height: 0; overflow: auto; background: var(--work); padding: 16px 20px 40px; }
+.notes-page { background: var(--surface); border: 1px solid #cbd1db; min-height: 100%; padding: 26px 30px 60px; }
+.notes-editor { outline: none; min-height: 60vh; line-height: 1.7; font-size: 15px; }
+.notes-editor p { margin: 0 0 6px; }
+.notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
+.notes-editor h1, .notes-editor h2, .notes-editor h3 { margin: 14px 0 6px; line-height: 1.3; color: var(--accent-ink); }
+.notes-editor h1 { font-size: 26px; } .notes-editor h2 { font-size: 20px; } .notes-editor h3 { font-size: 16px; }
+.highlight-quote { margin: 8px 0; padding: 7px 10px; border-left: 3px solid var(--hl); background: var(--note-tint); border-radius: 0 4px 4px 0; font-size: 13.5px; }
+.quote-pill { font: 700 11px var(--font-mono); color: var(--hl-ink); border: 1px solid var(--hl-ink); border-radius: 99px; padding: 0 7px; background: none; margin-right: 4px; line-height: 1.6; }
+.chapter-tag { font: 700 12px var(--font-mono); background: var(--accent-tint); color: var(--accent-ink); padding: 1px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+
+/* The window of cards (panes.css) */
+.window { background: var(--work); border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 40px rgba(23,32,46,.14); }
+.panes { position: relative; height: 780px; display: flex; align-items: stretch; padding: 8px; background: var(--work); overflow: hidden; }
+.pane-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.pane-card > .col { flex: 1; min-height: 0; }
+.pane-pdf { flex: 0 1 520px; min-width: 240px; }
+#tb1 { overflow-x: auto; overflow-y: hidden; }
+.pane-notes { flex: 1 1 0; min-width: 260px; }
+.pane-gap { flex: none; width: 8px; }
+.zoom-ctl { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; }
+.zoom-ctl button { height: 22px; min-width: 22px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; display: inline-grid; place-items: center; font-size: 12px; transition: background-color 120ms, transform 120ms var(--ease-out); }
+.zoom-ctl button:active { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) { .zoom-ctl button:hover { background: var(--line); } }
+.zoom-val { min-width: 44px; text-align: center; color: var(--ink); font-size: 11px; }
+.pane-card .strip, .pane-card .tabs { background: var(--chrome); }
+.pane-card .statusbar { justify-content: flex-start; gap: 12px; }
+.pane-card .statusbar .spacer { flex: 1; }
+.rail { flex: none; width: 38px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 6px; }
+.rail .label { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; color: var(--ink-2); letter-spacing: .04em; }
+.rail .rb { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--ink-2); }
+.rail .badge { font: 11px var(--font-mono); background: var(--accent); color: #fff; border-radius: 999px; padding: 0 7px; }
+
+/* ================= PROPOSED (new in this mockup) ================= */
+.rtabs { display: flex; gap: 2px; padding: 0 10px; background: var(--surface); height: 30px; align-items: flex-end; flex: none; }
+.rtab { border: 0; background: none; padding: 0 14px; height: 28px; font-weight: 700; font-size: 12px; color: var(--ink-2); border-bottom: 2px solid transparent; }
+.rtab[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .rtab:hover { color: var(--ink); } }
+.ribbon { flex: none; background: var(--surface); border-block: 1px solid var(--line); display: flex; align-items: stretch; padding: 6px 6px 4px; overflow-x: auto; overflow-y: hidden; }
+.ribbon[hidden] { display: none; }
+.grp { display: flex; flex-direction: column; justify-content: space-between; padding: 0 8px; border-right: 1px solid var(--line-soft); flex: none; gap: 2px; }
+.grp:last-child { border-right: 0; }
+.grp .rows { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex: 1; }
+.grp .row { display: flex; align-items: center; gap: 2px; }
+.grp .gl { text-align: center; font-size: 10.5px; color: var(--ink-2); line-height: 1.2; }
+.ribbon .btn.ghost.icon { height: 28px; width: 28px; }
+.ribbon .btn.ghost[aria-pressed="false"], .ribbon .btn.ghost:not([aria-pressed]) { border-color: transparent; }
+.ribbon select.field { height: 28px; }
+.swbtn { position: relative; }
+.swbtn .bar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 1px; }
+.gallery { display: flex; gap: 4px; }
+.sty { width: 80px; height: 58px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 4px 8px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 1px; transition: border-color 140ms, transform 140ms var(--ease-out); overflow: hidden; }
+.sty:active { transform: scale(0.97); }
+.sty[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
+@media (hover: hover) and (pointer: fine) { .sty:hover { border-color: var(--accent); } }
+.sty span { color: var(--accent-ink); line-height: 1.2; white-space: nowrap; }
+.sty small { font-size: 9.5px; color: var(--ink-2); }
+.bigbtn { height: 54px !important; flex-direction: column; gap: 3px !important; padding: 0 10px; font-size: 11px !important; }
+.bigbtn svg.i { width: 20px; height: 20px; }
+.ruler { height: 24px; flex: none; background: var(--chrome); border-bottom: 1px solid var(--line); display: flex; justify-content: center; position: relative; overflow: hidden; }
+.ruler .r { position: relative; height: 100%; width: calc(100% - 40px); background: var(--surface); border-inline: 1px solid var(--line); }
+.ruler .tick { position: absolute; bottom: 0; width: 1px; background: var(--ink-2); opacity: .65; }
+.ruler .num { position: absolute; top: 2px; font: 9px var(--font-mono); color: var(--ink-2); transform: translateX(-50%); }
+.ruler .mk { position: absolute; bottom: 0; width: 8px; margin-left: -4px; height: 9px; border-bottom: 2px solid var(--accent); border-inline: 0; }
+.ruler .mk::before { content: ""; position: absolute; left: 3px; bottom: 0; width: 2px; height: 9px; background: var(--accent); }
+.ruler .ind { position: absolute; width: 0; height: 0; border-inline: 5px solid transparent; margin-left: -5px; }
+.ruler .ind.top { top: 0; border-top: 7px solid var(--accent); }
+.ruler .ind.bot { bottom: 0; border-bottom: 7px solid var(--accent); }
+.ruler[hidden] { display: none; }
+.pageno { display: inline-flex; align-items: center; gap: 4px; }
+.pageno input { width: 46px; text-align: center; font: 12px var(--font-mono); padding: 0 4px; }
+.pageno .of { font: 12px var(--font-mono); color: var(--ink-2); }
+.printed { font: 700 11px var(--font-mono); color: var(--accent-ink); padding: 2px 8px; border: 1px solid var(--accent); border-radius: 99px; background: var(--accent-tint); white-space: nowrap; }
+.sw { width: 22px; height: 22px; border-radius: 4px; border: 0; padding: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px transparent; }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.tool-seg { display: inline-flex; gap: 2px; }
+.tb2 { height: 40px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); overflow: hidden; }
+/* PDF header alignment: every row is 44px, every control 30px, 10px side padding, one 6px gap, centred on the same line. */
+.pdf-col .toolbar, .pdf-col .tb2 { height: 44px; padding: 0 10px; gap: 6px; align-items: center; }
+.pdf-col .toolbar { border-block: 0; border-bottom: 1px solid var(--line); }
+.pdf-col .strip .btn, .pdf-col .toolbar .btn, .pdf-col .tb2 .btn, .pdf-col .toolbar .field { height: 30px; }
+.pdf-col .btn.icon { width: 30px; }
+.pdf-col .sep { height: 20px; margin: 0 2px; }
+.pdf-col .printed { height: 22px; display: inline-flex; align-items: center; }
+.pdf-col .swatches { align-items: center; }
+.pdf-col .tool-seg { gap: 2px; }
+.pdf-main { flex: 1; min-height: 0; display: flex; }
+.thumbs { width: 104px; flex: none; overflow: auto; background: var(--chrome); border-right: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.thumbs[hidden] { display: none; }
+.thumb { width: 72px; border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font: 10px var(--font-mono); color: var(--ink-2); }
+.thumb i { display: block; width: 72px; height: 94px; background: #fff; border: 1px solid #cbd1db; position: relative; }
+.thumb i::before { content: ""; position: absolute; inset: 10px 8px; background: repeating-linear-gradient(#c9ced8 0 2px, transparent 2px 6px); }
+.thumb[aria-current="true"] i { outline: 2px solid var(--accent); outline-offset: 1px; }
+.thumb[aria-current="true"] { color: var(--accent-ink); font-weight: 700; }
+.pdf-scroll-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.selpop { position: absolute; display: none; z-index: 30; gap: 4px; background: var(--ink); padding: 4px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+.selpop .btn { background: none; border-color: transparent; color: #fff; height: 30px; }
+.selpop .btn.pri { background: var(--accent); }
+
+/* page chrome around the mockup */
+.top { max-width: 1500px; margin: 0 auto 12px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
+.top h1 { font-size: 17px; margin: 0; }
+.top p { margin: 2px 0 0; color: var(--ink-2); max-width: 70ch; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.optlabel { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-right: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 5px 11px; font-weight: 700; font-size: 12px; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-ink); }
+.scroller { max-width: 1500px; margin: 0 auto; overflow-x: auto; }
+.scroller .window { min-width: 900px; }
+.legend { max-width: 1500px; margin: 12px auto 0; color: var(--ink-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 24px; }
+.legend b { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+  <symbol id="italic" viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></symbol>
+  <symbol id="underline" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4M4 20h16"/></symbol>
+  <symbol id="strike" viewBox="0 0 24 24"><path d="M16 4H9a3 3 0 0 0-2.8 4M14 12a4 4 0 0 1 0 8H6M4 12h16"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></symbol>
+  <symbol id="olist" viewBox="0 0 24 24"><path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>
+  <symbol id="indent" viewBox="0 0 24 24"><path d="M21 12H11M21 18H11M21 6H11M3 8l4 4-4 4"/></symbol>
+  <symbol id="outdent" viewBox="0 0 24 24"><path d="M21 12H11M21 18H11M21 6H11M7 8l-4 4 4 4"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="M21 5H3M15 12H3M17 19H3"/></symbol>
+  <symbol id="center" viewBox="0 0 24 24"><path d="M21 5H3M17 12H7M19 19H5"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M21 5H3M21 12H9M21 19H7"/></symbol>
+  <symbol id="hlt" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+  <symbol id="color" viewBox="0 0 24 24"><path d="m4 20 8-16 8 16M7 14h10"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="tag" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4zM7 7h.01"/></symbol>
+  <symbol id="quote" viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2zM5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></symbol>
+  <symbol id="table" viewBox="0 0 24 24"><path d="M12 3v18M3 9h18M3 15h18M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="rule" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="thumbs" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM3 14h7v7H3zM14 3h7v18h-7z"/></symbol>
+  <symbol id="fitw" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+  <symbol id="fitp" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="cursor" viewBox="0 0 24 24"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+  <symbol id="toc" viewBox="0 0 24 24"><path d="M16 5H3M16 12H3M9 19H3M21 16l-3.5-3.5L14 16"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><path d="M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 17v5M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+</svg>
+
+<div class="top">
+  <div>
+    <h1>Pane headers, as they would look in the app</h1>
+    <p>Real app tokens, fonts, row heights and card chrome. The new parts are the notes ribbon with its ruler and the PDF toolbar; the tab row, status bars, quotes and tags are the app's own. Sample text only.</p>
+  </div>
+  <div class="opts">
+    <span><span class="optlabel">Thumbnails</span><span class="seg" id="segThumbs"><button data-v="on" aria-pressed="false">On</button><button data-v="off" aria-pressed="true">Off</button></span></span>
+    <span><span class="optlabel">Ruler</span><span class="seg" id="segRuler"><button data-v="on" aria-pressed="true">On</button><button data-v="off" aria-pressed="false">Off</button></span></span>
+  </div>
+</div>
+
+<div class="scroller"><div class="window"><div class="panes">
+
+  <!-- Contents bar, collapsed to its strip, as the app shows it when unpinned -->
+  <div class="rail" aria-label="Notebooks (collapsed)"><span class="rb"><svg class="i"><use href="#pin"/></svg></span><span class="label">Notebooks</span></div>
+  <div class="pane-gap"></div>
+
+  <!-- PDF card -->
+  <div class="pane-card pane-pdf"><section class="col pdf-col" aria-label="Textbook">
+    <div class="strip">
+      <span class="fname">Biology-Campbell-ch8.pdf</span>
+      <span class="spacer"></span>
+      <button class="btn ghost icon" aria-label="Search the textbook" title="Search the textbook"><svg class="i"><use href="#search"/></svg></button>
+      <button class="btn tint" aria-expanded="false"><svg class="i"><use href="#toc"/></svg>Contents</button>
+    </div>
+    <div class="toolbar" id="tb1" role="toolbar" aria-label="PDF navigation">
+      <button class="btn ghost icon" id="btnThumb" aria-pressed="false" aria-label="Page thumbnails" title="Page thumbnails"><svg class="i"><use href="#thumbs"/></svg></button>
+      <span class="sep"></span>
+      <button class="btn icon" id="pPrev" aria-label="Previous page"><svg class="i"><use href="#prev"/></svg></button>
+      <span class="pageno"><input class="field" id="pInput" value="47" aria-label="File page" inputmode="numeric"><span class="of">/ 612</span></span>
+      <button class="btn icon" id="pNext" aria-label="Next page"><svg class="i"><use href="#next"/></svg></button>
+      <span class="printed" id="printed" title="The page number printed on the page">p. 47</span>
+      <span class="spacer"></span>
+      <button class="btn" id="tTravel" aria-pressed="false" title="With Travel on, clicking a PDF page opens the notes tagged for that chapter"><svg class="i"><use href="#route"/></svg>Travel</button>
+    </div>
+    <div class="tb2" id="tb2" role="toolbar" aria-label="PDF tools"></div>
+    <div class="pdf-main">
+      <div class="thumbs" id="thumbs" hidden></div>
+      <div class="pdf-scroll-wrap">
+        <div class="pdf-scroll" id="pscroll">
+          <div class="selpop" id="selpop"><button class="btn pri" id="popClip"><svg class="i"><use href="#clip"/></svg>Clip to note</button><button class="btn" id="popHl"><svg class="i"><use href="#hlt"/></svg>Highlight</button></div>
+          <div class="pdf-pages"><div class="pdf-page" id="pg"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar"><span id="pstat">Page 47 · file page 47 of 612</span><span class="spacer"></span>
+      <span class="zoom-ctl" role="group" aria-label="PDF zoom"><button data-pz="-0.1" aria-label="Zoom PDF out"><svg class="i" style="width:13px;height:13px"><use href="#minus"/></svg></button><span class="zoom-val mono" id="ppct">100%</span><button data-pz="0.1" aria-label="Zoom PDF in"><svg class="i" style="width:13px;height:13px"><use href="#plus"/></svg></button><button data-fit="w">Fit</button></span>
+    </div>
+  </section></div>
+
+  <div class="pane-gap"></div>
+
+  <!-- Notes card -->
+  <div class="pane-card pane-notes"><section class="col notes-col" aria-label="Notes">
+    <div class="tabs" role="tablist">
+      <div class="tab on" role="tab" aria-selected="true"><button class="t">Photosynthesis</button><button class="x" aria-label="Close Photosynthesis"><svg class="i" style="width:12px;height:12px;stroke-width:2.5"><use href="#x"/></svg></button></div>
+      <div class="tab" role="tab" aria-selected="false"><button class="t">Cell respiration</button><button class="x" aria-label="Close Cell respiration"><svg class="i" style="width:12px;height:12px;stroke-width:2.5"><use href="#x"/></svg></button></div>
+      <button class="btn ghost icon" style="align-self:center" aria-label="New note"><svg class="i" style="stroke-width:2.5"><use href="#plus"/></svg></button>
+    </div>
+    <div class="rtabs" role="tablist" aria-label="Ribbon tabs">
+      <button class="rtab" role="tab" aria-selected="true" data-tab="home">Home</button>
+      <button class="rtab" role="tab" aria-selected="false" data-tab="insert">Insert</button>
+      <button class="rtab" role="tab" aria-selected="false" data-tab="view">View</button>
+    </div>
+
+    <div class="ribbon" id="rib-home" role="toolbar" aria-label="Home">
+      <div class="grp"><div class="rows"><div class="row">
+        <button class="btn ghost icon" data-cmd="undo" aria-label="Undo"><svg class="i"><use href="#undo"/></svg></button>
+        <button class="btn ghost icon" data-cmd="redo" aria-label="Redo"><svg class="i"><use href="#redo"/></svg></button>
+      </div></div><div class="gl">Undo</div></div>
+      <div class="grp"><div class="rows">
+        <div class="row" style="gap:4px">
+          <select class="field" id="fontFamily" aria-label="Font" style="width:132px"><option>Atkinson Hyperlegible</option><option>Georgia</option><option>Arial</option><option>Courier New</option></select>
+          <select class="field" id="fontSize" aria-label="Font size" style="width:56px"><option>10</option><option selected>12</option><option>14</option><option>18</option><option>24</option></select>
+        </div>
+        <div class="row">
+          <button class="btn ghost icon" data-cmd="bold" aria-label="Bold" aria-pressed="false"><svg class="i"><use href="#bold"/></svg></button>
+          <button class="btn ghost icon" data-cmd="italic" aria-label="Italic" aria-pressed="false"><svg class="i"><use href="#italic"/></svg></button>
+          <button class="btn ghost icon" data-cmd="underline" aria-label="Underline" aria-pressed="false"><svg class="i"><use href="#underline"/></svg></button>
+          <button class="btn ghost icon" data-cmd="strikeThrough" aria-label="Strikethrough" aria-pressed="false"><svg class="i"><use href="#strike"/></svg></button>
+          <span class="sep" style="height:18px"></span>
+          <button class="btn ghost icon swbtn" data-hilite aria-label="Highlight colour"><svg class="i"><use href="#hlt"/></svg><span class="bar" style="background:var(--hl)"></span></button>
+          <button class="btn ghost icon swbtn" data-fore aria-label="Text colour"><svg class="i"><use href="#color"/></svg><span class="bar" style="background:var(--danger)"></span></button>
+        </div>
+      </div><div class="gl">Font</div></div>
+      <div class="grp"><div class="rows">
+        <div class="row">
+          <button class="btn ghost icon" data-cmd="insertUnorderedList" aria-label="Bullets" aria-pressed="false"><svg class="i"><use href="#list"/></svg></button>
+          <button class="btn ghost icon" data-cmd="insertOrderedList" aria-label="Numbering" aria-pressed="false"><svg class="i"><use href="#olist"/></svg></button>
+          <button class="btn ghost icon" data-cmd="outdent" aria-label="Decrease indent"><svg class="i"><use href="#outdent"/></svg></button>
+          <button class="btn ghost icon" data-cmd="indent" aria-label="Increase indent"><svg class="i"><use href="#indent"/></svg></button>
+        </div>
+        <div class="row">
+          <button class="btn ghost icon" data-cmd="justifyLeft" aria-label="Align left" aria-pressed="false"><svg class="i"><use href="#left"/></svg></button>
+          <button class="btn ghost icon" data-cmd="justifyCenter" aria-label="Centre" aria-pressed="false"><svg class="i"><use href="#center"/></svg></button>
+          <button class="btn ghost icon" data-cmd="justifyRight" aria-label="Align right" aria-pressed="false"><svg class="i"><use href="#right"/></svg></button>
+        </div>
+      </div><div class="gl">Paragraph</div></div>
+    </div>
+
+    <div class="ribbon" id="rib-insert" role="toolbar" aria-label="Insert" hidden>
+      <div class="grp"><div class="rows"><div class="row">
+        <button class="btn ghost bigbtn"><svg class="i"><use href="#table"/></svg>Table</button>
+        <button class="btn ghost bigbtn"><svg class="i"><use href="#rule"/></svg>Divider</button>
+        <button class="btn ghost bigbtn"><svg class="i"><use href="#link"/></svg>Link</button>
+      </div></div><div class="gl">Insert</div></div>
+      <div class="grp"><div class="rows"><div class="row">
+        <button class="btn ghost bigbtn"><svg class="i"><use href="#tag"/></svg>Chapter tag</button>
+        <button class="btn ghost bigbtn"><svg class="i"><use href="#quote"/></svg>Highlight quote</button>
+      </div></div><div class="gl">Textbook</div></div>
+    </div>
+    <div class="ribbon" id="rib-view" role="toolbar" aria-label="View" hidden>
+      <div class="grp"><div class="rows"><div class="row">
+        <button class="btn ghost bigbtn" id="viewRuler" aria-pressed="true"><svg class="i"><use href="#rule"/></svg>Ruler</button>
+      </div></div><div class="gl">Show</div></div>
+      <div class="grp"><div class="rows"><div class="row">
+        <button class="btn ghost" data-nz="0.8">80%</button><button class="btn ghost" data-nz="1">100%</button><button class="btn ghost" data-nz="1.25">125%</button>
+      </div></div><div class="gl">Notes zoom</div></div>
+    </div>
+
+    <div class="ruler" id="ruler" aria-label="Ruler"><div class="r" id="rulerInner"></div></div>
+
+    <div class="notes-work"><div class="notes-page" id="npage"><div class="notes-editor" id="sheet" contenteditable="true" spellcheck="false" aria-label="Note">
+      <h1>Photosynthesis</h1>
+      <p>Plants turn light into stored chemical energy in two linked stages. <span class="chapter-tag">Ch. 8 · Light reactions</span></p>
+      <h2>Light-dependent reactions</h2>
+      <p>These take place in the thylakoid membranes and make ATP and NADPH.</p>
+      <ul><li>Water is split and releases oxygen</li><li>Electrons move down a transport chain</li><li>A proton gradient drives ATP synthase</li></ul>
+      <blockquote class="highlight-quote"><span class="quote-pill">p. 47</span>The Calvin cycle uses ATP and NADPH to fix carbon dioxide into sugar.</blockquote>
+      <h2>Open questions</h2>
+      <p>Why does the cycle slow down at night even though it needs no light directly?</p>
+    </div></div></div>
+    <div class="statusbar"><span id="words">0 words</span><span class="status-line" role="status">Saved</span><span class="spacer"></span>
+      <span class="zoom-ctl" role="group" aria-label="Notes zoom"><button data-nstep="-0.1" aria-label="Zoom notes out"><svg class="i" style="width:13px;height:13px"><use href="#minus"/></svg></button><span class="zoom-val mono" id="npct">100%</span><button data-nstep="0.1" aria-label="Zoom notes in"><svg class="i" style="width:13px;height:13px"><use href="#plus"/></svg></button><button data-nz="1">Fit</button></span>
+    </div>
+  </section></div>
+
+  <div class="pane-gap"></div>
+  <!-- Highlights bar, collapsed -->
+  <div class="rail" aria-label="Highlights (collapsed)"><span class="rb"><svg class="i"><use href="#pin"/></svg></span><span class="badge">3</span><span class="label">Highlights</span></div>
+</div></div></div>
+
+<div class="legend">
+  <div><b>Notes.</b> Tab row and status bar are unchanged. Home, Insert and View tabs sit under it. Home ends at Paragraph. Then comes an optional ruler with indent and tab-stop markers.</div>
+  <div><b>PDF.</b> The strip and status bar are unchanged. Below the strip: a navigation row (thumbnails, page box, printed page, Travel) and a tools row (Select, Highlight, colours, Clip to note). Rows are 44 px with 30 px controls on one centre line, so left and right edges line up. Zoom stays in the status bar like the app has it.</div>
+  <div><b>Try it.</b> Switch One row / Two rows, turn Thumbnails on, select PDF text to clip it, type in the note, use a style or Bold.</div>
+</div>
+
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function seg(id, fn) { var el = $(id); el.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; $$("button", el).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); fn(b.dataset.v); }); }
+
+  /* ribbon tabs */
+  $$(".rtab").forEach(function (t) { t.addEventListener("click", function () {
+    $$(".rtab").forEach(function (x) { x.setAttribute("aria-selected", String(x === t)); });
+    ["home", "insert", "view"].forEach(function (n) { $("#rib-" + n).hidden = n !== t.dataset.tab; });
+  }); });
+
+  /* ruler */
+  var h = "";
+  for (var i = 0; i <= 28; i++) { var x = (i / 28) * 100, big = i % 4 === 0; h += '<span class="tick" style="left:' + x + '%;height:' + (big ? 8 : i % 2 ? 3 : 5) + 'px"></span>'; if (big && i > 0 && i < 28) h += '<span class="num" style="left:' + x + '%">' + (i / 4) + "</span>"; }
+  h += '<span class="ind top" style="left:7%" title="First-line indent"></span><span class="ind bot" style="left:7%" title="Left indent"></span>';
+  [30, 52, 74].forEach(function (p) { h += '<span class="mk" style="left:' + p + '%" title="Tab stop"></span>'; });
+  $("#rulerInner").innerHTML = h;
+  function ruler(on) { $("#ruler").hidden = !on; $$("#segRuler button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.v === "on") === on)); }); $("#viewRuler").setAttribute("aria-pressed", String(on)); }
+  seg("#segRuler", function (v) { ruler(v === "on"); });
+  $("#viewRuler").addEventListener("click", function () { ruler($("#ruler").hidden); });
+
+  /* editor */
+  var sheet = $("#sheet"), npage = $("#npage");
+  $$("[data-cmd], .sty, #btnTag, #btnQuote, [data-hilite], [data-fore]").forEach(function (b) { b.addEventListener("mousedown", function (e) { e.preventDefault(); }); });
+  $$("[data-cmd]").forEach(function (b) { b.addEventListener("click", function () { sheet.focus(); document.execCommand(b.dataset.cmd); sync(); }); });
+  $$(".sty").forEach(function (b) { b.addEventListener("click", function () { sheet.focus(); document.execCommand("formatBlock", false, b.dataset.block); sync(); }); });
+  $("[data-hilite]").addEventListener("click", function () { sheet.focus(); document.execCommand("hiliteColor", false, "#f5c542"); });
+  $("[data-fore]").addEventListener("click", function () { sheet.focus(); document.execCommand("foreColor", false, "#b3261e"); });
+  $("#fontFamily").addEventListener("change", function (e) { sheet.focus(); document.execCommand("fontName", false, e.target.value); });
+  $("#fontSize").addEventListener("change", function (e) { var m = { 10: 2, 12: 3, 14: 4, 18: 5, 24: 6 }; sheet.focus(); document.execCommand("fontSize", false, m[e.target.value]); });
+  function block() { try { var v = document.queryCommandValue("formatBlock").toLowerCase().replace(/[<>]/g, ""); return /^h[1-3]$/.test(v) ? v : "p"; } catch (e) { return "p"; } }
+  function sync() {
+    $$("[data-cmd]").forEach(function (b) { if (b.hasAttribute("aria-pressed")) { var on = false; try { on = document.queryCommandState(b.dataset.cmd); } catch (e) {} b.setAttribute("aria-pressed", String(on)); } });
+    var cur = block(); $$(".sty").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.block === cur)); });
+    $("#words").textContent = sheet.innerText.trim().split(/\s+/).filter(Boolean).length + " words";
+  }
+  document.addEventListener("selectionchange", function () { var a = document.getSelection().anchorNode; if (a && sheet.contains(a)) sync(); });
+  sheet.addEventListener("input", sync); sync();
+
+  function nz(v) { v = Math.max(0.6, Math.min(1.6, Math.round(v * 100) / 100)); npage.style.zoom = v; $("#npct").textContent = Math.round(v * 100) + "%"; }
+  $$("[data-nstep]").forEach(function (b) { b.addEventListener("click", function () { nz((parseFloat(npage.style.zoom) || 1) + Number(b.dataset.nstep)); }); });
+  $$("[data-nz]").forEach(function (b) { b.addEventListener("click", function () { nz(Number(b.dataset.nz)); }); });
+
+  /* PDF */
+  var total = 612, offset = 0, page = 47, zoom = 1, color = "var(--hl)", tool = "select", mode = "one", picked = false;
+  var pg = $("#pg"), scroller = $("#pscroll");
+  var paras = [
+    'The Calvin cycle takes place in the stroma. <span class="hl">It uses ATP and NADPH from the light reactions to fix carbon dioxide into sugar.</span> Each turn of the cycle fixes one molecule of CO<sub>2</sub>, so three turns are needed to make one three-carbon sugar.',
+    'The enzyme rubisco catalyses the first step. Because it also reacts with oxygen, plants lose some of the carbon they fix, a process called photorespiration.',
+    'In C<sub>4</sub> plants, CO<sub>2</sub> is first captured in mesophyll cells and delivered to bundle-sheath cells, which keeps rubisco working where CO<sub>2</sub> is concentrated.'
+  ];
+  function renderPage() {
+    var base = Math.min(scroller.clientWidth - 36 || 400, 560) / 1;
+    pg.style.width = Math.round(base * zoom) + "px"; pg.style.fontSize = (11.5 * zoom) + "px"; pg.style.padding = (8 * zoom) + "% " + (9 * zoom) + "%";
+    pg.innerHTML = "<h4>8.3 The Calvin cycle</h4>" + paras.map(function (t) { return "<p>" + t + "</p>"; }).join("") + '<div class="pn">' + (page + offset) + "</div>";
+    $("#pstat").textContent = "Page " + (page + offset) + " · file page " + page + " of " + total;
+    $("#printed").textContent = "p. " + (page + offset); $("#pInput").value = page;
+    $$(".thumb").forEach(function (t) { t.setAttribute("aria-current", String(Number(t.dataset.p) === page)); });
+    $("#ppct").textContent = Math.round(zoom * 100) + "%";
+  }
+  function go(n) { page = Math.max(1, Math.min(total, n)); renderPage(); }
+  function setZoom(z) { zoom = Math.max(0.5, Math.min(3, Math.round(z * 100) / 100)); renderPage(); }
+  $("#pPrev").onclick = function () { go(page - 1); }; $("#pNext").onclick = function () { go(page + 1); };
+  $("#pInput").addEventListener("change", function (e) { go(parseInt(e.target.value, 10) || page); });
+  $$("[data-pz]").forEach(function (b) { b.onclick = function () { setZoom(zoom + Number(b.dataset.pz)); }; });
+  $$("[data-fit]").forEach(function (b) { b.onclick = function () { setZoom(b.dataset.fit === "w" ? 1 : 0.8); }; });
+
+  var th = $("#thumbs");
+  th.innerHTML = [44, 45, 46, 47, 48, 49, 50].map(function (n) { return '<button class="thumb" data-p="' + n + '" aria-label="Page ' + n + '"><i></i><span>' + n + "</span></button>"; }).join("");
+  th.addEventListener("click", function (e) { var b = e.target.closest(".thumb"); if (b) go(Number(b.dataset.p)); });
+  function thumbs(on) { th.hidden = !on; $("#btnThumb").setAttribute("aria-pressed", String(on)); $$("#segThumbs button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.v === "on") === on)); }); renderPage(); }
+  seg("#segThumbs", function (v) { thumbs(v === "on"); }); $("#btnThumb").onclick = function () { thumbs(th.hidden); };
+
+  function toolsHtml() {
+    var sw = [["var(--hl)", "Yellow"], ["var(--hl-teal)", "Teal"], ["var(--hl-pink)", "Pink"]].map(function (c) { return '<button class="sw" data-color="' + c[0] + '" aria-label="' + c[1] + ' highlight" aria-pressed="' + (color === c[0]) + '" style="background:' + c[0] + '"></button>'; }).join("");
+    return '<span class="tool-seg" role="group" aria-label="Tool"><button class="btn ghost icon" data-tool="select" aria-pressed="' + (tool === "select") + '" aria-label="Select text" title="Select text"><svg class="i"><use href="#cursor"/></svg></button><button class="btn ghost icon" data-tool="hl" aria-pressed="' + (tool === "hl") + '" aria-label="Highlight" title="Highlight"><svg class="i"><use href="#hlt"/></svg></button></span>' +
+      '<span class="sep"></span><span class="swatches" role="group" aria-label="Highlight colour">' + sw + "</span>";
+  }
+  function actionsHtml() {
+    return '<button class="btn" id="tTravel" aria-pressed="false" title="With Travel on, clicking a PDF page opens the notes tagged for that chapter">Travel</button><button class="btn pri" id="tClip" title="Select text in the PDF first" disabled>Clip to note</button>';
+  }
+  function layoutHeader() {
+    $("#tb2").innerHTML = toolsHtml() + '<span class="spacer"></span><button class="btn pri" id="tClip" title="Select text in the PDF first" disabled><svg class="i"><use href="#clip"/></svg>Clip to note</button>';
+    updateClip();
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-tool]"); if (t) { tool = t.dataset.tool; layoutHeader(); return; }
+    var c = e.target.closest("[data-color]"); if (c) { color = c.dataset.color; tool = "hl"; layoutHeader(); return; }
+    var tv = e.target.closest("#tTravel"); if (tv) { tv.setAttribute("aria-pressed", String(tv.getAttribute("aria-pressed") !== "true")); }
+  });
+
+  var pop = $("#selpop");
+  function updateClip() { $$("#tClip").forEach(function (b) { b.disabled = !picked; b.title = picked ? "" : "Select text in the PDF first"; }); }
+  function selInPdf() { var s = document.getSelection(); return s && !s.isCollapsed && pg.contains(s.anchorNode) ? s : null; }
+  function hlSel() { var s = selInPdf(); if (!s) return; var m = document.createElement("span"); m.className = "hl"; if (color !== "var(--hl)") { m.style.background = "color-mix(in srgb, " + color + " 55%, transparent)"; m.style.borderBottomColor = color; } try { s.getRangeAt(0).surroundContents(m); } catch (e) { /* selection spans elements: skipped in the mockup */ } s.removeAllRanges(); pop.style.display = "none"; picked = false; updateClip(); }
+  pg.addEventListener("mouseup", function () {
+    var s = selInPdf(); picked = !!s; updateClip();
+    if (!s) { pop.style.display = "none"; return; }
+    if (tool === "hl") { hlSel(); return; }
+    var r = s.getRangeAt(0).getBoundingClientRect(), pr = scroller.getBoundingClientRect();
+    pop.style.display = "flex"; pop.style.left = Math.max(4, r.left - pr.left + scroller.scrollLeft) + "px"; pop.style.top = Math.max(4, r.top - pr.top + scroller.scrollTop - 42) + "px";
+  });
+  document.addEventListener("mousedown", function (e) { if (!pop.contains(e.target) && !pg.contains(e.target) && !e.target.closest("#tClip")) pop.style.display = "none"; });
+  $("#popHl").addEventListener("mousedown", function (e) { e.preventDefault(); }); $("#popHl").addEventListener("click", hlSel);
+  function clip() {
+    var s = selInPdf(); var text = s ? s.toString().trim() : ""; if (!text) return;
+    sheet.focus(); document.execCommand("insertHTML", false, '<blockquote class="highlight-quote"><span class="quote-pill">p. ' + (page + offset) + "</span>" + text.replace(/</g, "&lt;") + "</blockquote><p><br></p>");
+    pop.style.display = "none"; picked = false; updateClip();
+  }
+  $("#popClip").addEventListener("mousedown", function (e) { e.preventDefault(); }); $("#popClip").addEventListener("click", clip);
+  document.addEventListener("mousedown", function (e) { if (e.target.closest("#tClip")) e.preventDefault(); });
+  document.addEventListener("click", function (e) { if (e.target.closest("#tClip")) clip(); });
+
+  window.addEventListener("resize", renderPage);
+  layoutHeader(); renderPage(); nz(1);
+})();
+</script>

@@ -1,0 +1,131 @@
+import { Check, ChevronDown, MoreHorizontal, Pencil, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { displayName, type RecentNotebook } from "../core/recent";
+import { InlineRename } from "./docks/InlineRename";
+import { RowMenu, type MenuEntry } from "./docks/RowMenu";
+import type { Rect } from "./docks/placeMenu";
+
+interface Props {
+  name: string | null;
+  recent: RecentNotebook[];
+  currentFolder: string | null;
+  disabled: boolean;
+  onPick: (folder: string) => void;
+  onNew: () => void;
+  onOpenFolder: () => void;
+  notebooksFolder: string | null;
+  onSetNotebooksFolder: () => void;
+  onRename: (folder: string, name: string) => void;
+  onRemove: (folder: string) => void;
+  onReveal: (folder: string) => void;
+}
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+
+type Menu = { kind: "edit" | "row"; folder: string; anchor: Rect };
+
+/** The notebook name at the top of the tree, with a panel listing every notebook and a menu per notebook. */
+export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder, notebooksFolder, onSetNotebooksFolder, onRename, onRemove, onReveal }: Props) {
+  const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  const close = () => { setOpen(false); setRenaming(null); setMenu(null); };
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: Event) => {
+      const t = e.target as Node;
+      if (root.current?.contains(t) || (t instanceof Element && t.closest(".dk-menu"))) return;
+      close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || menu) return; // an open menu handles its own Escape
+      if ((e.target as Element | null)?.closest?.(".dk-rename")) return; // the rename field cancels itself
+      if (renaming) setRenaming(null); else close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onDown); window.removeEventListener("keydown", onKey); };
+  }, [open, menu, renaming]);
+
+  const closeMenu = () => setMenu(null);
+  const find = (folder: string) => recent.find((r) => r.folder === folder);
+
+  const items = (m: Menu): MenuEntry[] => {
+    if (m.kind === "edit") {
+      return [
+        { label: "Rename notebook", disabled: !!find(m.folder)?.fresh, onSelect: () => { setOpen(true); setRenaming(m.folder); } },
+        { label: "Show in Finder", onSelect: () => onReveal(m.folder) },
+        { label: "All notebooks", onSelect: () => { setOpen(true); setRenaming(null); } },
+      ];
+    }
+    return [
+      { label: find(m.folder)?.fresh ? "Rename (open it once first)" : "Rename", disabled: !!find(m.folder)?.fresh, onSelect: () => setRenaming(m.folder) },
+      { label: "Show in Finder", onSelect: () => onReveal(m.folder) },
+      "separator",
+      { label: "Remove from list", danger: true, disabled: m.folder === currentFolder, onSelect: () => { close(); onRemove(m.folder); } },
+    ];
+  };
+
+  return (
+    <div ref={root} className="dk-nb">
+      <div className="dk-nb-head">
+        <button type="button" className="dk-nb-switch" onClick={() => { setMenu(null); setOpen((o) => !o); }} aria-expanded={open} aria-haspopup="dialog" disabled={disabled}>
+          <span className="dk-nb-swatch" />
+          <span className="dk-nb-name">{name ?? "No notebook open"}</span>
+          <ChevronDown size={16} strokeWidth={2} />
+        </button>
+        <button
+          type="button"
+          className="dk-ib"
+          aria-label="Edit this notebook"
+          aria-haspopup="menu"
+          disabled={disabled || !currentFolder}
+          onClick={(e) => currentFolder && setMenu({ kind: "edit", folder: currentFolder, anchor: rectOf(e.currentTarget) })}
+        >
+          <Pencil size={14} strokeWidth={2} />
+        </button>
+      </div>
+      {open && (
+        <div className="dk-nb-panel" role="dialog" aria-label="Notebooks">
+          <div className="dk-nb-cap">Your notebooks</div>
+          {recent.length === 0 && <p className="dk-nb-empty">No notebooks yet.</p>}
+          {recent.map((r) => {
+            const current = r.folder === currentFolder;
+            const label = displayName(r);
+            return (
+              <div key={r.folder} data-folder={r.folder} className={"dk-nb-row" + (current ? " dk-nb-row--cur" : "")}>
+                {renaming === r.folder ? (
+                  <InlineRename value={label} label="Notebook name" onCommit={(n) => { setRenaming(null); onRename(r.folder, n); }} onCancel={() => setRenaming(null)} />
+                ) : (
+                  <button type="button" className="dk-nb-main" aria-current={current || undefined} onClick={() => { if (!current) { close(); onPick(r.folder); } }}>
+                    <span className="dk-nb-nm">
+                      <b>{label}</b>
+                      <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}</span>
+                    </span>
+                    {current && <Check size={14} strokeWidth={2.5} aria-label="Open now" />}
+                  </button>
+                )}
+                <button type="button" className="dk-ib" aria-label={`Actions for ${label}`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: "row", folder: r.folder, anchor: rectOf(e.currentTarget) })}>
+                  <MoreHorizontal size={14} strokeWidth={2} />
+                </button>
+              </div>
+            );
+          })}
+          <hr className="dk-menu-sep" />
+          <button type="button" className="dk-nb-act" onClick={() => { close(); onNew(); }}><Plus size={14} strokeWidth={2.5} />New notebook</button>
+          <button type="button" className="dk-nb-act" onClick={() => { close(); onOpenFolder(); }}>Open a notebook folder</button>
+          <button type="button" className="dk-nb-act" onClick={() => { close(); onSetNotebooksFolder(); }} title={notebooksFolder ?? undefined}>
+            {notebooksFolder ? `Notebooks folder: ${notebooksFolder.split("/").filter(Boolean).pop() ?? notebooksFolder}` : "Set notebooks folder…"}
+          </button>
+        </div>
+      )}
+      {menu && find(menu.folder) && (
+        <RowMenu anchor={menu.anchor} label={menu.kind === "edit" ? "Edit this notebook" : `Actions for ${displayName(find(menu.folder)!)}`} items={items(menu)} onClose={closeMenu} />
+      )}
+    </div>
+  );
+}

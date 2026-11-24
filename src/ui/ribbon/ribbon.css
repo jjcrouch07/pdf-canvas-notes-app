@@ -1,0 +1,41 @@
+/* Notes ribbon (docs/prototypes/pane-headers.html). Tokens only. */
+.rtabs { display: flex; gap: 2px; padding: 0 10px; background: var(--surface); height: 30px; align-items: flex-end; flex: none; }
+.rtab { border: 0; background: none; padding: 0 14px; height: 28px; font-weight: 700; font-size: 12px; color: var(--ink-2); border-bottom: 2px solid transparent; }
+.rtab[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .rtab:hover { color: var(--ink); } }
+.ribbon { flex: none; background: var(--surface); border-block: 1px solid var(--line); display: flex; align-items: stretch; padding: 6px 6px 4px; overflow-x: auto; overflow-y: hidden; min-height: 84px; }
+.ribbon[hidden] { display: none; }
+.grp { display: flex; flex-direction: column; justify-content: space-between; padding: 0 8px; border-right: 1px solid var(--line-soft); flex: none; gap: 2px; }
+.grp:last-child { border-right: 0; }
+.grp .rows { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex: 1; }
+.grp .rrow { display: flex; align-items: center; gap: 2px; }
+.grp .gl { text-align: center; font-size: 10.5px; color: var(--ink-2); line-height: 1.2; }
+.ribbon .btn.ghost.icon { height: 28px; width: 28px; }
+.ribbon select.field { height: 28px; }
+.ribbon .sep { height: 18px; }
+.swbtn { position: relative; }
+.swbtn .bar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 1px; }
+.bigbtn { height: 54px !important; flex-direction: column; gap: 3px !important; padding: 0 10px; font-size: 11px !important; }
+.color-menu { position: relative; display: inline-flex; }
+.color-pop { position: fixed; z-index: 60; display: flex; align-items: center; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(23,32,46,0.18); }
+.color-swatch { width: 22px; height: 22px; border-radius: 4px; border: 0; padding: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line-strong); }
+.color-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+
+/* Ruler */
+.ruler { height: 24px; flex: none; background: var(--chrome); border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
+.ruler .r { position: absolute; top: 0; bottom: 0; background: var(--surface); cursor: copy; }
+.ruler .tick { position: absolute; bottom: 0; width: 1px; height: 4px; background: var(--ink-2); opacity: 0.65; pointer-events: none; }
+.ruler .tick.major { height: 8px; }
+.ruler .num { position: absolute; bottom: 9px; left: 0; transform: translateX(-50%); font: 9px var(--font-mono); color: var(--ink-2); }
+.ruler .ind { position: absolute; width: 0; height: 0; margin-left: -5px; border-inline: 5px solid transparent; cursor: ew-resize; touch-action: none; }
+.ruler .ind.top { top: 0; border-top: 7px solid var(--accent); }
+.ruler .ind.bot { bottom: 0; border-bottom: 7px solid var(--accent); }
+.ruler .mk { position: absolute; bottom: 0; width: 10px; height: 11px; margin-left: -5px; cursor: grab; touch-action: none; }
+.ruler .mk::before { content: ""; position: absolute; left: 4px; bottom: 0; width: 2px; height: 10px; background: var(--accent); }
+.ruler .mk::after { content: ""; position: absolute; left: 4px; bottom: 0; width: 6px; height: 2px; background: var(--accent); }
+
+.clip-chip { align-self: center; margin: 0 0 4px auto; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 10px; font: inherit; font-size: 11px; font-weight: 700; border: 1px solid var(--note-line); background: var(--note-tint); color: #8a5a00; }
+.clip-chip .dotc { width: 7px; height: 7px; border-radius: 50%; background: var(--hl); }
+button.clip-chip { cursor: pointer; transition: transform 120ms ease; }
+button.clip-chip.off { background: transparent; border-style: dashed; color: var(--ink-2); border-color: var(--line-strong); font-weight: 400; }
+button.clip-chip:active { transform: scale(0.97); }

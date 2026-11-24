@@ -1,0 +1,165 @@
+import type { Editor } from "@tiptap/core";
+import {
+  AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
+  Minus, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { MARK_COLORS, TEXT_COLORS } from "../../editor/palette";
+import type { ToolbarState } from "../../editor/toolbarState";
+import { Modal } from "../Modal";
+import { ColorMenu } from "./ColorMenu";
+
+type Tab = "home" | "insert" | "view";
+
+interface Props {
+  editor: Editor | null;
+  state: ToolbarState | undefined;
+  /** No note is open. */
+  disabled: boolean;
+  ruler: boolean;
+  onRuler: (on: boolean) => void;
+  onZoomPreset: (z: number) => void;
+  onInsertTag: () => void;
+  onInsertQuote: () => void;
+  /** There is selected text in the PDF to quote. */
+  canQuote: boolean;
+  /** Whether this pane receives clips, and how to make it so; null when there is no workspace around it. */
+  clipTarget?: { isTarget: boolean; onSet: () => void } | null;
+}
+
+const FAMILIES = ["Atkinson Hyperlegible", "Georgia", "Arial", "Courier New"];
+const SIZES = [10, 12, 14, 15, 18, 24];
+const DEFAULT_FAMILY = FAMILIES[0];
+const DEFAULT_SIZE = 15;
+
+const icon = (n: ReactNode) => n;
+const keep = (e: React.MouseEvent) => e.preventDefault(); // keep the editor's selection when a ribbon button is pressed
+
+function withScheme(url: string): string {
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+}
+
+/** Home, Insert and View, as in the mockup. Everything is driven by the editor and its ToolbarState. */
+export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPreset, onInsertTag, onInsertQuote, canQuote, clipTarget = null }: Props) {
+  const [tab, setTab] = useState<Tab>("home");
+  const [linkOpen, setLinkOpen] = useState(false);
+  const run = (fn: (c: ReturnType<Editor["chain"]>) => void) => () => { if (editor) fn(editor.chain().focus()); };
+  const off = disabled || !editor;
+
+  const btn = (label: string, ic: ReactNode, onClick: () => void, pressed?: boolean, dis = off) => (
+    <button type="button" className="btn ghost icon" aria-label={label} title={label} aria-pressed={pressed} onMouseDown={keep} onClick={onClick} disabled={dis}>{ic}</button>
+  );
+
+  const applyLink = (raw: string) => {
+    setLinkOpen(false);
+    if (!editor) return;
+    const href = withScheme(raw);
+    const c = editor.chain().focus();
+    if (editor.state.selection.empty) c.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }).run();
+    else c.extendMarkRange("link").setLink({ href }).run();
+  };
+
+  const font = state?.fontFamily ?? DEFAULT_FAMILY;
+  const size = state?.fontSize ?? DEFAULT_SIZE;
+  const ic = (C: typeof Bold) => <C size={15} strokeWidth={2.2} />;
+
+  return (
+    <>
+      <div className="rtabs" role="tablist" aria-label="Ribbon tabs">
+        {(["home", "insert", "view"] as const).map((t) => (
+          <button key={t} type="button" className="rtab" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+        ))}
+        {clipTarget && (clipTarget.isTarget
+          ? <span className="clip-chip on"><span className="dotc" aria-hidden />Clips go here</span>
+          : <button type="button" className="clip-chip off" onClick={clipTarget.onSet}>Clip here</button>)}
+      </div>
+
+      {tab === "home" && (
+        <div className="ribbon" role="toolbar" aria-label="Home">
+          <div className="grp"><div className="rows"><div className="rrow">
+            {btn("Undo", ic(Undo2), run((c) => c.undo().run()), undefined, off || !state?.canUndo)}
+            {btn("Redo", ic(Redo2), run((c) => c.redo().run()), undefined, off || !state?.canRedo)}
+          </div></div><div className="gl">Undo</div></div>
+
+          <div className="grp"><div className="rows">
+            <div className="rrow" style={{ gap: 4 }}>
+              <select className="field" aria-label="Font" style={{ width: 150 }} value={FAMILIES.includes(font) ? font : DEFAULT_FAMILY} disabled={off}
+                onChange={(e) => { const v = e.target.value; if (editor) (v === DEFAULT_FAMILY ? editor.chain().focus().unsetFontFamily() : editor.chain().focus().setFontFamily(v)).run(); }}>
+                {FAMILIES.map((f) => <option key={f}>{f}</option>)}
+              </select>
+              <select className="field" aria-label="Font size" style={{ width: 58 }} value={SIZES.includes(size) ? size : DEFAULT_SIZE} disabled={off}
+                onChange={(e) => { const v = Number(e.target.value); if (editor) (v === DEFAULT_SIZE ? editor.chain().focus().unsetFontSize() : editor.chain().focus().setFontSize(`${v}px`)).run(); }}>
+                {SIZES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="rrow">
+              {btn("Bold", ic(Bold), run((c) => c.toggleBold().run()), state?.bold)}
+              {btn("Italic", ic(Italic), run((c) => c.toggleItalic().run()), state?.italic)}
+              {btn("Underline", ic(Underline), run((c) => c.toggleUnderline().run()), state?.underline)}
+              {btn("Strikethrough", ic(Strikethrough), run((c) => c.toggleStrike().run()), state?.strike)}
+              <span className="sep" />
+              <ColorMenu label="Highlight colour" colors={MARK_COLORS} current={null} icon={ic(Highlighter)} disabled={off}
+                onPick={(c) => { if (editor) (c ? editor.chain().focus().setHighlight({ color: c }) : editor.chain().focus().unsetHighlight()).run(); }} />
+              <ColorMenu label="Text colour" colors={TEXT_COLORS} current={state?.color ?? null} icon={ic(Baseline)} disabled={off}
+                onPick={(c) => { if (editor) (c ? editor.chain().focus().setColor(c) : editor.chain().focus().unsetColor()).run(); }} />
+            </div>
+          </div><div className="gl">Font</div></div>
+
+          <div className="grp"><div className="rows">
+            <div className="rrow">
+              {btn("Bullets", ic(List), run((c) => c.toggleBulletList().run()), state?.bullets)}
+              {btn("Numbering", ic(ListOrdered), run((c) => c.toggleOrderedList().run()), state?.numbers)}
+              {btn("Decrease indent", ic(IndentDecrease), run((c) => c.indentLess().run()))}
+              {btn("Increase indent", ic(IndentIncrease), run((c) => c.indentMore().run()))}
+            </div>
+            <div className="rrow">
+              {btn("Align left", ic(AlignLeft), run((c) => c.setTextAlign("left").run()), state?.align === "left")}
+              {btn("Centre", ic(AlignCenter), run((c) => c.setTextAlign("center").run()), state?.align === "center")}
+              {btn("Align right", ic(AlignRight), run((c) => c.setTextAlign("right").run()), state?.align === "right")}
+            </div>
+          </div><div className="gl">Paragraph</div></div>
+        </div>
+      )}
+
+      {tab === "insert" && (
+        <div className="ribbon" role="toolbar" aria-label="Insert">
+          <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table size={20} strokeWidth={2.2} />Table</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.setHorizontalRule().run())}><Minus size={20} strokeWidth={2.2} />Divider</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={() => setLinkOpen(true)}><Link size={20} strokeWidth={2.2} />Link</button>
+          </div></div><div className="gl">Insert</div></div>
+          <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
+          </div></div><div className="gl">Textbook</div></div>
+          {state?.inTable && (
+            <div className="grp"><div className="rows">
+              <div className="rrow">
+                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.addRowAfter().run())}>Add row</button>
+                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.addColumnAfter().run())}>Add column</button>
+              </div>
+              <div className="rrow">
+                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteRow().run())}>Delete row</button>
+                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteColumn().run())}>Delete column</button>
+                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteTable().run())}>Delete table</button>
+              </div>
+            </div><div className="gl">Table</div></div>
+          )}
+        </div>
+      )}
+
+      {tab === "view" && (
+        <div className="ribbon" role="toolbar" aria-label="View">
+          <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" aria-pressed={ruler} onClick={() => onRuler(!ruler)}>{icon(<Ruler size={20} strokeWidth={2.2} />)}Ruler</button>
+          </div></div><div className="gl">Show</div></div>
+          <div className="grp"><div className="rows"><div className="rrow">
+            {[0.8, 1, 1.25].map((z) => <button key={z} type="button" className="btn ghost" onClick={() => onZoomPreset(z)}>{Math.round(z * 100)}%</button>)}
+          </div></div><div className="gl">Notes zoom</div></div>
+        </div>
+      )}
+
+      {linkOpen && <Modal title="Add link" confirmLabel="Add link" input={{ label: "Web address", placeholder: "example.com" }} onConfirm={applyLink} onCancel={() => setLinkOpen(false)} />}
+    </>
+  );
+}

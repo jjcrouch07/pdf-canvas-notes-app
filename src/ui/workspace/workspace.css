@@ -1,0 +1,51 @@
+/* Workspace: nested splits of panes, each with its own tab strip. Class names follow the approved prototype. */
+.tiles { flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; position: relative; }
+.split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
+.split-row { flex-direction: row; }
+.split-col { flex-direction: column; }
+.cell { min-width: 0; min-height: 0; display: flex; }
+.ws-empty { flex: 1; min-height: 0; height: 100%; display: grid; place-items: center; color: var(--ink-2); }
+
+.pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); position: relative; }
+.pane-body { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pane-body > .col { flex: 1; min-height: 0; }
+
+.ptabs { height: var(--h-strip); flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 6px; background: var(--chrome, var(--surface)); border-bottom: 1px solid var(--line); overflow: hidden; }
+.ptab { height: 32px; display: flex; align-items: center; padding: 0 4px 0 0; background: var(--line-soft); border-top: 3px solid var(--line-strong); border-radius: 4px 4px 0 0; font-size: 12px; min-width: 0; max-width: 180px; flex: 0 1 auto; }
+.ptab-main { display: flex; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 4px 0 10px; border: none; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 4px; }
+.ptab-main:focus-visible, .ptab .x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ptab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptab.on { background: var(--accent-tint, var(--surface)); font-weight: 700; }
+.pane.focus .ptab.on { border-top-color: var(--accent); color: var(--accent-ink, inherit); }
+.ptab .x { width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: none; background: none; border-radius: 4px; color: var(--ink-2); flex: none; cursor: pointer; transition: background-color 120ms ease; }
+.ptab .x:hover { background: var(--line); }
+.ptab .x:active, .pgrow .btn:active { transform: scale(0.97); }
+.pgrow { margin-left: auto; display: flex; gap: 2px; padding-bottom: 1px; flex: none; align-items: center; }
+
+.pgrow .btn span { font-size: 16px; line-height: 1; }
+.tabmenu { position: fixed; z-index: 40; min-width: 180px; display: flex; flex-direction: column; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.2); transform-origin: top left; animation: tabmenu-in 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+.tabmenu button { text-align: left; height: 30px; padding: 0 10px; border: none; border-radius: 5px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.tabmenu button:hover:not(:disabled), .tabmenu button:focus-visible { background: var(--accent-tint, var(--line-soft)); outline: none; }
+.tabmenu button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.tabmenu button:disabled { color: var(--ink-2); opacity: 0.55; cursor: default; }
+@keyframes tabmenu-in { from { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .tabmenu { animation: none; } }
+
+/* Resize bars: 5px visible, wider invisible hit area; accent on hover, drag and keyboard focus. */
+.rz { flex: none; position: relative; z-index: 5; background: var(--line); touch-action: none; user-select: none; -webkit-user-select: none; transition: background-color 120ms ease; }
+.rz::before { content: ""; position: absolute; inset: 0; }
+.split-row > .rz { width: 5px; cursor: col-resize; }
+.split-row > .rz::before { inset: 0 -3px; }
+.split-col > .rz { height: 5px; cursor: row-resize; }
+.split-col > .rz::before { inset: -3px 0; }
+.rz.drag { background: var(--accent); }
+.rz:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .rz:hover { background: var(--accent); } }
+body.dragging-col, body.dragging-col * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+body.dragging-row, body.dragging-row * { cursor: row-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+
+/* Pointer drags: the label follows the pointer; the zone shows where the drop lands inside the pane. */
+.drag-label { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; max-width: 220px; padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--accent); color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,0.2); will-change: transform; }
+.zone { position: absolute; z-index: 30; pointer-events: none; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); transition: left 120ms cubic-bezier(0.23, 1, 0.32, 1), top 120ms cubic-bezier(0.23, 1, 0.32, 1), width 120ms cubic-bezier(0.23, 1, 0.32, 1), height 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+body.dragging-item, body.dragging-item * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+@media (prefers-reduced-motion: reduce) { .zone { transition: none; } }
