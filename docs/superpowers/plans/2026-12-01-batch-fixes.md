@@ -78,7 +78,7 @@
 
 - [ ] **Step 1: Write failing tests.** `pageNumbers.test.ts`: offset 12, `pageFromLabel("1", 300, {labels:null, offset:12})` is 13; `"0"`, `"-1"`, `"abc"`, `""` and `"289"` (file page 301) are null; labels `["i","ii","1","2"]` with no offset: `"ii"` is 2 and `"2"` is 4; no labels, no offset: `"7"` is 7. `pageBox.test.ts`: the input shows the printed label for the current page; typing `5` + Enter calls `onGoto` with `resolve("5")`; an unresolvable entry restores the box and calls nothing; the aria-label is `Page`.
 - [ ] **Step 2: Run** both files. Expected: FAIL.
-- [ ] **Step 3: Implement** `pageFromLabel`, then update `PageBox` and its two call sites. Remove the now-unused `parsePageInput` only if nothing else imports it (check with grep), keeping its test otherwise. Keep the small `p. N` hint in `PdfColumn` only if it no longer duplicates the box; remove it if identical.
+- [ ] **Step 3: Implement** `pageFromLabel`, then update `PageBox` and its two call sites. Remove the now-unused `parsePageInput` only if nothing else imports it (check with grep), keeping its test otherwise. Remove the `p. N` chip beside the box in `PdfColumn.tsx` (the `.printed` span): the box now shows that number. The owner's example: file page 463 of 649 with printed page 448 must show `448` in the box and `/ <printed label of page 649>`; typing `448` goes to file page 463. Delete the `.printed` CSS if nothing else uses it.
 - [ ] **Step 4: Run** both files, then `npm run typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: page box takes the printed page number`.
 
