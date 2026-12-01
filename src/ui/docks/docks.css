@@ -45,6 +45,7 @@
 .dk-nb-head > .dk-ib { margin-top: 4px; }
 .dk-nb-panel { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(23, 32, 46, 0.2); padding: 6px; display: flex; flex-direction: column; gap: 2px; transform-origin: top center; animation: dk-pop var(--dk-menu-ms) var(--ease-out); }
 .dk-nb-cap { padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--dk-ink-3); }
+.dk-nb-sec { padding: 6px 8px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--dk-ink-3); overflow-wrap: anywhere; }
 .dk-nb-empty { padding: 8px; margin: 0; color: var(--dk-ink-3); }
 .dk-nb-row { display: flex; align-items: flex-start; gap: 4px; padding: 2px 2px 2px 0; border-radius: 5px; min-width: 0; }
 .dk-nb-row--cur { background: var(--accent-tint); }
@@ -159,3 +160,5 @@
   .dk-tabs button:active, .dk-dotf:active { transform: none; }
   .dk-flash { animation: none; outline: 2px solid var(--accent); }
 }
+.dk-secpick { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.dk-secpick + .field { margin-top: 8px; }

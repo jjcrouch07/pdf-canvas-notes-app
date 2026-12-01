@@ -5,7 +5,7 @@
 
 export interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; openedAt: number; /** Set only on list entries found in the notebooks folder that were never opened here (no counts yet); never stored. */ fresh?: boolean }
+export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; openedAt: number; /** The semester folder it sits in (from the folder scan; never stored). */ section?: string | null; /** Set only on list entries found in the notebooks folder that were never opened here (no counts yet); never stored. */ fresh?: boolean }
 export interface OpenState { bookId: string | null; pageIds: string[]; activePageId: string | null }
 
 const RECENT = "pdfnotes.recent";

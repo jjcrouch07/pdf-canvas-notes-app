@@ -191,3 +191,41 @@ describe("NotebookSwitcher", () => {
     m.unmount();
   });
 });
+
+describe("NotebookSwitcher sections", () => {
+  const sectioned: RecentNotebook[] = [
+    { folder: "/nb/Spring/Art", name: "Art", books: 0, notes: 0, openedAt: 3, section: "Spring 2027" },
+    { folder: "/nb/Fall/Bio", name: "Bio", books: 1, notes: 2, openedAt: 2, section: "Fall 2026" },
+    { folder: "/nb/Loose", name: "Loose", books: 0, notes: 0, openedAt: 1, section: null },
+    { folder: "/nb/Fall/Math", name: "Math", books: 0, notes: 0, openedAt: 0, section: "Fall 2026" },
+  ];
+  const mountSections = (list: RecentNotebook[]) => {
+    const onPick = vi.fn();
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    act(() => root.render(h(NotebookSwitcher, { name: "Bio", recent: list, currentFolder: "/nb/Fall/Bio", disabled: false, notebooksFolder: "/nb", onPick, onNew: vi.fn(), onOpenFolder: vi.fn(), onSetNotebooksFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() })));
+    act(() => { document.querySelector<HTMLElement>(".dk-nb-switch")!.click(); });
+    return { onPick, unmount: () => { act(() => root.unmount()); el.remove(); } };
+  };
+
+  it("groups notebooks under a heading per section, sections by name, loose notebooks last", () => {
+    const m = mountSections(sectioned);
+    const heads = [...document.querySelectorAll(".dk-nb-sec")].map((e) => e.textContent);
+    expect(heads).toEqual(["Fall 2026", "Spring 2027", "No section"]);
+    const rows = [...document.querySelectorAll<HTMLElement>(".dk-nb-row")].map((r) => r.dataset.folder);
+    expect(rows).toEqual(["/nb/Fall/Bio", "/nb/Fall/Math", "/nb/Spring/Art", "/nb/Loose"]);
+    m.unmount();
+  });
+  it("picking a row inside a section still opens that notebook", () => {
+    const m = mountSections(sectioned);
+    act(() => { document.querySelector<HTMLElement>('.dk-nb-row[data-folder="/nb/Spring/Art"] .dk-nb-main')!.click(); });
+    expect(m.onPick).toHaveBeenCalledWith("/nb/Spring/Art");
+    m.unmount();
+  });
+  it("shows no headings when no notebook has a section", () => {
+    const m = mountSections(sectioned.map((r) => ({ ...r, section: null })));
+    expect(document.querySelector(".dk-nb-sec")).toBeNull();
+    m.unmount();
+  });
+});

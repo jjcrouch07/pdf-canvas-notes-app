@@ -17,7 +17,7 @@ import {
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook } from "../core/notebookFolder";
+import { createSection, hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook, type ScannedNotebook } from "../core/notebookFolder";
 import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
@@ -51,6 +51,8 @@ interface Toast { text: string; action?: { label: string; run: () => void } }
 /** A text selection in a PDF, with the textbook it came from and the tab (`owner`) it was made in. */
 interface Clip { sel: PdfSelection; bookId: string; owner: string }
 
+/** The Section dropdown value that means "type a new section name" (a slash can never be in a folder name). */
+const NEW_SECTION = "/new";
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 const folderName = (folder: string) => folder.replace(/\/+$/, "").split("/").pop() ?? folder;
 const fileStem = (path: string) => (path.split("/").pop() ?? "textbook").replace(/\.pdf$/i, "");
@@ -79,7 +81,7 @@ export default function App() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
   const [notebooksFolder, setNotebooksFolder] = useState<string | null>(() => { const s = store(); return s ? loadNotebooksFolder(s) : null; });
-  const [scanned, setScanned] = useState<{ folder: string; name: string }[]>([]);
+  const [scanned, setScanned] = useState<ScannedNotebook[]>([]);
   const [hidden, setHidden] = useState<string[]>(() => { const s = store(); return s ? loadHidden(s) : []; });
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
   // Saved widths are range-checked but not fitted to this window: the CSS shrinks the panes when the window is narrow, so the saved preference survives a small window.
@@ -92,7 +94,9 @@ export default function App() {
   const [renameRequest, setRenameRequest] = useState<{ id: string; nonce: number } | null>(null);
   const notebooks = useMemo(() => listNotebooks(recent, scanned, notebooksFolder, hidden), [recent, scanned, notebooksFolder, hidden]);
   const [pendingDelete, setPendingDelete] = useState<{ kind: "highlight" | "note" | "book" | "notebook"; id: string } | null>(null);
-  const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string }>(null);
+  /** `section` is "" for none, a section's name, or NEW_SECTION to type a new one in `newSection`. */
+  const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string; section: string; newSection: string }>(null);
+  const sectionNames = useMemo(() => [...new Set(scanned.flatMap((n) => (n.section ? [n.section] : [])))].sort((a, b) => a.localeCompare(b)), [scanned]);
 
   /** Live PDF viewers by tab id, and live note editors by pane id. */
   const pdfRefs = useRef(new Map<string, PdfPaneHandle>()).current;
@@ -492,11 +496,14 @@ export default function App() {
       rememberNotebooksFolder(picked);
       parent = picked;
     }
-    setNameDialog({ kind: "notebook", parent });
+    setNameDialog({ kind: "notebook", parent, section: "", newSection: "" });
   };
 
-  const createNotebook = (parent: string, name: string) => guard("Creating notebook…", async () => {
-    const folder = `${parent.replace(/\/+$/, "")}/${name}`;
+  const createNotebook = (parent: string, name: string, section: string, newSection: string) => guard("Creating notebook…", async () => {
+    let where = parent.replace(/\/+$/, "");
+    if (section === NEW_SECTION) where = await createSection({ exists, mkdir: (path) => mkdir(path, { recursive: true }) }, parent, newSection);
+    else if (section) where = `${where}/${section}`;
+    const folder = `${where}/${name}`;
     if (await exists(folder)) throw new Error(`A folder called ${name} already exists there. Pick another name, or use Open a notebook folder.`);
     await mkdir(`${folder}/textbooks`, { recursive: true });
     setNameDialog(null);
@@ -1077,11 +1084,27 @@ export default function App() {
       {nameDialog?.kind === "notebook" && (
         <Modal
           title="Name the notebook"
-          body={`It will be a folder inside ${folderName(nameDialog.parent)}.`}
+          body={`It will be a folder inside ${folderName(nameDialog.section && nameDialog.section !== NEW_SECTION ? `${nameDialog.parent}/${nameDialog.section}` : nameDialog.parent)}.`}
           confirmLabel="Create notebook"
           busy={!!busy}
           input={{ label: "Notebook name", placeholder: "Biology 101" }}
-          onConfirm={(name) => void createNotebook(nameDialog.parent, name)}
+          blocked={nameDialog.section === NEW_SECTION && nameDialog.newSection.trim() === ""}
+          extra={(
+            <>
+              <label className="dk-secpick">
+                <span>Section (for example a semester)</span>
+                <select className="field" aria-label="Section" value={nameDialog.section} disabled={!!busy} onChange={(e) => setNameDialog({ ...nameDialog, section: e.target.value })}>
+                  <option value="">No section</option>
+                  {sectionNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                  <option value={NEW_SECTION}>New section…</option>
+                </select>
+              </label>
+              {nameDialog.section === NEW_SECTION && (
+                <input className="field" aria-label="New section name" placeholder="Fall 2026" value={nameDialog.newSection} disabled={!!busy} onChange={(e) => setNameDialog({ ...nameDialog, newSection: e.target.value })} />
+              )}
+            </>
+          )}
+          onConfirm={(name) => void createNotebook(nameDialog.parent, name, nameDialog.section, nameDialog.newSection)}
           onCancel={() => setNameDialog(null)}
         />
       )}
