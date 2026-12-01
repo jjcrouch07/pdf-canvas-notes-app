@@ -91,7 +91,7 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
       const next = isTop ? { a: t, b: cur.b } : { a: cur.a, b: t };
       if (next.a === cur.a && next.b === cur.b) return;
       if (next.b > count - 1) { appendBlankLines(editor, next.b - (count - 1)); added += next.b - (count - 1); }
-      editor.commands.resizeTabStop({ stop: run.stop, oldA: cur.a, oldB: cur.b, a: next.a, b: next.b });
+      editor.commands.resizeTabStop({ stop: run.stop, oldA: cur.a, oldB: cur.b, a: next.a, b: next.b, kind: run.kind });
       if (added > 0) added -= dropTrailingBlankLines(editor, next.b, added);
       cur = next;
     };
@@ -137,7 +137,7 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
             <span className="h t" onPointerDown={dragEnd(r, true)} />
             <span className="h b" onPointerDown={dragEnd(r, false)} />
             <span className="tag">
-              {`${inches(r.stop)}″ · ${lines(r.b - r.a + 1)}`}
+              {`${inches(r.stop)}″ · ${r.kind === "left" ? "" : `${r.kind} · `}${lines(r.b - r.a + 1)}`}
               <button type="button" className="x" aria-label={`Remove the ${inches(r.stop)} inch stop from ${lines(r.b - r.a + 1)}`} title="Remove this stop"
                 onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}
                 onClick={() => { setHover(null); editor?.commands.removeTabStopFromBlocks({ stop: r.stop, a: r.a, b: r.b }); }}>×</button>
