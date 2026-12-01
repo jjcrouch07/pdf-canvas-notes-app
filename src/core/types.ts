@@ -7,7 +7,8 @@ export interface HlRect { x: number; y: number; w: number; h: number }
 export type HlColor = "yellow" | "teal" | "pink";
 
 /** `page` is the 1-based file page. */
-export interface Highlight { id: string; bookId: string; page: number; text: string; rects: HlRect[]; created: number; color?: HlColor }
+/** `box` marks a text box typed onto the page: `rects[0]` is its place and `text` what was typed. Absent on ordinary highlights. */
+export interface Highlight { id: string; bookId: string; page: number; text: string; rects: HlRect[]; created: number; color?: HlColor; box?: true }
 
 export interface ManualEntry { title: string; page: number }
 
@@ -26,7 +27,7 @@ export interface NotePage {
   title: string;
   created: number;
   doc: JSONContent;
-  /** Set on a sub-note: the id of its top-level parent. One level only. */
+  /** Legacy: sub-notes were removed. Older files may still carry it; loading strips it (see flattenNotes). */
   parentId?: string;
   [extra: string]: unknown;
 }

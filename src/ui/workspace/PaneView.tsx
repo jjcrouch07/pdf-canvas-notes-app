@@ -8,6 +8,8 @@ export interface PaneViewProps {
   pane: Pane;
   focused: boolean;
   title: (t: Tab) => string;
+  editTitle?: (t: Tab) => string;
+  onRenameTab?: (tab: Tab, title: string) => void;
   renderTab: (pane: Pane, tab: Tab, focused: boolean, clipTarget: ClipTarget | null) => ReactNode;
   onFocus: () => void;
   onActivate: (tabId: string) => void;
@@ -37,6 +39,8 @@ export function PaneView(p: PaneViewProps) {
         pane={p.pane}
         focused={p.focused}
         title={p.title}
+        editTitle={p.editTitle}
+        onRenameTab={p.onRenameTab}
         onActivate={p.onActivate}
         onClose={p.onClose}
         onNewNote={p.onNewNote}

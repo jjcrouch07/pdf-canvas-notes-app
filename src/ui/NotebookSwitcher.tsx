@@ -20,6 +20,15 @@ interface Props {
   onReveal: (folder: string) => void;
 }
 
+/** Sections by name with their notebooks (keeping the list's order inside each), loose notebooks last. Headings only when any notebook has a section. */
+export function groupBySection(list: RecentNotebook[]): { section: string | null; items: RecentNotebook[] }[] {
+  if (!list.some((r) => r.section)) return [{ section: null, items: list }];
+  const names = [...new Set(list.flatMap((r) => (r.section ? [r.section] : [])))].sort((a, b) => a.localeCompare(b));
+  const groups = names.map((n) => ({ section: n as string | null, items: list.filter((r) => r.section === n) }));
+  const loose = list.filter((r) => !r.section);
+  return loose.length ? [...groups, { section: null, items: loose }] : groups;
+}
+
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
 
@@ -93,28 +102,33 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
         <div className="dk-nb-panel" role="dialog" aria-label="Notebooks">
           <div className="dk-nb-cap">Your notebooks</div>
           {recent.length === 0 && <p className="dk-nb-empty">No notebooks yet.</p>}
-          {recent.map((r) => {
-            const current = r.folder === currentFolder;
-            const label = displayName(r);
-            return (
-              <div key={r.folder} data-folder={r.folder} className={"dk-nb-row" + (current ? " dk-nb-row--cur" : "")}>
-                {renaming === r.folder ? (
-                  <InlineRename value={label} label="Notebook name" onCommit={(n) => { setRenaming(null); onRename(r.folder, n); }} onCancel={() => setRenaming(null)} />
-                ) : (
-                  <button type="button" className="dk-nb-main" aria-current={current || undefined} onClick={() => { if (!current) { close(); onPick(r.folder); } }}>
-                    <span className="dk-nb-nm">
-                      <b>{label}</b>
-                      <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}</span>
-                    </span>
-                    {current && <Check size={14} strokeWidth={2.5} aria-label="Open now" />}
+          {groupBySection(recent).map((g) => (
+            <div key={g.section ?? "none"} className="dk-nb-grp">
+              {(g.section || recent.some((r) => r.section)) && <div className="dk-nb-sec">{g.section ?? "No section"}</div>}
+            {g.items.map((r) => {
+              const current = r.folder === currentFolder;
+              const label = displayName(r);
+              return (
+                <div key={r.folder} data-folder={r.folder} className={"dk-nb-row" + (current ? " dk-nb-row--cur" : "")}>
+                  {renaming === r.folder ? (
+                    <InlineRename value={label} label="Notebook name" onCommit={(n) => { setRenaming(null); onRename(r.folder, n); }} onCancel={() => setRenaming(null)} />
+                  ) : (
+                    <button type="button" className="dk-nb-main" aria-current={current || undefined} onClick={() => { if (!current) { close(); onPick(r.folder); } }}>
+                      <span className="dk-nb-nm">
+                        <b>{label}</b>
+                        <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}</span>
+                      </span>
+                      {current && <Check size={14} strokeWidth={2.5} aria-label="Open now" />}
+                    </button>
+                  )}
+                  <button type="button" className="dk-ib" aria-label={`Actions for ${label}`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: "row", folder: r.folder, anchor: rectOf(e.currentTarget) })}>
+                    <MoreHorizontal size={14} strokeWidth={2} />
                   </button>
-                )}
-                <button type="button" className="dk-ib" aria-label={`Actions for ${label}`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: "row", folder: r.folder, anchor: rectOf(e.currentTarget) })}>
-                  <MoreHorizontal size={14} strokeWidth={2} />
-                </button>
-              </div>
-            );
-          })}
+                </div>
+              );
+            })}
+            </div>
+          ))}
           <hr className="dk-menu-sep" />
           <button type="button" className="dk-nb-act" onClick={() => { close(); onNew(); }}><Plus size={14} strokeWidth={2.5} />New notebook</button>
           <button type="button" className="dk-nb-act" onClick={() => { close(); onOpenFolder(); }}>Open a notebook folder</button>

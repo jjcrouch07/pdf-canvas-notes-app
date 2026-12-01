@@ -46,3 +46,14 @@ export function pageLabel(filePage: number, src: PageLabelSource): string {
   }
   return src.labels?.[filePage - 1] ?? String(filePage);
 }
+
+/**
+ * The file page whose printed label is `text` (trimmed, any case), or null when no page of 1..`total` has it.
+ * It matches exactly what `pageLabel` shows, so what the page box displays is what it accepts.
+ */
+export function pageFromLabel(text: string, total: number, src: PageLabelSource): number | null {
+  const want = text.trim().toLowerCase();
+  if (!want) return null;
+  for (let page = 1; page <= total; page++) if (pageLabel(page, src).toLowerCase() === want) return page;
+  return null;
+}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { migrateSectionsToNotes } from "../../src/core/migrate";
-import { noteTree } from "../../src/core/noteTree";
 import type { NotePage } from "../../src/core/types";
 
 const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }] };
@@ -8,8 +7,9 @@ const pg = (id: string): NotePage => ({ id, title: id.toUpperCase(), created: 1,
 const pages = () => ({ p1: pg("p1"), p2: pg("p2"), p3: pg("p3") });
 let n = 0;
 const newId = () => `new${++n}`;
+/** The section -> pages shape the migration builds (a section is a note that others name as their parent). */
 const tree = (r: ReturnType<typeof migrateSectionsToNotes>) =>
-  noteTree({ books: [], highlights: [], removedFiles: [], pages: r.pages, order: r.order }).map((x) => [x.page.title, x.children.map((c) => c.title)]);
+  r.order.filter((id) => !r.pages[id].parentId).map((id) => [r.pages[id].title, r.order.filter((c) => r.pages[c].parentId === id).map((c) => r.pages[c].title)]);
 
 describe("migrateSectionsToNotes", () => {
   it("turns each section into a parent note with its pages as sub-notes, in order", () => {

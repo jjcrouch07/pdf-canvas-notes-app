@@ -7,6 +7,8 @@ export interface TabMenuProps {
   onSplitRight: () => void;
   onSplitBelow: () => void;
   onMoveToOther: () => void;
+  /** When given, the menu has a Rename item. */
+  onRename?: () => void;
   onClose: () => void;
 }
 
@@ -42,13 +44,14 @@ export function TabMenu(p: TabMenuProps) {
   const run = (fn: () => void) => () => { fn(); onClose(); };
   // Keep it on screen: the menu is about 190 by 110 px.
   const left = Math.max(4, Math.min(p.x, window.innerWidth - 196));
-  const top = Math.max(4, Math.min(p.y, window.innerHeight - 116));
+  const top = Math.max(4, Math.min(p.y, window.innerHeight - (p.onRename ? 144 : 116)));
 
   return (
     <div ref={ref} className="tabmenu" role="menu" aria-label="Tab menu" style={{ left, top }} onKeyDown={onKeyDown}>
       <button type="button" role="menuitem" disabled={!p.canSplit} onClick={run(p.onSplitRight)}>Split right</button>
       <button type="button" role="menuitem" disabled={!p.canSplit} onClick={run(p.onSplitBelow)}>Split below</button>
       <button type="button" role="menuitem" onClick={run(p.onMoveToOther)}>Move to other pane</button>
+      {p.onRename && <button type="button" role="menuitem" onClick={run(p.onRename)}>Rename</button>}
     </div>
   );
 }

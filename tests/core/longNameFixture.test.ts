@@ -28,7 +28,7 @@ describe("makeLongNameNotebook", () => {
       expect(warnings).toEqual(["Your notes were updated to the new format. The old file was kept as notes.v2.json.bak."]);
       expect(data.books).toHaveLength(2);
       expect(data.highlights).toHaveLength(3);
-      expect(data.pages.p5.parentId).toBe("s1");
+      expect(data.pages.p5.parentId).toBeUndefined();
       expect(data.order).toHaveLength(Object.keys(data.pages).length);
       expect(() => execFileSync("node", ["scripts/makeLongNameNotebook.mjs", dir], { stdio: "pipe" })).toThrow();
     } finally {

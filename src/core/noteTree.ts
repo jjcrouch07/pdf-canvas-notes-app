@@ -1,29 +1,25 @@
-import type { NotebookData, NotePage } from "./types";
+import type { NotePage } from "./types";
 
-export interface NoteNode { page: NotePage; children: NotePage[] }
-
-/** Top-level notes in `order`, each with its sub-notes in `order`. */
-export function noteTree(data: NotebookData): NoteNode[] {
-  const nodes = new Map<string, NoteNode>();
-  const out: NoteNode[] = [];
-  for (const id of data.order) {
-    const page = data.pages[id];
-    if (page && !page.parentId) {
-      const node = { page, children: [] };
-      nodes.set(id, node);
-      out.push(node);
-    }
+/**
+ * Notes used to nest (a `parentId` on a sub-note). They no longer do: every note is top-level, in `order`.
+ * Strips any `parentId` an older file still carries; `fixed` counts how many it removed. Nothing else changes.
+ */
+export function flattenNotes(pages: Record<string, NotePage>): { pages: Record<string, NotePage>; fixed: number } {
+  let fixed = 0;
+  const next: Record<string, NotePage> = {};
+  for (const [id, page] of Object.entries(pages)) {
+    if (page.parentId === undefined) { next[id] = page; continue; }
+    const { parentId: _drop, ...rest } = page;
+    void _drop;
+    next[id] = rest as NotePage;
+    fixed++;
   }
-  for (const id of data.order) {
-    const page = data.pages[id];
-    if (page?.parentId) nodes.get(page.parentId)?.children.push(page);
-  }
-  return out;
+  return fixed === 0 ? { pages, fixed } : { pages: next, fixed };
 }
 
 /**
- * Repairs a hand-edited or damaged notes file: every page is in `order` exactly once, ids with no page
- * are dropped, and a `parentId` must point at an existing top-level page. `fixed` counts repairs.
+ * Repairs a hand-edited or damaged notes file: every page is in `order` exactly once and ids with no page
+ * are dropped. `fixed` counts those repairs. Old sub-notes are flattened quietly (not counted: nothing was wrong).
  */
 export function normalizeNotes(pages: Record<string, NotePage>, order: unknown): { pages: Record<string, NotePage>; order: string[]; fixed: number } {
   let fixed = 0;
@@ -35,15 +31,5 @@ export function normalizeNotes(pages: Record<string, NotePage>, order: unknown):
     out.push(id);
   }
   for (const id of Object.keys(pages)) if (!seen.has(id)) { seen.add(id); out.push(id); fixed++; }
-  const next: Record<string, NotePage> = {};
-  for (const [id, page] of Object.entries(pages)) {
-    const parent = page.parentId === undefined ? undefined : pages[page.parentId];
-    if (page.parentId !== undefined && (!parent || parent.parentId !== undefined)) {
-      const { parentId: _drop, ...rest } = page;
-      void _drop;
-      next[id] = rest as NotePage;
-      fixed++;
-    } else next[id] = page;
-  }
-  return { pages: next, order: out, fixed };
+  return { pages: flattenNotes(pages).pages, order: out, fixed };
 }

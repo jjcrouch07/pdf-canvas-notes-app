@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filePageOf, offsetFrom, pageLabel, printedPage } from "../../src/core/pageNumbers";
+import { filePageOf, offsetFrom, pageFromLabel, pageLabel, printedPage } from "../../src/core/pageNumbers";
 
 describe("pageLabel", () => {
   it("prints the page number the book shows once an offset is set", () => {
@@ -32,5 +32,30 @@ describe("offset math", () => {
   });
   it("never returns a file page below 1", () => {
     expect(filePageOf(-20, 12)).toBe(1);
+  });
+});
+
+describe("pageFromLabel", () => {
+  const off = { labels: null, offset: 12 };
+  it("turns a printed number into the file page, using the offset", () => {
+    expect(pageFromLabel("1", 300, off)).toBe(13);
+    expect(pageFromLabel(" 448 ", 649, { labels: null, offset: 15 })).toBe(463);
+  });
+  it("finds a front-matter page by its roman label", () => {
+    expect(pageFromLabel("v", 300, off)).toBe(5);
+    expect(pageFromLabel("V", 300, off)).toBe(5);
+  });
+  it.each(["", "0", "-1", "abc", "4.5", "289"])("answers null for %j (no such printed page)", (text) => {
+    expect(pageFromLabel(text, 300, off)).toBeNull();
+  });
+  it("matches the PDF's own labels when no offset is set", () => {
+    const src = { labels: ["i", "ii", "1", "2"], offset: null };
+    expect(pageFromLabel("ii", 4, src)).toBe(2);
+    expect(pageFromLabel("2", 4, src)).toBe(4);
+    expect(pageFromLabel("3", 4, src)).toBeNull();
+  });
+  it("reads a plain number as the file page when the PDF has no labels and no offset is set", () => {
+    expect(pageFromLabel("7", 20, { labels: null, offset: null })).toBe(7);
+    expect(pageFromLabel("21", 20, { labels: null, offset: null })).toBeNull();
   });
 });

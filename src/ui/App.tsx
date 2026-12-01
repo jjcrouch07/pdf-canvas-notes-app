@@ -7,21 +7,22 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { colorOf, newId } from "../core/highlight";
-import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
+import { chooseColor, chooseTool, selectionAction, type PdfTool } from "../core/pdfTool";
+import { moveBox, newTextBox, setBoxText } from "../core/textBox";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addNote, removeBookmark, renameBookmark, toggleBookmark, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, moveNote, pagesInOrder, registerUnlistedTextbooks,
+  addManualEntry, addNote, removeBookmark, renameBookmark, toggleBookmark, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, pagesInOrder, registerUnlistedTextbooks,
   nextHlColor, removeTextbook, renameNote, renameTextbook, setBookOffset, setHighlightColor, uniqueFileName,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook } from "../core/notebookFolder";
-import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
+import { createSection, hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook, type ScannedNotebook } from "../core/notebookFolder";
+import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
-import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
+import type { Highlight, HlColor, HlRect, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import {
@@ -32,7 +33,6 @@ import { loadWorkspace, restoreWorkspace, saveWorkspace } from "../workspace/per
 import { leaves } from "../workspace/tree";
 import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
-import { MoveNoteDialog } from "./docks/MoveNoteDialog";
 import { Modal } from "./Modal";
 import { NotebookTree } from "./NotebookTree";
 import { useWorkspaceDrag } from "./workspace/useWorkspaceDrag";
@@ -40,7 +40,7 @@ import type { ClipTarget } from "./workspace/PaneView";
 import { NotesPane, type NotesHandle } from "./NotesPane";
 import { PaneShell } from "./panes/PaneShell";
 import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
-import { tabTitle } from "./workspace/tabTitle";
+import { tabBaseTitle, tabTitle } from "./workspace/tabTitle";
 import { Workspace } from "./workspace/Workspace";
 
 interface Session { folder: string; name: string; fs: NotebookFs }
@@ -52,6 +52,8 @@ interface Toast { text: string; action?: { label: string; run: () => void } }
 /** A text selection in a PDF, with the textbook it came from and the tab (`owner`) it was made in. */
 interface Clip { sel: PdfSelection; bookId: string; owner: string }
 
+/** The Section dropdown value that means "type a new section name" (a slash can never be in a folder name). */
+const NEW_SECTION = "/new";
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 const folderName = (folder: string) => folder.replace(/\/+$/, "").split("/").pop() ?? folder;
 const fileStem = (path: string) => (path.split("/").pop() ?? "textbook").replace(/\.pdf$/i, "");
@@ -80,7 +82,7 @@ export default function App() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
   const [notebooksFolder, setNotebooksFolder] = useState<string | null>(() => { const s = store(); return s ? loadNotebooksFolder(s) : null; });
-  const [scanned, setScanned] = useState<{ folder: string; name: string }[]>([]);
+  const [scanned, setScanned] = useState<ScannedNotebook[]>([]);
   const [hidden, setHidden] = useState<string[]>(() => { const s = store(); return s ? loadHidden(s) : []; });
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
   // Saved widths are range-checked but not fitted to this window: the CSS shrinks the panes when the window is narrow, so the saved preference survives a small window.
@@ -91,10 +93,11 @@ export default function App() {
   /** The last zoom used seeds new tabs. */
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [renameRequest, setRenameRequest] = useState<{ id: string; nonce: number } | null>(null);
-  const [movingId, setMovingId] = useState<string | null>(null);
   const notebooks = useMemo(() => listNotebooks(recent, scanned, notebooksFolder, hidden), [recent, scanned, notebooksFolder, hidden]);
   const [pendingDelete, setPendingDelete] = useState<{ kind: "highlight" | "note" | "book" | "notebook"; id: string } | null>(null);
-  const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string }>(null);
+  /** `section` is "" for none, a section's name, or NEW_SECTION to type a new one in `newSection`. */
+  const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string; section: string; newSection: string }>(null);
+  const sectionNames = useMemo(() => [...new Set(scanned.flatMap((n) => (n.section ? [n.section] : [])))].sort((a, b) => a.localeCompare(b)), [scanned]);
 
   /** Live PDF viewers by tab id, and live note editors by pane id. */
   const pdfRefs = useRef(new Map<string, PdfPaneHandle>()).current;
@@ -117,7 +120,7 @@ export default function App() {
   const cycle = useRef(new Map<string, number>());
   const queue = useRef(createQueue()).current;
   const busyRef = useRef(false);
-  const [pdfTool, setPdfTool] = useState<"select" | "highlight">("select");
+  const [pdfTool, setPdfTool] = useState<PdfTool>("select");
   const [hlColor, setHlColor] = useState<HlColor>("yellow");
   const pdfToolRef = useRef(pdfTool);
   pdfToolRef.current = pdfTool;
@@ -220,13 +223,24 @@ export default function App() {
     timer.current = window.setTimeout(() => void flushRef.current(), 600);
   }, []);
 
+  /** Keeps the switcher's "textbooks · notes" counts for the open notebook in step with its data, as it changes. */
+  const syncCounts = useCallback((d: NotebookData) => {
+    const folder = sessionRef.current?.folder;
+    const s = store();
+    if (!folder || !s) return;
+    updateCounts(s, folder, { books: d.books.length, notes: Object.keys(d.pages).length });
+    setRecent(loadRecent(s));
+  }, []);
+
   const update = useCallback((fn: (d: NotebookData) => NotebookData, what: { notes?: boolean; ann?: boolean }) => {
+    const before = dataRef.current;
     dataRef.current = fn(dataRef.current);
     setData(dataRef.current);
+    if (before.books.length !== dataRef.current.books.length || Object.keys(before.pages).length !== Object.keys(dataRef.current.pages).length) syncCounts(dataRef.current);
     if (what.notes) dirty.current.notes = true;
     if (what.ann) dirty.current.ann = true;
     scheduleSave();
-  }, [scheduleSave]);
+  }, [scheduleSave, syncCounts]);
 
   /**
    * Every workspace change that can unmount a note editor goes through here: pending edits are folded into `data`
@@ -483,11 +497,14 @@ export default function App() {
       rememberNotebooksFolder(picked);
       parent = picked;
     }
-    setNameDialog({ kind: "notebook", parent });
+    setNameDialog({ kind: "notebook", parent, section: "", newSection: "" });
   };
 
-  const createNotebook = (parent: string, name: string) => guard("Creating notebook…", async () => {
-    const folder = `${parent.replace(/\/+$/, "")}/${name}`;
+  const createNotebook = (parent: string, name: string, section: string, newSection: string) => guard("Creating notebook…", async () => {
+    let where = parent.replace(/\/+$/, "");
+    if (section === NEW_SECTION) where = await createSection({ exists, mkdir: (path) => mkdir(path, { recursive: true }) }, parent, newSection);
+    else if (section) where = `${where}/${section}`;
+    const folder = `${where}/${name}`;
     if (await exists(folder)) throw new Error(`A folder called ${name} already exists there. Pick another name, or use Open a notebook folder.`);
     await mkdir(`${folder}/textbooks`, { recursive: true });
     setNameDialog(null);
@@ -553,9 +570,9 @@ export default function App() {
   /** Where jumps open a note: the clip-target pane, without moving focus. */
   const jumpOpen = (id: string) => openPage(id, { paneId: wsRef.current.target ?? undefined, keepFocus: true });
 
-  const newNote = (paneId?: string, parentId: string | null = null) => {
+  const newNote = (paneId?: string) => {
     if (!sessionRef.current || busyRef.current) return;
-    const { data: next, page } = addNote(dataRef.current, parentId);
+    const { data: next, page } = addNote(dataRef.current);
     update(() => next, { notes: true });
     setRenameRequest({ id: page.id, nonce: Date.now() });
     void openPage(page.id, { paneId: paneId ?? wsRef.current.target ?? undefined });
@@ -686,8 +703,6 @@ export default function App() {
     setPendingDelete(null);
   });
 
-  const subNoteCount = (id: string) => dataRef.current.order.filter((x) => dataRef.current.pages[x]?.parentId === id).length;
-
   const confirmDeleteNote = () => guard("Deleting…", async () => {
     const id = pendingDelete?.kind === "note" ? pendingDelete.id : null;
     if (!id) return;
@@ -790,7 +805,20 @@ export default function App() {
     return at >= 0 ? at + 1 : printed;
   };
 
-  const applyToolChange = (r: { state: { tool: "select" | "highlight"; color: HlColor }; dropSelection: boolean }) => {
+  /** Text boxes on the PDF are highlights with `box`; BookTabView passes these on to the pages. */
+  const boxActions = useMemo(() => ({
+    create: (bookId: string, page: number, rect: HlRect): string => {
+      const b = newTextBox({ bookId, page, rect, color: hlColorRef.current });
+      update((d) => ({ ...d, highlights: [...d.highlights, b] }), { ann: true });
+      return b.id;
+    },
+    text: (id: string, text: string) => update((d) => setBoxText(d, id, text), { ann: true }),
+    rect: (id: string, rect: HlRect) => update((d) => moveBox(d, id, rect), { ann: true }),
+    discard: (id: string) => update((d) => deleteHighlight(d, id), { ann: true }), // never typed into, so nothing can quote it
+    remove: (id: string) => setPendingDelete({ kind: "highlight", id }),
+  }), [update]);
+
+  const applyToolChange = (r: { state: { tool: PdfTool; color: HlColor }; dropSelection: boolean }) => {
     setPdfTool(r.state.tool);
     setHlColor(r.state.color);
     if (r.dropSelection) { setSelection(null); window.getSelection()?.removeAllRanges(); }
@@ -800,7 +828,9 @@ export default function App() {
   // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
   // Every textbook pane reports on each mouseup; a pane's null only clears a selection that pane made.
   const stableSelect = useCallback((s: PdfSelection | null, bookId: string, tabId: string) => {
-    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current({ sel: s, bookId, owner: tabId });
+    const action = selectionAction(pdfToolRef.current);
+    if (s && action === "none") return;
+    if (s && action === "highlight") addHighlightRef.current({ sel: s, bookId, owner: tabId });
     else setSelection((cur) => reportSelection(cur, tabId, s ? { sel: s, bookId, owner: tabId } : null));
   }, []);
   const stableHighlightClick = useCallback((id: string) => { void jumpToNotes(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -880,6 +910,7 @@ export default function App() {
         flash={entryFlash?.tabId === tab.id ? { entryId: entryFlash.entryId, nonce: entryFlash.nonce } : null}
         onSelect={stableSelect}
         onHighlightClick={stableHighlightClick}
+        boxActions={boxActions}
         onPageClick={(bookId, page, travel) => void onPageClick(bookId, page, travel)}
         onPageChange={(tabId, page) => patchWs((w) => setPage(w, tabId, page))}
         onZoomCommit={(tabId, z) => { patchWs((w) => setZoom(w, tabId, z)); commitZoom({ zoomPdf: z }); }}
@@ -946,12 +977,11 @@ export default function App() {
         onOpenBook={openBook}
         onOpenPage={(id) => void openPage(id)}
         renameRequest={renameRequest}
-        onNewNote={(parentId) => newNote(undefined, parentId)}
+        onNewNote={() => newNote()}
         onAddTextbook={() => void addTextbookFlow()}
         onRenameNote={(id, title) => update((d) => renameNote(d, id, title), { notes: true })}
         onRenameBook={(id, title) => update((d) => renameTextbook(d, id, title), { notes: true })}
         onDuplicateNote={(id) => { commitLive(); update((d) => duplicateNote(d, id).data, { notes: true }); }}
-        onMoveNote={(id) => setMovingId(id)}
         onDeleteNote={(id) => setPendingDelete({ kind: "note", id })}
         onRevealBook={revealBook}
         onRemoveBook={(id) => setPendingDelete({ kind: "book", id })}
@@ -977,6 +1007,8 @@ export default function App() {
               onChange={onWorkspaceChange}
               renderTab={renderTab}
               tabTitle={(t) => tabTitle(t, data)}
+              tabEditTitle={(t) => tabBaseTitle(t, data)}
+              onRenameTab={(t, title) => update((d) => (t.kind === "note" ? renameNote(d, t.pageId, title) : renameTextbook(d, t.bookId, title)), { notes: true })}
               onNewNote={(paneId) => newNote(paneId)}
               empty={emptyEl}
               onTabPointerDown={drag.beginTabDrag}
@@ -1033,20 +1065,17 @@ export default function App() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
-      {pendingDelete?.kind === "note" && (() => {
-        const n = subNoteCount(pendingDelete.id);
-        return (
-          <Modal
-            title="Delete this note?"
-            body={n > 0 ? `Its ${n} sub-note${n === 1 ? "" : "s"} go${n === 1 ? "es" : ""} too. This can't be undone.` : "This can't be undone."}
-            confirmLabel="Delete note"
-            danger
-            busy={!!busy}
-            onConfirm={() => void confirmDeleteNote()}
-            onCancel={() => setPendingDelete(null)}
-          />
-        );
-      })()}
+      {pendingDelete?.kind === "note" && (
+        <Modal
+          title="Delete this note?"
+          body="This can't be undone."
+          confirmLabel="Delete note"
+          danger
+          busy={!!busy}
+          onConfirm={() => void confirmDeleteNote()}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
       {pendingDelete?.kind === "book" && (
         <Modal
           title="Remove this textbook?"
@@ -1056,16 +1085,6 @@ export default function App() {
           busy={!!busy}
           onConfirm={() => void confirmRemoveBook()}
           onCancel={() => setPendingDelete(null)}
-        />
-      )}
-      {movingId && data.pages[movingId] && (
-        <MoveNoteDialog
-          noteTitle={data.pages[movingId].title.trim() || "Untitled"}
-          hasChildren={subNoteCount(movingId) > 0}
-          currentParentId={data.pages[movingId].parentId ?? null}
-          targets={data.order.filter((x) => x !== movingId && !data.pages[x]?.parentId).map((x) => ({ id: x, title: data.pages[x].title.trim() || "Untitled" }))}
-          onMove={(parentId) => { const id = movingId; setMovingId(null); update((d) => moveNote(d, id, parentId), { notes: true }); }}
-          onCancel={() => setMovingId(null)}
         />
       )}
       {pendingDelete?.kind === "highlight" && (
@@ -1082,11 +1101,27 @@ export default function App() {
       {nameDialog?.kind === "notebook" && (
         <Modal
           title="Name the notebook"
-          body={`It will be a folder inside ${folderName(nameDialog.parent)}.`}
+          body={`It will be a folder inside ${folderName(nameDialog.section && nameDialog.section !== NEW_SECTION ? `${nameDialog.parent}/${nameDialog.section}` : nameDialog.parent)}.`}
           confirmLabel="Create notebook"
           busy={!!busy}
           input={{ label: "Notebook name", placeholder: "Biology 101" }}
-          onConfirm={(name) => void createNotebook(nameDialog.parent, name)}
+          blocked={nameDialog.section === NEW_SECTION && nameDialog.newSection.trim() === ""}
+          extra={(
+            <>
+              <label className="dk-secpick">
+                <span>Section (for example a semester)</span>
+                <select className="field" aria-label="Section" value={nameDialog.section} disabled={!!busy} onChange={(e) => setNameDialog({ ...nameDialog, section: e.target.value })}>
+                  <option value="">No section</option>
+                  {sectionNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                  <option value={NEW_SECTION}>New section…</option>
+                </select>
+              </label>
+              {nameDialog.section === NEW_SECTION && (
+                <input className="field" aria-label="New section name" placeholder="Fall 2026" value={nameDialog.newSection} disabled={!!busy} onChange={(e) => setNameDialog({ ...nameDialog, newSection: e.target.value })} />
+              )}
+            </>
+          )}
+          onConfirm={(name) => void createNotebook(nameDialog.parent, name, nameDialog.section, nameDialog.newSection)}
           onCancel={() => setNameDialog(null)}
         />
       )}
