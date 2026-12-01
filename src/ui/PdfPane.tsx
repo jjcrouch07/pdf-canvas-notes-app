@@ -52,6 +52,7 @@ interface BoxApi {
   create(page: number, rect: HlRect): void;
   startEdit(id: string): void;
   stopEdit(): void;
+  draft(id: string, text: string): void;
   text(id: string, text: string): void;
   rect(id: string, rect: HlRect): void;
   discard(id: string): void;
@@ -233,6 +234,7 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, tool = "select",
     create: (page, rect) => { const id = latest.current.boxes?.create(page, rect); if (id) setEditing(id); },
     startEdit: (id) => setEditing(id),
     stopEdit: () => setEditing(null),
+    draft: (id, text) => latest.current.boxes?.text(id, text),
     text: (id, text) => { setEditing(null); latest.current.boxes?.text(id, text); },
     rect: (id, rect) => latest.current.boxes?.rect(id, rect),
     discard: (id) => { setEditing(null); latest.current.boxes?.discard(id); },
@@ -483,6 +485,7 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
             onRect={boxApi.rect}
             onDelete={boxApi.remove}
             onStopEdit={boxApi.stopEdit}
+            onDraft={boxApi.draft}
           />
         ))}
         {draft && <div className="tbox-draft" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }} />}

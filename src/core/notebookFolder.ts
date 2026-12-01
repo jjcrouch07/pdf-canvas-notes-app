@@ -42,13 +42,20 @@ export async function scanNotebooks(fs: ScanFs, parent: string): Promise<Scanned
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Makes a section (semester) folder inside the notebooks folder and returns its path. Throws a readable Error for a bad or taken name. */
+/**
+ * Makes a section (semester) folder inside the notebooks folder and returns its path. A folder that is already there
+ * and is not a notebook is reused (one made in Finder, or left by a create that failed half way). Throws a readable Error
+ * for a bad name or a name that is already a notebook.
+ */
 export async function createSection(fs: { exists(path: string): Promise<boolean>; mkdir(path: string): Promise<void> }, parent: string, name: string): Promise<string> {
   const n = name.trim();
   if (!n) throw new Error("Give the section a name.");
   if (/[\\/]/.test(n) || n === "." || n === ".." || n.startsWith(".")) throw new Error("A section name can't contain slashes or start with a dot.");
   const folder = join(parent, n);
-  if (await fs.exists(folder)) throw new Error(`A folder called ${n} already exists there. Pick it from the list, or use another name.`);
+  if (await fs.exists(folder)) {
+    if ((await fs.exists(join(folder, "textbooks"))) || (await fs.exists(join(folder, "notes.json")))) throw new Error(`${n} is already a notebook, not a section. Use another name.`);
+    return folder;
+  }
   await fs.mkdir(folder);
   return folder;
 }

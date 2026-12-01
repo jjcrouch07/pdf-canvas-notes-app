@@ -88,9 +88,16 @@ describe("createSection", () => {
     await expect(createSection(fs, "/nb", name)).rejects.toThrow();
     expect(made).toEqual([]);
   });
-  it("rejects a name that already exists", async () => {
+  it("reuses an existing folder that is not a notebook (a section made in Finder, or left by a failed create)", async () => {
     const { fs, made } = memFs(["/nb/Fall 2026"]);
-    await expect(createSection(fs, "/nb", "Fall 2026")).rejects.toThrow(/already/);
+    expect(await createSection(fs, "/nb", "Fall 2026")).toBe("/nb/Fall 2026");
     expect(made).toEqual([]);
+  });
+  it("rejects a name that is already a notebook", async () => {
+    for (const marker of ["notes.json", "textbooks"]) {
+      const { fs, made } = memFs(["/nb/Bio", `/nb/Bio/${marker}`]);
+      await expect(createSection(fs, "/nb", "Bio")).rejects.toThrow(/notebook/);
+      expect(made).toEqual([]);
+    }
   });
 });

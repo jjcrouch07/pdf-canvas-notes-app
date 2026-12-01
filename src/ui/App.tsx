@@ -814,7 +814,7 @@ export default function App() {
     },
     text: (id: string, text: string) => update((d) => setBoxText(d, id, text), { ann: true }),
     rect: (id: string, rect: HlRect) => update((d) => moveBox(d, id, rect), { ann: true }),
-    discard: (id: string) => update((d) => deleteHighlight(d, id), { notes: true, ann: true }),
+    discard: (id: string) => update((d) => deleteHighlight(d, id), { ann: true }), // never typed into, so nothing can quote it
     remove: (id: string) => setPendingDelete({ kind: "highlight", id }),
   }), [update]);
 

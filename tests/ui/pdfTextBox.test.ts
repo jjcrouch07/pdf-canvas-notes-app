@@ -13,7 +13,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const mk = (text: string): Highlight => ({ id: "h1", bookId: "b1", page: 1, text, rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.1 }], created: 1, color: "teal", box: true });
 function mount(box: Highlight, editing = false) {
-  const fns = { onStartEdit: vi.fn(), onChange: vi.fn(), onDiscard: vi.fn(), onRect: vi.fn(), onDelete: vi.fn(), onStopEdit: vi.fn() };
+  const fns = { onStartEdit: vi.fn(), onChange: vi.fn(), onDiscard: vi.fn(), onRect: vi.fn(), onDelete: vi.fn(), onStopEdit: vi.fn(), onDraft: vi.fn() };
   act(() => root.render(createElement(PdfTextBox, { box, fontPx: 12, editing, pageEl: () => null, ...fns })));
   return fns;
 }
@@ -81,5 +81,46 @@ describe("PdfTextBox", () => {
     expect(el.style.width).toBe("30%");
     expect(el.style.height).toBe("10%");
     expect(host.querySelector<HTMLElement>(".tbox-text")!.textContent).toHaveLength(5000);
+  });
+
+  it("clearing the text of a box that had text asks to delete it, keeps the text, and does not discard silently", () => {
+    const fns = mount(mk("hello"), true);
+    const ta = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    typeInto(ta, "");
+    blur(ta);
+    expect(fns.onDelete).toHaveBeenCalledWith("h1");
+    expect(fns.onDiscard).not.toHaveBeenCalled();
+    expect(fns.onChange).not.toHaveBeenCalled();
+    expect(fns.onStopEdit).toHaveBeenCalledWith("h1");
+  });
+
+  it("typed text is saved as a draft after a pause, without leaving edit mode", () => {
+    vi.useFakeTimers();
+    try {
+      const fns = mount(mk(""), true);
+      typeInto(host.querySelector<HTMLTextAreaElement>("textarea")!, "typing along");
+      expect(fns.onDraft).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(600); });
+      expect(fns.onDraft).toHaveBeenCalledWith("h1", "typing along");
+      expect(fns.onChange).not.toHaveBeenCalled();
+      expect(fns.onDiscard).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("text still being typed is saved when the box goes away without a blur", () => {
+    const fns = mount(mk(""), true);
+    typeInto(host.querySelector<HTMLTextAreaElement>("textarea")!, "unsaved words");
+    act(() => root.unmount());
+    expect(fns.onDraft).toHaveBeenCalledWith("h1", "unsaved words");
+    root = createRoot(host); // so afterEach can unmount
+  });
+
+  it("pressing the move bar or the resize corner keeps the textarea focused (mouse-down is cancelled)", () => {
+    mount(mk(""), true);
+    for (const sel of [".tbox-bar", ".tbox-resize"]) {
+      const ev = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+      act(() => { host.querySelector(sel)!.dispatchEvent(ev); });
+      expect(ev.defaultPrevented).toBe(true);
+    }
   });
 });
