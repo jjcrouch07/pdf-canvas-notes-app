@@ -18,7 +18,7 @@ import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
 import { hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook } from "../core/notebookFolder";
-import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, type OpenState, type RecentNotebook } from "../core/recent";
+import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
@@ -220,13 +220,24 @@ export default function App() {
     timer.current = window.setTimeout(() => void flushRef.current(), 600);
   }, []);
 
+  /** Keeps the switcher's "textbooks · notes" counts for the open notebook in step with its data, as it changes. */
+  const syncCounts = useCallback((d: NotebookData) => {
+    const folder = sessionRef.current?.folder;
+    const s = store();
+    if (!folder || !s) return;
+    updateCounts(s, folder, { books: d.books.length, notes: Object.keys(d.pages).length });
+    setRecent(loadRecent(s));
+  }, []);
+
   const update = useCallback((fn: (d: NotebookData) => NotebookData, what: { notes?: boolean; ann?: boolean }) => {
+    const before = dataRef.current;
     dataRef.current = fn(dataRef.current);
     setData(dataRef.current);
+    if (before.books.length !== dataRef.current.books.length || Object.keys(before.pages).length !== Object.keys(dataRef.current.pages).length) syncCounts(dataRef.current);
     if (what.notes) dirty.current.notes = true;
     if (what.ann) dirty.current.ann = true;
     scheduleSave();
-  }, [scheduleSave]);
+  }, [scheduleSave, syncCounts]);
 
   /**
    * Every workspace change that can unmount a note editor goes through here: pending edits are folded into `data`

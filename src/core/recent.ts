@@ -39,6 +39,14 @@ export function touchRecent(store: KeyValueStore, entry: Omit<RecentNotebook, "o
   writeRecent(store, [{ ...entry, ...(customName ? { customName } : {}), openedAt: now }, ...rest].slice(0, max));
 }
 
+/** Refreshes a notebook's cached counts as it changes. Nothing else about the entry moves (not its order, time or name). */
+export function updateCounts(store: KeyValueStore, folder: string, counts: { books: number; notes: number }): void {
+  const list = loadRecent(store);
+  const at = list.findIndex((r) => r.folder === folder);
+  if (at === -1 || (list[at].books === counts.books && list[at].notes === counts.notes)) return;
+  writeRecent(store, list.map((r, i) => (i === at ? { ...r, books: counts.books, notes: counts.notes } : r)));
+}
+
 export const displayName = (r: RecentNotebook): string => r.customName ?? r.name;
 
 /** Sets the name shown for a notebook (display only). An empty name goes back to the folder's own name. */
