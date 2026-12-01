@@ -19,11 +19,16 @@ describe("tabBlocks and tabRuns", () => {
   });
   it("a run is consecutive lines sharing a stop; a line without it ends the run", () => {
     const e = make([para("1", [96]), para("2", [96, 240]), para("3"), para("4", [96])]);
-    expect(tabRuns(tabBlocks(e.state.doc))).toEqual([{ stop: 96, a: 0, b: 1 }, { stop: 96, a: 3, b: 3 }, { stop: 240, a: 1, b: 1 }]);
+    expect(tabRuns(tabBlocks(e.state.doc))).toEqual([{ stop: 96, kind: "left", a: 0, b: 1 }, { stop: 96, kind: "left", a: 3, b: 3 }, { stop: 240, kind: "left", a: 1, b: 1 }]);
+  });
+  it("a run ends where the kind changes", () => {
+    const withKind = (t: string, kind?: "decimal"): JSONContent => ({ type: "paragraph", attrs: { tabStops: [96], ...(kind ? { tabKinds: { "96": kind } } : {}) }, content: [{ type: "text", text: t }] });
+    const e = make([withKind("1"), withKind("2"), withKind("3", "decimal")]);
+    expect(tabRuns(tabBlocks(e.state.doc))).toEqual([{ stop: 96, kind: "left", a: 0, b: 1 }, { stop: 96, kind: "decimal", a: 2, b: 2 }]);
   });
   it("lines in a table never form a run", () => {
     const e = make([para("a", [96]), table]);
-    expect(tabRuns(tabBlocks(e.state.doc))).toEqual([{ stop: 96, a: 0, b: 0 }]);
+    expect(tabRuns(tabBlocks(e.state.doc))).toEqual([{ stop: 96, kind: "left", a: 0, b: 0 }]);
   });
 });
 

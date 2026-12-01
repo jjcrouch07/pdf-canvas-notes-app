@@ -1,0 +1,52 @@
+/**
+ * Tab stop kinds. A stop is a plain px position; its kind says how the text after a tab lines up on it.
+ * Kinds live in a side map (px -> kind) so old notes, which have none, load with every stop left. Pure: no DOM.
+ */
+
+export type TabKind = "left" | "center" | "right" | "decimal";
+export const TAB_KINDS: readonly TabKind[] = ["left", "center", "right", "decimal"];
+
+/** Only non-left kinds are stored; the key is `String(px)`. */
+export type TabKinds = Readonly<Record<string, Exclude<TabKind, "left">>>;
+
+/** A tab is never narrower than this, so the caret and text stay apart. */
+export const MIN_TAB_PX = 4;
+
+export const nextTabKind = (k: TabKind): TabKind => TAB_KINDS[(TAB_KINDS.indexOf(k) + 1) % TAB_KINDS.length];
+
+export const kindAt = (kinds: TabKinds | undefined, stop: number): TabKind => kinds?.[String(stop)] ?? "left";
+
+const isStored = (v: unknown): v is Exclude<TabKind, "left"> => v === "center" || v === "right" || v === "decimal";
+
+/** Reads a stored map (JSON text or an object). Anything invalid is dropped, never thrown on. */
+export function parseTabKinds(raw: unknown): TabKinds {
+  let v: unknown = raw;
+  if (typeof raw === "string") {
+    try { v = JSON.parse(raw); } catch { return {}; }
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: Record<string, Exclude<TabKind, "left">> = {};
+  for (const [k, kind] of Object.entries(v)) if (k !== "__proto__" && Number.isFinite(Number(k)) && isStored(kind)) out[k] = kind;
+  return out;
+}
+
+export function withKind(kinds: TabKinds, stop: number, kind: TabKind): TabKinds {
+  const { [String(stop)]: _dropped, ...rest } = kinds;
+  return kind === "left" ? rest : { ...rest, [String(stop)]: kind };
+}
+
+export function pruneKinds(kinds: TabKinds, stops: readonly number[]): TabKinds {
+  const keep = new Set(stops.map(String));
+  return Object.fromEntries(Object.entries(kinds).filter(([k]) => keep.has(k))) as TabKinds;
+}
+
+/**
+ * The width a tab needs so the text after it lines up on `stop`. `x` is where the tab starts; `after.width` is the
+ * width of the text up to the next tab or the end of the line, and `beforeDecimal` how much of it comes before its
+ * first "." (null when there is none, in which case decimal text ends at the stop).
+ */
+export function tabWidth(kind: TabKind, x: number, stop: number, after: { width: number; beforeDecimal: number | null }): number {
+  const offset = kind === "center" ? after.width / 2 : kind === "right" ? after.width : kind === "decimal" ? (after.beforeDecimal ?? after.width) : 0;
+  const w = stop - x - offset;
+  return Number.isFinite(w) ? Math.max(MIN_TAB_PX, w) : MIN_TAB_PX;
+}
