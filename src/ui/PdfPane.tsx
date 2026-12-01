@@ -2,7 +2,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type Ref } from "react";
 import { ClickGuard } from "../core/clickGuard";
 import { colorOf, hitTest, pageOfRects, rectsFromClientRects } from "../core/highlight";
 import type { SearchHit } from "../core/pdfSearch";
@@ -11,7 +11,10 @@ import { clipRangeToPage } from "../core/selectionRange";
 import { PDF_ZOOM_MAX, PDF_ZOOM_MIN } from "../layout/constants";
 import { fitZoom } from "../layout/zoom";
 import { useZoom } from "./panes/useZoom";
+import type { PdfTool } from "../core/pdfTool";
+import { isBox, rectFromDrag } from "../core/textBox";
 import type { Highlight, HlRect } from "../core/types";
+import { PdfTextBox } from "./PdfTextBox";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 const NO_HIGHLIGHTS: Highlight[] = [];
@@ -34,9 +37,33 @@ export interface PdfPaneHandle {
 
 const ZOOM_LIMITS = [PDF_ZOOM_MIN, PDF_ZOOM_MAX] as const;
 
+/** What the owner does with text boxes (highlights with `box`). `create` returns the new box's id. */
+export interface BoxActions {
+  create(page: number, rect: HlRect): string;
+  text(id: string, text: string): void;
+  rect(id: string, rect: HlRect): void;
+  /** An empty box that was never typed into: drop it without asking. */
+  discard(id: string): void;
+  /** The delete button: the owner confirms first. */
+  remove(id: string): void;
+}
+
+interface BoxApi {
+  create(page: number, rect: HlRect): void;
+  startEdit(id: string): void;
+  stopEdit(): void;
+  text(id: string, text: string): void;
+  rect(id: string, rect: HlRect): void;
+  discard(id: string): void;
+  remove(id: string): void;
+}
+
 interface Props {
   pdf: PDFDocumentProxy;
   highlights: Highlight[];
+  /** The tool in use; with "textbox", a click or drag on a page places a box. */
+  tool?: PdfTool;
+  boxes?: BoxActions;
   onSelect: (sel: PdfSelection | null) => void;
   onPageClick: (page: number, p: { x: number; y: number }) => void;
   onHighlightClick: (id: string) => void;
@@ -54,7 +81,7 @@ interface Props {
   ref?: Ref<PdfPaneHandle>;
 }
 
-export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPageClick, onHighlightClick, onPageChange, zoom, onZoomCommit, onZoomShown, initialPage, search, ref }: Props) {
+export const PdfPane = memo(function PdfPane({ pdf, highlights, tool = "select", boxes, onSelect, onPageClick, onHighlightClick, onPageChange, zoom, onZoomCommit, onZoomShown, initialPage, search, ref }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const pages = useRef<HTMLDivElement>(null);
   /** Width of page 1 at scale 1, in CSS px; 0 until known. */
@@ -199,8 +226,18 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
     return m;
   }, [highlights]);
   const clickGuard = useRef(new ClickGuard());
-  const latest = useRef({ highlights, onSelect, onPageClick, onHighlightClick });
-  latest.current = { highlights, onSelect, onPageClick, onHighlightClick };
+  const latest = useRef({ highlights, onSelect, onPageClick, onHighlightClick, tool, boxes });
+  latest.current = { highlights, onSelect, onPageClick, onHighlightClick, tool, boxes };
+  const [editing, setEditing] = useState<string | null>(null);
+  const boxApi = useMemo<BoxApi>(() => ({
+    create: (page, rect) => { const id = latest.current.boxes?.create(page, rect); if (id) setEditing(id); },
+    startEdit: (id) => setEditing(id),
+    stopEdit: () => setEditing(null),
+    text: (id, text) => { setEditing(null); latest.current.boxes?.text(id, text); },
+    rect: (id, rect) => latest.current.boxes?.rect(id, rect),
+    discard: (id) => { setEditing(null); latest.current.boxes?.discard(id); },
+    remove: (id) => { setEditing(null); latest.current.boxes?.remove(id); },
+  }), []);
 
   useEffect(() => {
     const onMouseUp = () => {
@@ -232,17 +269,18 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
   }, []);
 
   const onPageClickInner = useCallback((e: MouseEvent<HTMLDivElement>, page: number) => {
+    if (latest.current.tool === "textbox") return; // the pointer-up already placed a box
     if (clickGuard.current.consume()) return; // the click that ends a drag-select, already handled
     if (!window.getSelection()?.isCollapsed) return; // the end of a drag-select, not a click
     const b = e.currentTarget.getBoundingClientRect();
     const p = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height };
-    const hit = hitTest(latest.current.highlights, page, p);
+    const hit = hitTest(latest.current.highlights.filter((h) => !isBox(h)), page, p); // a text box handles its own clicks
     if (hit) latest.current.onHighlightClick(hit.id);
     else latest.current.onPageClick(page, p);
   }, []);
 
   return (
-    <div className="pdf-scroll" ref={scroller} onScroll={() => latest.current.onSelect(null)}>
+    <div className="pdf-scroll" ref={scroller} data-tool={tool} onScroll={() => latest.current.onSelect(null)}>
       <div className="pdf-pages" ref={pages}>
       {width > 0 &&
         Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
@@ -253,6 +291,9 @@ export const PdfPane = memo(function PdfPane({ pdf, highlights, onSelect, onPage
             width={width}
             ratio={ratios.current.get(n) ?? ratio}
             highlights={byPage.get(n) ?? NO_HIGHLIGHTS}
+            tool={tool}
+            editingId={editing}
+            boxApi={boxApi}
             query={search?.query ?? ""}
             activeIndex={search?.active?.page === n ? search.active.index : null}
             root={scroller}
@@ -272,6 +313,9 @@ interface PageProps {
   width: number;
   ratio: number;
   highlights: Highlight[];
+  tool: PdfTool;
+  editingId: string | null;
+  boxApi: BoxApi;
   /** The search text to mark on this page ("" for none), and which of its matches is the current hit. */
   query: string;
   activeIndex: number | null;
@@ -281,7 +325,7 @@ interface PageProps {
   onClick: (e: MouseEvent<HTMLDivElement>, page: number) => void;
 }
 
-const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlights, query, activeIndex, root, onRatio, onVisible, onClick }: PageProps) {
+const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlights, tool, editingId, boxApi, query, activeIndex, root, onRatio, onVisible, onClick }: PageProps) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
@@ -292,6 +336,29 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
   const layerInfo = useRef<{ divs: HTMLElement[]; strs: string[] } | null>(null);
   const [textTick, setTextTick] = useState(0);
   const [marks, setMarks] = useState<{ index: number; rects: HlRect[] }[]>([]);
+  const [draft, setDraft] = useState<HlRect | null>(null);
+  const plain = useMemo(() => highlights.filter((h) => !isBox(h)), [highlights]);
+  const boxes = useMemo(() => highlights.filter(isBox), [highlights]);
+
+  // With the Text box tool, a press on the page starts a box: a click makes one of the default size, a drag spans the corners.
+  const startBox = (e: PointerEvent<HTMLDivElement>) => {
+    const el = box.current;
+    if (tool !== "textbox" || e.button !== 0 || !el || (e.target as Element).closest(".tbox")) return;
+    e.preventDefault();
+    const b = el.getBoundingClientRect();
+    const at = (ev: { clientX: number; clientY: number }) => ({ x: (ev.clientX - b.left) / b.width, y: (ev.clientY - b.top) / b.height });
+    const a = at(e);
+    setDraft(rectFromDrag(a, a));
+    const move = (ev: globalThis.PointerEvent) => setDraft(rectFromDrag(a, at(ev)));
+    const up = (ev: globalThis.PointerEvent) => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      setDraft(null);
+      boxApi.create(pageNumber, rectFromDrag(a, at(ev)));
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  };
 
   useEffect(() => {
     const el = box.current;
@@ -387,7 +454,7 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
   useEffect(() => { if (activeIndex === null) scrolledFor.current = ""; }, [activeIndex]);
 
   return (
-    <div className="pdf-page" data-page={pageNumber} ref={box} style={{ width, height: width * (own ?? ratio) }} onClick={(e) => onClick(e, pageNumber)}>
+    <div className="pdf-page" data-page={pageNumber} ref={box} style={{ width, height: width * (own ?? ratio) }} onPointerDown={startBox} onClick={(e) => onClick(e, pageNumber)}>
       <canvas ref={canvas} style={{ width: "100%", height: "100%" }} />
       <div className="textLayer" ref={text} />
       <div className="search-layer" aria-hidden>
@@ -396,11 +463,29 @@ const PdfPage = memo(function PdfPage({ pdf, pageNumber, width, ratio, highlight
         )))}
       </div>
       <div className="hl-layer">
-        {highlights.flatMap((h) =>
+        {plain.flatMap((h) =>
           h.rects.map((r, i) => (
             <div key={`${h.id}-${i}`} data-hid={h.id} data-color={colorOf(h)} className="hl" style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }} />
           )),
         )}
+      </div>
+      <div className="box-layer">
+        {boxes.map((h) => (
+          <PdfTextBox
+            key={h.id}
+            box={h}
+            fontPx={Math.max(8, width * 0.016)}
+            editing={editingId === h.id}
+            pageEl={() => box.current}
+            onStartEdit={boxApi.startEdit}
+            onChange={boxApi.text}
+            onDiscard={boxApi.discard}
+            onRect={boxApi.rect}
+            onDelete={boxApi.remove}
+            onStopEdit={boxApi.stopEdit}
+          />
+        ))}
+        {draft && <div className="tbox-draft" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }} />}
       </div>
     </div>
   );

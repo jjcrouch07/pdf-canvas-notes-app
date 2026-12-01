@@ -7,7 +7,8 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { colorOf, newId } from "../core/highlight";
-import { chooseColor, chooseTool, selectionAction } from "../core/pdfTool";
+import { chooseColor, chooseTool, selectionAction, type PdfTool } from "../core/pdfTool";
+import { moveBox, newTextBox, setBoxText } from "../core/textBox";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
@@ -21,7 +22,7 @@ import { createSection, hideNotebook, listNotebooks, loadHidden, scanNotebooks, 
 import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
-import type { Highlight, HlColor, NotebookData, Textbook } from "../core/types";
+import type { Highlight, HlColor, HlRect, NotebookData, Textbook } from "../core/types";
 import { tauriFs } from "../fs/tauriFs";
 import { DEFAULT_LAYOUT, clampLayout, loadLayout, saveLayout, type PaneLayout } from "../layout/layoutState";
 import {
@@ -119,7 +120,7 @@ export default function App() {
   const cycle = useRef(new Map<string, number>());
   const queue = useRef(createQueue()).current;
   const busyRef = useRef(false);
-  const [pdfTool, setPdfTool] = useState<"select" | "highlight">("select");
+  const [pdfTool, setPdfTool] = useState<PdfTool>("select");
   const [hlColor, setHlColor] = useState<HlColor>("yellow");
   const pdfToolRef = useRef(pdfTool);
   pdfToolRef.current = pdfTool;
@@ -804,7 +805,20 @@ export default function App() {
     return at >= 0 ? at + 1 : printed;
   };
 
-  const applyToolChange = (r: { state: { tool: "select" | "highlight"; color: HlColor }; dropSelection: boolean }) => {
+  /** Text boxes on the PDF are highlights with `box`; BookTabView passes these on to the pages. */
+  const boxActions = useMemo(() => ({
+    create: (bookId: string, page: number, rect: HlRect): string => {
+      const b = newTextBox({ bookId, page, rect, color: hlColorRef.current });
+      update((d) => ({ ...d, highlights: [...d.highlights, b] }), { ann: true });
+      return b.id;
+    },
+    text: (id: string, text: string) => update((d) => setBoxText(d, id, text), { ann: true }),
+    rect: (id: string, rect: HlRect) => update((d) => moveBox(d, id, rect), { ann: true }),
+    discard: (id: string) => update((d) => deleteHighlight(d, id), { notes: true, ann: true }),
+    remove: (id: string) => setPendingDelete({ kind: "highlight", id }),
+  }), [update]);
+
+  const applyToolChange = (r: { state: { tool: PdfTool; color: HlColor }; dropSelection: boolean }) => {
     setPdfTool(r.state.tool);
     setHlColor(r.state.color);
     if (r.dropSelection) { setSelection(null); window.getSelection()?.removeAllRanges(); }
@@ -814,7 +828,9 @@ export default function App() {
   // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
   // Every textbook pane reports on each mouseup; a pane's null only clears a selection that pane made.
   const stableSelect = useCallback((s: PdfSelection | null, bookId: string, tabId: string) => {
-    if (s && selectionAction(pdfToolRef.current) === "highlight") addHighlightRef.current({ sel: s, bookId, owner: tabId });
+    const action = selectionAction(pdfToolRef.current);
+    if (s && action === "none") return;
+    if (s && action === "highlight") addHighlightRef.current({ sel: s, bookId, owner: tabId });
     else setSelection((cur) => reportSelection(cur, tabId, s ? { sel: s, bookId, owner: tabId } : null));
   }, []);
   const stableHighlightClick = useCallback((id: string) => { void jumpToNotes(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -894,6 +910,7 @@ export default function App() {
         flash={entryFlash?.tabId === tab.id ? { entryId: entryFlash.entryId, nonce: entryFlash.nonce } : null}
         onSelect={stableSelect}
         onHighlightClick={stableHighlightClick}
+        boxActions={boxActions}
         onPageClick={(bookId, page, travel) => void onPageClick(bookId, page, travel)}
         onPageChange={(tabId, page) => patchWs((w) => setPage(w, tabId, page))}
         onZoomCommit={(tabId, z) => { patchWs((w) => setZoom(w, tabId, z)); commitZoom({ zoomPdf: z }); }}

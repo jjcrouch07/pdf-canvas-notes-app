@@ -15,4 +15,13 @@ describe("PDF tool state", () => {
     expect(selectionAction("highlight")).toBe("highlight");
     expect(selectionAction("select")).toBe("popup");
   });
+  it("the Text box tool ignores text selections", () => {
+    expect(selectionAction("textbox")).toBe("none");
+  });
+  it("choosing the Text box tool drops a pending selection", () => {
+    expect(chooseTool({ tool: "select", color: "teal" }, "textbox")).toEqual({ state: { tool: "textbox", color: "teal" }, dropSelection: true });
+  });
+  it("a swatch picked while the Text box tool is on sets the colour and keeps the tool", () => {
+    expect(chooseColor({ tool: "textbox", color: "yellow" }, "pink").state).toEqual({ tool: "textbox", color: "pink" });
+  });
 });

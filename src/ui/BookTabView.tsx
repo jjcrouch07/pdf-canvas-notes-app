@@ -1,14 +1,15 @@
 import type { JSONContent } from "@tiptap/core";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import type { HlColor, Highlight, Textbook } from "../core/types";
+import type { HlColor, Highlight, HlRect, Textbook } from "../core/types";
+import type { PdfTool } from "../core/pdfTool";
 import { contentsEntries, entryChain, type TocEntry } from "../core/toc";
 import { defaultBookmarkTitle, sortedBookmarks } from "../core/notebookOps";
 import { taggedEntryIds } from "../core/tags";
 import { pageFromLabel, pageLabel } from "../core/pageNumbers";
 import type { BookTab } from "../workspace/model";
 import { PdfColumn } from "./PdfColumn";
-import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
+import type { BoxActions, PdfPaneHandle, PdfSelection } from "./PdfPane";
 
 export interface BookTabViewProps {
   tab: BookTab;
@@ -22,9 +23,17 @@ export interface BookTabViewProps {
   pdfRefs: Map<string, PdfPaneHandle>;
   /** True when a selection (from any pane) can be clipped. */
   canClip: boolean;
-  tool: "select" | "highlight";
+  tool: PdfTool;
   color: HlColor;
-  onTool: (t: "select" | "highlight") => void;
+  onTool: (t: PdfTool) => void;
+  /** Text box edits; `create` also gets the textbook and returns the new box's id. */
+  boxActions: {
+    create: (bookId: string, page: number, rect: HlRect) => string;
+    text: (id: string, text: string) => void;
+    rect: (id: string, rect: HlRect) => void;
+    discard: (id: string) => void;
+    remove: (id: string) => void;
+  };
   onColor: (c: HlColor) => void;
   /** Asks to flash a Contents entry; changing `nonce` re-triggers it. */
   flash?: { entryId: string; nonce: number } | null;
@@ -110,6 +119,14 @@ export function BookTabView(p: BookTabViewProps) {
   const onZoomCommit = useCallback((z: number) => cb.current.onZoomCommit(cb.current.tab.id, z), []);
   const onSearchChange = useCallback((q: string) => cb.current.onSearchChange(cb.current.tab.id, q), []);
 
+  const boxes = useMemo<BoxActions>(() => ({
+    create: (page, rect) => cb.current.boxActions.create(cb.current.book.id, page, rect),
+    text: (id, t) => cb.current.boxActions.text(id, t),
+    rect: (id, r) => cb.current.boxActions.rect(id, r),
+    discard: (id) => cb.current.boxActions.discard(id),
+    remove: (id) => cb.current.boxActions.remove(id),
+  }), []);
+
   const onRail = useCallback((r: BookTab["rail"]) => cb.current.onRail(cb.current.tab.id, r), []);
 
   return (
@@ -135,6 +152,7 @@ export function BookTabView(p: BookTabViewProps) {
       tool={p.tool}
       color={p.color}
       onTool={p.onTool}
+      boxes={boxes}
       onColor={p.onColor}
       onGoto={(pg) => handle.current?.toPage(pg)}
       onSelect={onSelect}

@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { Bookmark, ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, Search } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, ClipboardPaste, Highlighter, MousePointer2, PanelLeft, Route, Search, Type } from "lucide-react";
 import { useRef, useState, type RefObject } from "react";
 import type { ContentsEntry } from "../core/toc";
 import { HL_COLORS, colorVar } from "../core/highlight";
@@ -10,7 +10,8 @@ import type { SearchHit } from "../core/pdfSearch";
 import { PageBox } from "./PageBox";
 import { Thumbnails } from "./Thumbnails";
 import type { BookmarksPanelProps } from "./BookmarksPanel";
-import { PdfPane, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
+import { PdfPane, type BoxActions, type PdfPaneHandle, type PdfSelection } from "./PdfPane";
+import type { PdfTool } from "../core/pdfTool";
 
 interface Props {
   fileName: string;
@@ -33,10 +34,12 @@ interface Props {
   /** Committed PDF zoom (1 = 100%); 0 means fit once. */
   zoom: number;
   onZoomCommit: (z: number) => void;
-  /** The tool a text selection in the PDF uses: Select shows the pop-up, Highlight highlights at once. */
-  tool: "select" | "highlight";
+  /** The tool in use: Select shows a pop-up for a text selection, Highlight highlights at once, Text box places a box. */
+  tool: PdfTool;
   color: HlColor;
-  onTool: (t: "select" | "highlight") => void;
+  onTool: (t: PdfTool) => void;
+  /** Text boxes placed on the pages with the Text box tool. */
+  boxes: BoxActions;
   onColor: (c: HlColor) => void;
   /** Go to a file page (from the page box). */
   onGoto: (page: number) => void;
@@ -103,6 +106,7 @@ export function PdfColumn(p: Props) {
         <span className="tool-seg" role="group" aria-label="Tool">
           <button className="btn ghost icon" aria-pressed={p.tool === "select"} aria-label="Select text" title="Select text" onClick={() => p.onTool("select")}><MousePointer2 size={15} strokeWidth={2.2} /></button>
           <button className="btn ghost icon" aria-pressed={p.tool === "highlight"} aria-label="Highlight" title="Highlight" onClick={() => p.onTool("highlight")}><Highlighter size={15} strokeWidth={2.2} /></button>
+          <button className="btn ghost icon" aria-pressed={p.tool === "textbox"} aria-label="Text box" title="Text box: click or drag on the page, then type" onClick={() => p.onTool("textbox")}><Type size={15} strokeWidth={2.2} /></button>
         </span>
         <span className="sep" />
         <span className="swatches" role="group" aria-label="Highlight colour">
@@ -132,6 +136,8 @@ export function PdfColumn(p: Props) {
         ref={p.paneRef}
         pdf={p.pdf}
         highlights={p.highlights}
+        tool={p.tool}
+        boxes={p.boxes}
         zoom={p.zoom}
         onZoomCommit={p.onZoomCommit}
         onZoomShown={setZoomShown}
