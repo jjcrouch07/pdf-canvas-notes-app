@@ -145,4 +145,18 @@ describe("tab stop kinds", () => {
     e.commands.setTabStopKind({ stop: 96, kind: "right" });
     expect(tabBlocks(e.state.doc).map((b) => b.kinds)).toEqual([{ "96": "right" }, { "96": "right" }]);
   });
+  it("pulling a rail back over a neighbour on the same stop leaves the neighbour's stops alone", () => {
+    const left = { tabStops: [96] };
+    const dec = { tabStops: [96], tabKinds: { "96": "decimal" } };
+    const e = make({ type: "doc", content: [para("0", left), para("1", left), para("2", dec), para("3", dec)] });
+    e.commands.resizeTabStop({ stop: 96, oldA: 2, oldB: 3, a: 1, b: 3, kind: "decimal" });
+    e.commands.resizeTabStop({ stop: 96, oldA: 1, oldB: 3, a: 2, b: 3, kind: "decimal" });
+    expect(tabBlocks(e.state.doc).map((b) => [b.stops, b.kinds])).toEqual([[[96], {}], [[96], {}], [[96], { "96": "decimal" }], [[96], { "96": "decimal" }]]);
+  });
+  it("shrinking a rail still removes its own stops", () => {
+    const dec = { tabStops: [96], tabKinds: { "96": "decimal" } };
+    const e = make({ type: "doc", content: [para("1", dec), para("2", dec), para("3", dec)] });
+    e.commands.resizeTabStop({ stop: 96, oldA: 0, oldB: 2, a: 0, b: 1, kind: "decimal" });
+    expect(tabBlocks(e.state.doc).map((b) => b.stops)).toEqual([[96], [96], []]);
+  });
 });

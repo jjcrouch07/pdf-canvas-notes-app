@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { measureAfterTab } from "../../src/editor/tabMeasure";
+import { lineExtent, measureAfterTab } from "../../src/editor/tabMeasure";
 
 let host: HTMLElement | null = null;
 afterEach(() => { host?.remove(); host = null; });
@@ -33,4 +33,19 @@ describe("measureAfterTab", () => {
   it("is empty when nothing follows the tab", () => {
     expect(measureAfterTab(tabIn(`<p>a${TAB}</p>`), tenPerChar)).toEqual({ width: 0, beforeDecimal: null });
   });
+});
+
+describe("lineExtent", () => {
+  const r = (left: number, right: number, top = 0, bottom = 20) => ({ left, right, top, bottom });
+  it("is the span of the first line, not the sum, when an element's rect repeats its text's rect", () => {
+    // <span style=font-size>1111.0010111</span>: the element box and the text box cover the same 100px
+    expect(lineExtent([r(10, 110), r(10, 110)])).toBe(100);
+  });
+  it("covers text in several runs on one line, even when a larger run sits higher", () => {
+    expect(lineExtent([r(0, 40, 4, 20), r(40, 100, 0, 24), r(0, 100, 0, 24)])).toBe(100);
+  });
+  it("ignores rects on later lines", () => {
+    expect(lineExtent([r(0, 50, 0, 20), r(0, 80, 24, 44)])).toBe(50);
+  });
+  it("is 0 for no rects", () => { expect(lineExtent([])).toBe(0); });
 });

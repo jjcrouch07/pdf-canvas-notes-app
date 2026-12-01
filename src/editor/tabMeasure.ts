@@ -31,11 +31,22 @@ export function measureAfterTab(el: HTMLElement, measure: (range: Range) => numb
   return { width: measure(whole), beforeDecimal: null };
 }
 
+interface Box { left: number; right: number; top: number; bottom: number }
+
+/**
+ * The horizontal span of the first line of a Range's rects. A Range reports a box for every element it fully covers
+ * as well as for the text inside, so widths must not be summed (formatted text would count twice). The first line is
+ * every rect that overlaps the first rect vertically; a larger run on the same line sits higher but still overlaps.
+ */
+export function lineExtent(rects: readonly Box[]): number {
+  if (!rects.length) return 0;
+  const first = rects[0];
+  const line = rects.filter((r) => r.top < first.bottom && r.bottom > first.top);
+  return Math.max(...line.map((r) => r.right)) - Math.min(...line.map((r) => r.left));
+}
+
 /** A Range's width on its first line, in layout px (`scale` undoes CSS zoom). A wrapped line only counts up to the wrap. */
 export function rangeWidth(range: Range, scale: number): number {
-  if (typeof range.getClientRects !== "function") return 0;
-  const rects = Array.from(range.getClientRects());
-  if (!rects.length || !scale) return 0;
-  const top = rects[0].top;
-  return rects.filter((r) => Math.abs(r.top - top) < 2).reduce((sum, r) => sum + r.width, 0) / scale;
+  if (typeof range.getClientRects !== "function" || !scale) return 0;
+  return lineExtent(Array.from(range.getClientRects())) / scale;
 }

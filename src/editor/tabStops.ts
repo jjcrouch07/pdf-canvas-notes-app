@@ -18,7 +18,7 @@ declare module "@tiptap/core" {
       removeTabStopFromBlocks: (o: { stop: number; a: number; b: number }) => ReturnType;
       /** Move a stop to a new position on lines a..b; it keeps its kind. */
       moveTabStopInBlocks: (o: { from: number; to: number; a: number; b: number }) => ReturnType;
-      /** A rail's ends moved: the stop now covers a..b instead of oldA..oldB. Lines that gain it get `kind`. */
+      /** A rail's ends moved: the stop now covers a..b instead of oldA..oldB. Lines that gain it get `kind`; only lines with that same kind lose it, so a neighbouring rail on the same stop is never touched. */
       resizeTabStop: (o: { stop: number; oldA: number; oldB: number; a: number; b: number; kind?: TabKind }) => ReturnType;
     };
   }
@@ -110,7 +110,7 @@ export const TabStops = Extension.create({
         return g === null ? () => false : editBlocks(a, b, (s) => (s.stops.includes(from) ? add(drop(s, from), g, kindAt(s.kinds, from)) : s));
       },
       resizeTabStop: ({ stop, oldA, oldB, a, b, kind }) =>
-        editBlocks(Math.min(a, oldA), Math.max(b, oldB), (s, i) => (i >= a && i <= b ? (s.stops.includes(stop) ? s : add(s, stop, kind ?? "left")) : drop(s, stop))),
+        editBlocks(Math.min(a, oldA), Math.max(b, oldB), (s, i) => (i >= a && i <= b ? (s.stops.includes(stop) ? s : add(s, stop, kind ?? "left")) : s.stops.includes(stop) && kindAt(s.kinds, stop) === (kind ?? "left") ? drop(s, stop) : s)),
       addTabStop: (px: number, kind?: TabKind) => {
         const g = onGrid(px);
         return g === null ? () => false : edit((s) => add(s, g, kind));
