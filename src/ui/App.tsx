@@ -40,7 +40,7 @@ import type { ClipTarget } from "./workspace/PaneView";
 import { NotesPane, type NotesHandle } from "./NotesPane";
 import { PaneShell } from "./panes/PaneShell";
 import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
-import { tabTitle } from "./workspace/tabTitle";
+import { tabBaseTitle, tabTitle } from "./workspace/tabTitle";
 import { Workspace } from "./workspace/Workspace";
 
 interface Session { folder: string; name: string; fs: NotebookFs }
@@ -977,6 +977,8 @@ export default function App() {
               onChange={onWorkspaceChange}
               renderTab={renderTab}
               tabTitle={(t) => tabTitle(t, data)}
+              tabEditTitle={(t) => tabBaseTitle(t, data)}
+              onRenameTab={(t, title) => update((d) => (t.kind === "note" ? renameNote(d, t.pageId, title) : renameTextbook(d, t.bookId, title)), { notes: true })}
               onNewNote={(paneId) => newNote(paneId)}
               empty={emptyEl}
               onTabPointerDown={drag.beginTabDrag}
