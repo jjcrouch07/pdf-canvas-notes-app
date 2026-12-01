@@ -5,9 +5,8 @@
 .pdf-col .btn.icon { width: 30px; }
 .pdf-col .sep { height: 20px; margin: 0 2px; }
 .pageno { display: inline-flex; align-items: center; gap: 4px; }
-.pageno input { width: 50px; text-align: center; font: 12px var(--font-mono); padding: 0 4px; }
+.pageno input { width: 56px; text-align: center; font: 12px var(--font-mono); padding: 0 4px; }
 .pageno .of { font: 12px var(--font-mono); color: var(--ink-2); }
-.printed { font: 700 11px var(--font-mono); color: var(--accent-ink); padding: 0 8px; height: 22px; display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: 99px; background: var(--accent-tint); white-space: nowrap; }
 .tool-seg { display: inline-flex; gap: 2px; }
 .pdf-col .swatches { align-items: center; gap: 6px; }
 .sw { width: 22px; height: 22px; border-radius: 4px; border: 0; padding: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px transparent; transition: transform 140ms var(--ease-out); }

@@ -22,6 +22,8 @@ interface Props {
   flashEntryId: string | null;
   currentPage: number;
   labelOf: (page: number) => string;
+  /** The file page a typed printed page number means, or null. */
+  resolvePage: (text: string) => number | null;
   offset: number | null;
   hasLabels: boolean;
   travel: boolean;
@@ -92,9 +94,8 @@ export function PdfColumn(p: Props) {
         <button className="btn ghost icon" aria-pressed={p.rail !== "off"} aria-label="Pages rail" title="Pages and contents" onClick={toggleRail}><PanelLeft size={16} strokeWidth={2.2} /></button>
         <span className="sep" />
         <button className="btn icon" onClick={() => p.onStep(-1)} aria-label="Previous page" disabled={p.currentPage <= 1}><ChevronLeft size={16} strokeWidth={2} /></button>
-        <PageBox current={p.currentPage} total={p.pdf.numPages} onGoto={p.onGoto} />
+        <PageBox current={p.currentPage} total={p.pdf.numPages} labelOf={p.labelOf} resolve={p.resolvePage} onGoto={p.onGoto} />
         <button className="btn icon" onClick={() => p.onStep(1)} aria-label="Next page" disabled={p.currentPage >= p.pdf.numPages}><ChevronRight size={16} strokeWidth={2} /></button>
-        <span className="printed" title="The page number printed on the page">p. {p.labelOf(p.currentPage)}</span>
         <span className="spacer" />
         <button className="btn" aria-pressed={p.travel} onClick={() => p.onTravel(!p.travel)} title="With Travel on, clicking a PDF page opens the notes tagged for that chapter"><Route size={15} strokeWidth={2.2} />Travel</button>
       </div>

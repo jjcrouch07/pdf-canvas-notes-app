@@ -5,7 +5,7 @@ import type { HlColor, Highlight, Textbook } from "../core/types";
 import { contentsEntries, entryChain, type TocEntry } from "../core/toc";
 import { defaultBookmarkTitle, sortedBookmarks } from "../core/notebookOps";
 import { taggedEntryIds } from "../core/tags";
-import { pageLabel } from "../core/pageNumbers";
+import { pageFromLabel, pageLabel } from "../core/pageNumbers";
 import type { BookTab } from "../workspace/model";
 import { PdfColumn } from "./PdfColumn";
 import type { PdfPaneHandle, PdfSelection } from "./PdfPane";
@@ -88,6 +88,11 @@ export function BookTabView(p: BookTabViewProps) {
     [runtime.labels, book.pageOffset],
   );
 
+  const resolvePage = useCallback(
+    (text: string) => pageFromLabel(text, runtime.pdf.numPages, { labels: runtime.labels, offset: book.pageOffset ?? null }),
+    [runtime.pdf, runtime.labels, book.pageOffset],
+  );
+
   const marks = useMemo(() => sortedBookmarks(book), [book]);
   const chapterOf = useCallback((page: number) => entryChain(entries, page)[0]?.title ?? "", [entries]);
 
@@ -118,6 +123,7 @@ export function BookTabView(p: BookTabViewProps) {
       flashEntryId={flashEntryId}
       currentPage={tab.page}
       labelOf={labelOf}
+      resolvePage={resolvePage}
       offset={book.pageOffset ?? null}
       hasLabels={!!runtime.labels}
       travel={travel}
