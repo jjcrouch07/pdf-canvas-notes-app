@@ -23,6 +23,10 @@ export interface WorkspaceProps {
   onChange: (update: (w: WorkspaceModel) => WorkspaceModel) => void;
   renderTab: (pane: Pane, tab: Tab, focused: boolean, clipTarget: ClipTarget | null) => ReactNode;
   tabTitle: (tab: Tab) => string;
+  /** What the rename field starts with, when that is not the shown title. */
+  tabEditTitle?: (tab: Tab) => string;
+  /** When given, tabs can be renamed from the tab bar. */
+  onRenameTab?: (tab: Tab, title: string) => void;
   onNewNote: (paneId: string) => void;
   empty: ReactNode;
   /** Starts a drag of one of this workspace's tabs (see useWorkspaceDrag). */
@@ -47,6 +51,8 @@ export function Workspace(p: WorkspaceProps) {
           pane={pane}
           focused={ws.focus === pane.id}
           title={p.tabTitle}
+          editTitle={p.tabEditTitle}
+          onRenameTab={p.onRenameTab}
           renderTab={p.renderTab}
           onFocus={() => onChange((w) => focusPane(w, pane.id))}
           onActivate={(tabId) => onChange((w) => activateTab(w, pane.id, tabId))}

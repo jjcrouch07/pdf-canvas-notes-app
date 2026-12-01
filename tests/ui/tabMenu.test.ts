@@ -7,12 +7,12 @@ beforeAll(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-function mount(canSplit: boolean) {
-  const fns = { onSplitRight: vi.fn(), onSplitBelow: vi.fn(), onMoveToOther: vi.fn(), onClose: vi.fn() };
+function mount(canSplit: boolean, withRename = false) {
+  const fns = { onSplitRight: vi.fn(), onSplitBelow: vi.fn(), onMoveToOther: vi.fn(), onClose: vi.fn(), onRename: vi.fn() };
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
-  act(() => root.render(h(TabMenu, { x: 10, y: 20, canSplit, ...fns })));
+  act(() => root.render(h(TabMenu, { x: 10, y: 20, canSplit, ...fns, ...(withRename ? {} : { onRename: undefined }) })));
   return { el, fns, unmount: () => { act(() => root.unmount()); el.remove(); } };
 }
 
@@ -59,6 +59,16 @@ describe("TabMenu", () => {
     expect(document.activeElement).toBe(items[2]);
     act(() => { items[2].click(); });
     expect(fns.onMoveToOther).toHaveBeenCalledTimes(1);
+    expect(fns.onClose).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("shows a Rename item when it can rename; choosing it runs the action once and closes", () => {
+    const { el, fns, unmount } = mount(true, true);
+    const items = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+    expect(items.map((b) => b.textContent)).toEqual(["Split right", "Split below", "Move to other pane", "Rename"]);
+    act(() => { items[3].click(); });
+    expect(fns.onRename).toHaveBeenCalledTimes(1);
     expect(fns.onClose).toHaveBeenCalledTimes(1);
     unmount();
   });

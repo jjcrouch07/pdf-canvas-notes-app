@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayName, renameNotebook, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, saveNotebooksFolder, rememberOpenState, touchRecent, type KeyValueStore } from "../../src/core/recent";
+import { displayName, renameNotebook, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, saveNotebooksFolder, rememberOpenState, touchRecent, updateCounts, type KeyValueStore } from "../../src/core/recent";
 
 const mem = (): KeyValueStore & { map: Map<string, string> } => {
   const map = new Map<string, string>();
@@ -84,5 +84,25 @@ describe("notebooks folder", () => {
     const bad: KeyValueStore = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
     expect(loadNotebooksFolder(bad)).toBeNull();
     expect(() => saveNotebooksFolder(bad, "/a")).not.toThrow();
+  });
+});
+
+describe("updateCounts", () => {
+  it("changes only the counts: openedAt, customName and list order stay", () => {
+    const s = mem();
+    touchRecent(s, { folder: "/a", name: "A", books: 1, notes: 2 }, 1);
+    touchRecent(s, { folder: "/b", name: "B", books: 0, notes: 0 }, 2);
+    renameNotebook(s, "/a", "Biology");
+    updateCounts(s, "/a", { books: 3, notes: 9 });
+    const list = loadRecent(s);
+    expect(list.map((r) => r.folder)).toEqual(["/b", "/a"]);
+    expect(list[1]).toMatchObject({ folder: "/a", books: 3, notes: 9, openedAt: 1, customName: "Biology" });
+  });
+  it("leaves storage untouched for a folder that is not in the list", () => {
+    const s = mem();
+    touchRecent(s, { folder: "/a", name: "A", books: 1, notes: 2 }, 1);
+    const before = s.getItem("pdfnotes.recent");
+    updateCounts(s, "/nope", { books: 5, notes: 5 });
+    expect(s.getItem("pdfnotes.recent")).toBe(before);
   });
 });

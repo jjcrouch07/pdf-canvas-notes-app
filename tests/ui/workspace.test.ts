@@ -35,6 +35,7 @@ function mount(ws: Ws, inner?: (ref: { ws: Ws }) => void) {
   const calls: Ws[] = [];
   const ref = { ws };
   let newNotes: string[] = [];
+  const renames: Array<[Tab, string]> = [];
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
@@ -48,12 +49,13 @@ function mount(ws: Ws, inner?: (ref: { ws: Ws }) => void) {
             "body",
             clip ? h("button", { className: clip.isTarget ? "chip-on" : "chip-off", onClick: clip.onSet }, clip.isTarget ? "Clips go here" : "Clip here") : null),
         tabTitle,
+        onRenameTab: (t: Tab, title: string) => renames.push([t, title]),
         onNewNote: (paneId: string) => newNotes.push(paneId),
         empty: h("div", { className: "empty-node" }, "nothing open"),
       }),
     ),
   );
-  return { el, calls, ref, newNotes: () => newNotes, unmount: () => act(() => root.unmount()) };
+  return { el, calls, ref, renames, newNotes: () => newNotes, unmount: () => act(() => root.unmount()) };
 }
 
 const click = (n: Element) => act(() => { n.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
@@ -253,5 +255,38 @@ describe("resize bars", () => {
     ptr("pointermove", 900);
     expect(share(ref.ws)).toBeCloseTo(MIN_SHARE, 5);
     unmount();
+  });
+
+  describe("rename from the tab bar", () => {
+    const dbl = (n: Element) => act(() => { n.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+    const type = (input: HTMLInputElement, value: string, key: string) => act(() => {
+      input.value = value;
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    const tabNamed = (el: Element, name: string) => Array.from(el.querySelectorAll(".ptab")).find((t) => t.textContent === name)!;
+
+    it("double-click shows a field with the tab's title; Enter reports the new name", () => {
+      const { el, renames, unmount } = mount(twoPanes());
+      dbl(tabNamed(el, "Chapter One Notes").querySelector(".ptab-main")!);
+      const input = el.querySelector('input[aria-label="Tab name"]') as HTMLInputElement;
+      expect(input.value).toBe("Chapter One Notes");
+      type(input, "Week 3", "Enter");
+      expect(renames.length).toBe(1);
+      expect(renames[0][0]).toMatchObject({ kind: "note", pageId: "pg1" });
+      expect(renames[0][1]).toBe("Week 3");
+      expect(el.querySelector('input[aria-label="Tab name"]')).toBeNull();
+      unmount();
+    });
+
+    it("Escape, a blank name and an unchanged name report nothing", () => {
+      const { el, renames, unmount } = mount(twoPanes());
+      for (const [value, key] of [["Other", "Escape"], ["   ", "Enter"], ["Practice Set", "Enter"]] as const) {
+        dbl(tabNamed(el, "Practice Set").querySelector(".ptab-main")!);
+        type(el.querySelector('input[aria-label="Tab name"]') as HTMLInputElement, value, key);
+      }
+      expect(renames.length).toBe(0);
+      expect(el.querySelector('input[aria-label="Tab name"]')).toBeNull();
+      unmount();
+    });
   });
 });
