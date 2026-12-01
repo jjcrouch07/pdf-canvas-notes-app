@@ -1,6 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
 import { newId } from "./highlight";
-import { noteTree } from "./noteTree";
 import { unlinkHighlight } from "./quotes";
 import type { Bookmark, HlColor, ManualEntry, NotebookData, NotePage, Textbook } from "./types";
 
@@ -45,26 +44,15 @@ export function registerUnlistedTextbooks(data: NotebookData, filesInTextbooksFo
   return added.length ? { data: { ...data, books: [...data.books, ...added] }, added } : { data, added };
 }
 
-/**
- * Adds an empty, auto-titled note. With a top-level `parentId` it becomes a sub-note, placed right
- * after that parent's last child; any other `parentId` (null, unknown, or a sub-note) makes it top-level, last.
- */
-export function addNote(data: NotebookData, parentId: string | null, title = "Untitled", now = Date.now()): { data: NotebookData; page: NotePage } {
-  const parent = parentId === null ? undefined : data.pages[parentId];
-  const isChild = !!parent && !parent.parentId;
-  const page: NotePage = { id: newId(), title, created: now, doc: EMPTY_DOC(), autoTitle: true, ...(isChild ? { parentId: parent.id } : {}) };
-  let order = [...data.order, page.id];
-  if (isChild) {
-    let at = data.order.indexOf(parent.id);
-    data.order.forEach((id, i) => { if (data.pages[id]?.parentId === parent.id) at = Math.max(at, i); });
-    order = [...data.order.slice(0, at + 1), page.id, ...data.order.slice(at + 1)];
-  }
-  return { data: { ...data, order, pages: { ...data.pages, [page.id]: page } }, page };
+/** Adds an empty, auto-titled note at the end of the list. */
+export function addNote(data: NotebookData, title = "Untitled", now = Date.now()): { data: NotebookData; page: NotePage } {
+  const page: NotePage = { id: newId(), title, created: now, doc: EMPTY_DOC(), autoTitle: true };
+  return { data: { ...data, order: [...data.order, page.id], pages: { ...data.pages, [page.id]: page } }, page };
 }
 
-/** Depth-first: a note, its sub-notes, the next note. */
+/** The notes in `order`. */
 export function pagesInOrder(data: NotebookData): NotePage[] {
-  return noteTree(data).flatMap((n) => [n.page, ...n.children]);
+  return data.order.flatMap((id) => (data.pages[id] ? [data.pages[id]] : []));
 }
 
 export function updatePageDoc(data: NotebookData, pageId: string, doc: JSONContent): NotebookData {
@@ -157,71 +145,22 @@ export function renameNote(data: NotebookData, id: string, title: string): Noteb
   return { ...data, pages: { ...data.pages, [id]: { ...page, title: t, autoTitle: false } } };
 }
 
-/** Ids of a note and its sub-notes, in `order`. */
-const groupIds = (data: NotebookData, id: string): string[] =>
-  data.order.filter((x) => x === id || data.pages[x]?.parentId === id);
-
-/**
- * Copies a note and its sub-notes (fresh ids, deep-copied docs). The top copy is titled "<title> copy"
- * and sits right after the original group; a copied sub-note sits right after its original.
- * `ids[0]` is the copy of `id`.
- */
+/** Copies a note (fresh id, deep-copied doc) right after the original, titled "<title> copy". `ids[0]` is the copy. */
 export function duplicateNote(data: NotebookData, id: string, now = Date.now()): { data: NotebookData; ids: string[] } {
   const src = data.pages[id];
   if (!src) return { data, ids: [] };
-  const members = src.parentId ? [id] : groupIds(data, id);
-  const copyId = new Map(members.map((m) => [m, newId()]));
-  const pages = { ...data.pages };
-  for (const m of members) {
-    const p = data.pages[m];
-    pages[copyId.get(m)!] = {
-      ...p,
-      id: copyId.get(m)!,
-      title: m === id ? `${p.title} copy` : p.title,
-      ...(m === id ? { autoTitle: false } : {}),
-      created: now,
-      doc: structuredClone(p.doc),
-      ...(!src.parentId && p.parentId ? { parentId: copyId.get(p.parentId)! } : {}),
-    };
-  }
-  const ids = members.map((m) => copyId.get(m)!);
-  const last = Math.max(...members.map((m) => data.order.indexOf(m)));
-  return { data: { ...data, pages, order: [...data.order.slice(0, last + 1), ...ids, ...data.order.slice(last + 1)] }, ids };
+  const copyId = newId();
+  const copy: NotePage = { ...src, id: copyId, title: `${src.title} copy`, autoTitle: false, created: now, doc: structuredClone(src.doc) };
+  const at = data.order.indexOf(id);
+  return { data: { ...data, pages: { ...data.pages, [copyId]: copy }, order: [...data.order.slice(0, at + 1), copyId, ...data.order.slice(at + 1)] }, ids: [copyId] };
 }
 
-/**
- * Moves a note under a top-level note (after its last child) or to the top level (end of the list).
- * Unchanged for: unknown ids, itself, its own sub-note, a target that is itself a sub-note, or a note
- * with sub-notes going under another note.
- */
-export function moveNote(data: NotebookData, id: string, newParentId: string | null): NotebookData {
-  const page = data.pages[id];
-  if (!page) return data;
-  if (newParentId === null) {
-    if (!page.parentId) return data;
-    const { parentId: _drop, ...rest } = page;
-    void _drop;
-    return { ...data, pages: { ...data.pages, [id]: rest as NotePage }, order: [...data.order.filter((x) => x !== id), id] };
-  }
-  const parent = data.pages[newParentId];
-  if (!parent || newParentId === id || parent.parentId || page.parentId === newParentId) return data;
-  if (data.order.some((x) => data.pages[x]?.parentId === id)) return data;
-  const rest = data.order.filter((x) => x !== id);
-  let at = rest.indexOf(newParentId);
-  rest.forEach((x, i) => { if (data.pages[x]?.parentId === newParentId) at = i; });
-  rest.splice(at + 1, 0, id);
-  return { ...data, order: rest, pages: { ...data.pages, [id]: { ...page, parentId: newParentId } } };
-}
-
-/** Removes a note and its sub-notes. Highlights are left alone. */
+/** Removes a note. Highlights are left alone. */
 export function deleteNote(data: NotebookData, id: string): { data: NotebookData; removed: string[] } {
   if (!data.pages[id]) return { data, removed: [] };
-  const removed = data.pages[id].parentId ? [id] : groupIds(data, id);
-  const gone = new Set(removed);
-  return {
-    data: { ...data, order: data.order.filter((x) => !gone.has(x)), pages: Object.fromEntries(Object.entries(data.pages).filter(([k]) => !gone.has(k))) },
-    removed,
-  };
+  const { [id]: _gone, ...pages } = data.pages;
+  void _gone;
+  return { data: { ...data, order: data.order.filter((x) => x !== id), pages }, removed: [id] };
 }
 
 /** Display name only; the file name is untouched. A blank title is ignored. */

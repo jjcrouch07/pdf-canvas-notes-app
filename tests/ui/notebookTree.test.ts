@@ -11,14 +11,14 @@ beforeAll(() => {
 afterEach(() => { document.body.innerHTML = ""; });
 
 const LONG = "W".repeat(300);
-const page = (id: string, title: string, parentId?: string): NotePage => ({ id, title, created: 1, doc: { type: "doc", content: [] }, ...(parentId ? { parentId } : {}) });
+const page = (id: string, title: string): NotePage => ({ id, title, created: 1, doc: { type: "doc", content: [] } });
 const data: NotebookData = {
   books: [
     { id: "b1", file: "a.pdf", title: "Calculus", pageOffset: null, manualEntries: [] },
     { id: "b2", file: "b.pdf", title: "Physics", pageOffset: null, manualEntries: [] },
   ],
   order: ["p1", "c1", "c2", "p2", "p3"],
-  pages: { p1: page("p1", "Limits"), c1: page("c1", "Epsilon delta", "p1"), c2: page("c2", "Squeeze", "p1"), p2: page("p2", "Loose"), p3: page("p3", LONG) },
+  pages: { p1: page("p1", "Limits"), c1: page("c1", "Epsilon delta"), c2: page("c2", "Squeeze"), p2: page("p2", "Loose"), p3: page("p3", LONG) },
   highlights: [],
   removedFiles: [],
 };
@@ -27,7 +27,7 @@ function mount(over: Record<string, unknown> = {}) {
   const fns = {
     onPickNotebook: vi.fn(), onNewNotebook: vi.fn(), onOpenFolder: vi.fn(), onRenameNotebook: vi.fn(), onRemoveNotebook: vi.fn(), onRevealNotebook: vi.fn(),
     onOpenBook: vi.fn(), onOpenPage: vi.fn(), onNewNote: vi.fn(), onAddTextbook: vi.fn(), onRenameNote: vi.fn(), onRenameBook: vi.fn(),
-    onDuplicateNote: vi.fn(), onMoveNote: vi.fn(), onDeleteNote: vi.fn(), onRevealBook: vi.fn(), onRemoveBook: vi.fn(), onDragStart: vi.fn(),
+    onDuplicateNote: vi.fn(), onDeleteNote: vi.fn(), onRevealBook: vi.fn(), onRemoveBook: vi.fn(), onDragStart: vi.fn(),
   };
   const el = document.createElement("div");
   document.body.appendChild(el);
@@ -67,19 +67,13 @@ describe("NotebookTree", () => {
     m.unmount();
   });
 
-  it("the chevron toggles without opening; the title opens", () => {
+  it("notes are a flat list: no chevrons, no sub-note buttons, and the title opens", () => {
     const m = mount();
-    const chev = m.q('button[aria-label="Collapse Limits"]')!;
-    expect(chev.getAttribute("aria-expanded")).toBe("true");
-    m.click(chev);
-    expect(m.q('button[aria-label="Expand Limits"]')!.getAttribute("aria-expanded")).toBe("false");
-    expect(document.body.textContent).not.toContain("Squeeze");
-    expect(m.fns.onOpenPage).not.toHaveBeenCalled();
+    expect(m.q('button[aria-label^="Collapse "], button[aria-label^="Expand "]')).toBeNull();
+    expect(m.q('button[aria-label^="Add a sub-note"]')).toBeNull();
+    expect(m.q(".dk-kids")).toBeNull();
     m.click(m.titleBtn("Limits"));
     expect(m.fns.onOpenPage).toHaveBeenCalledWith("p1");
-    expect(m.q('button[aria-label="Expand Limits"], button[aria-label="Collapse Limits"]')).not.toBeNull();
-    // a childless note has no chevron
-    expect(m.q('button[aria-label="Collapse Loose"], button[aria-label="Expand Loose"]')).toBeNull();
     m.unmount();
   });
 
@@ -98,9 +92,7 @@ describe("NotebookTree", () => {
     const m = mount();
     expect(m.actions(LONG)).not.toBeNull();
     m.click(m.actions("Limits"));
-    expect(m.menuLabels()).toEqual(["Rename", "Add a sub-note", "Duplicate", "Move to…", "Delete note…"]);
-    m.click(m.actions("Squeeze"));
-    expect(m.menuLabels()).toEqual(["Rename", "Duplicate", "Move to…", "Delete note…"]);
+    expect(m.menuLabels()).toEqual(["Rename", "Duplicate", "Delete note…"]);
     m.click(m.actions("Calculus"));
     expect(m.menuLabels()).toEqual(["Rename", "Show in Finder", "Remove from notebook…"]);
     m.unmount();
@@ -112,12 +104,8 @@ describe("NotebookTree", () => {
       m.click(m.actions(row));
       m.click([...document.querySelectorAll<HTMLElement>(".dk-menu [role=menuitem]")].find((b) => b.textContent === label));
     };
-    pick("Limits", "Add a sub-note");
-    expect(m.fns.onNewNote).toHaveBeenCalledWith("p1");
     pick("Loose", "Duplicate");
     expect(m.fns.onDuplicateNote).toHaveBeenCalledWith("p2");
-    pick("Loose", "Move to…");
-    expect(m.fns.onMoveNote).toHaveBeenCalledWith("p2");
     pick("Loose", "Delete note…");
     expect(m.fns.onDeleteNote).toHaveBeenCalledWith("p2");
     pick("Calculus", "Show in Finder");
@@ -127,16 +115,12 @@ describe("NotebookTree", () => {
     m.unmount();
   });
 
-  it("the + buttons add notes under a parent or at the top, and add a textbook", () => {
+  it("the + buttons add a note and add a textbook", () => {
     const m = mount();
-    m.click(m.q('button[aria-label="Add a sub-note to Limits"]'));
-    expect(m.fns.onNewNote).toHaveBeenLastCalledWith("p1");
-    expect(m.q('button[aria-label="Add a sub-note to Squeeze"]')).toBeNull();
     m.click(m.q('.dk-gh button[aria-label="New note"]'));
-    expect(m.fns.onNewNote).toHaveBeenLastCalledWith(null);
+    expect(m.fns.onNewNote).toHaveBeenCalledTimes(1);
     m.click([...document.querySelectorAll<HTMLElement>(".dk-foot button")].find((b) => b.textContent === "New note"));
-    expect(m.fns.onNewNote).toHaveBeenCalledTimes(3);
-    expect(m.fns.onNewNote).toHaveBeenLastCalledWith(null);
+    expect(m.fns.onNewNote).toHaveBeenCalledTimes(2);
     m.click(m.q('.dk-gh button[aria-label="Add a textbook"]'));
     m.click([...document.querySelectorAll<HTMLElement>(".dk-foot button")].find((b) => b.textContent === "Add textbook"));
     expect(m.fns.onAddTextbook).toHaveBeenCalledTimes(2);
@@ -195,14 +179,13 @@ describe("NotebookTree", () => {
     m.unmount();
   });
 
-  it("searching a sub-note expands its collapsed parent and hides non-matches", () => {
+  it("searching hides non-matches", () => {
     const m = mount();
-    m.click(m.q('button[aria-label="Collapse Limits"]'));
     const search = m.q('input[aria-label="Search this notebook"]') as HTMLInputElement;
     m.setValue(search, "squeeze");
     const text = m.q(".dk-tree")!.textContent!;
-    expect(text).toContain("Limits");
     expect(text).toContain("Squeeze");
+    expect(text).not.toContain("Limits");
     expect(text).not.toContain("Epsilon delta");
     expect(text).not.toContain("Loose");
     expect(text).not.toContain("Calculus");
@@ -236,7 +219,6 @@ describe("NotebookTree", () => {
     down(m.titleBtn("Calculus"));
     expect(m.fns.onDragStart.mock.calls[1][1]).toEqual({ kind: "book", bookId: "b1" });
     down(m.actions("Squeeze")!);
-    down(m.q('button[aria-label="Collapse Limits"]')!);
     expect(m.fns.onDragStart).toHaveBeenCalledTimes(2);
     m.unmount();
   });

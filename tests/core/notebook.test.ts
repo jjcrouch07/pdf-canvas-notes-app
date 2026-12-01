@@ -27,7 +27,7 @@ function sample(): NotebookData {
   return {
     books: [book],
     order: ["p1", "p2"],
-    pages: { p1: page("p1"), p2: page("p2", { parentId: "p1" }) },
+    pages: { p1: page("p1"), p2: page("p2") },
     highlights: [hl],
     removedFiles: [],
   };
@@ -151,6 +151,20 @@ describe("saving", () => {
   });
 });
 
+describe("sub-notes from older files", () => {
+  it("loads flat: no parentId, same order, titles and docs, and no repair warning", async () => {
+    const { fs } = memFs();
+    const old = sample();
+    old.pages.p2 = page("p2", { parentId: "p1" });
+    await saveNotes(fs, old);
+    const { data, warnings } = await loadNotebook(fs);
+    expect(data.order).toEqual(["p1", "p2"]);
+    expect(Object.values(data.pages).map((p) => "parentId" in p)).toEqual([false, false]);
+    expect(data.pages.p2).toMatchObject({ title: "Page p2", doc });
+    expect(warnings).toEqual([]);
+  });
+});
+
 describe("version 2 migration", () => {
   const v2 = JSON.stringify({
     version: 2, books: [], sections: [{ id: "s1", title: "Lectures", pageIds: ["p1"] }], pages: { p1: page("p1") },
@@ -161,7 +175,7 @@ describe("version 2 migration", () => {
     expect(migrated).toBe(true);
     expect(data.order).toEqual(["s1", "p1"]);
     expect(data.pages.s1.title).toBe("Lectures");
-    expect(data.pages.p1.parentId).toBe("s1");
+    expect(data.pages.p1.parentId).toBeUndefined(); // sub-notes are gone: the section note and its page sit side by side
     expect(data.removedFiles).toEqual([]);
     expect(files.get("notes.v2.json.bak")).toBe(v2);
     expect(warnings).toEqual(["Your notes were updated to the new format. The old file was kept as notes.v2.json.bak."]);

@@ -26,7 +26,7 @@ export interface NotePage {
   title: string;
   created: number;
   doc: JSONContent;
-  /** Set on a sub-note: the id of its top-level parent. One level only. */
+  /** Legacy: sub-notes were removed. Older files may still carry it; loading strips it (see flattenNotes). */
   parentId?: string;
   [extra: string]: unknown;
 }

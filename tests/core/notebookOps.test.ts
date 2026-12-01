@@ -4,7 +4,7 @@ import {
   addManualEntry, addNote, applyAutoTitle, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
   applyLiveDocs, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
   toggleBookmark, removeBookmark, renameBookmark, sortedBookmarks, defaultBookmarkTitle,
-  renameNote, duplicateNote, moveNote, deleteNote, renameTextbook, removeTextbook, setHighlightColor, nextHlColor,
+  renameNote, duplicateNote, deleteNote, renameTextbook, removeTextbook, setHighlightColor, nextHlColor,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
 import type { Highlight, NotebookData } from "../../src/core/types";
@@ -35,42 +35,32 @@ describe("addTextbook", () => {
 
 describe("addNote", () => {
   it("appends a top-level auto-titled note with an empty doc", () => {
-    const { data, page } = addNote(emptyNotebook(), null, "A", 5);
+    const { data, page } = addNote(emptyNotebook(), "A", 5);
     expect(data.order).toEqual([page.id]);
     expect(page).toMatchObject({ title: "A", created: 5, autoTitle: true, doc: { type: "doc", content: [{ type: "paragraph" }] } });
     expect(page.parentId).toBeUndefined();
-    expect(addNote(emptyNotebook(), null).page.title).toBe("Untitled");
+    expect(addNote(emptyNotebook()).page.title).toBe("Untitled");
   });
-  it("inserts a sub-note right after the parent's last child", () => {
-    const a = addNote(emptyNotebook(), null, "A");
-    const b = addNote(a.data, null, "B");
-    const c1 = addNote(b.data, a.page.id, "C1");
-    const c2 = addNote(c1.data, a.page.id, "C2");
-    expect(c2.data.order).toEqual([a.page.id, c1.page.id, c2.page.id, b.page.id]);
-    expect(c2.page.parentId).toBe(a.page.id);
-  });
-  it("makes a top-level note when the parent is itself a child or unknown", () => {
-    const a = addNote(emptyNotebook(), null, "A");
-    const c = addNote(a.data, a.page.id, "C");
-    const underChild = addNote(c.data, c.page.id, "X");
-    expect(underChild.page.parentId).toBeUndefined();
-    expect(underChild.data.order[underChild.data.order.length - 1]).toBe(underChild.page.id);
-    expect(addNote(a.data, "nope", "Y").page.parentId).toBeUndefined();
+  it("adds every note at the end of the list, never nested", () => {
+    const a = addNote(emptyNotebook(), "A");
+    const b = addNote(a.data, "B");
+    const c = addNote(b.data, "C");
+    expect(c.data.order).toEqual([a.page.id, b.page.id, c.page.id]);
+    expect(Object.values(c.data.pages).every((p) => !("parentId" in p))).toBe(true);
   });
 });
 
 describe("pagesInOrder", () => {
-  it("is depth-first: parent, its children, next parent", () => {
-    const a = addNote(emptyNotebook(), null, "A");
-    const b = addNote(a.data, null, "B");
-    const a1 = addNote(b.data, a.page.id, "A1");
-    expect(pagesInOrder(a1.data).map((p) => p.title)).toEqual(["A", "A1", "B"]);
+  it("lists the notes in order", () => {
+    const a = addNote(emptyNotebook(), "A");
+    const b = addNote(a.data, "B");
+    expect(pagesInOrder(b.data).map((p) => p.title)).toEqual(["A", "B"]);
   });
 });
 
 describe("updatePageDoc and pageTitleFromDoc", () => {
   it("replaces the doc and keeps other keys on the page", () => {
-    const { data, page } = addNote(emptyNotebook(), null, "A");
+    const { data, page } = addNote(emptyNotebook(), "A");
     const withExtra: NotebookData = { ...data, pages: { [page.id]: { ...page, boxes: [1] } } };
     const next = updatePageDoc(withExtra, page.id, doc({ type: "paragraph", content: [{ type: "text", text: "hi" }] }));
     expect(next.pages[page.id].boxes).toEqual([1]);
@@ -119,17 +109,17 @@ describe("book settings", () => {
 
 describe("auto titles", () => {
   it("marks a new page as auto-titled", () => {
-    expect(addNote(emptyNotebook(), null).page.autoTitle).toBe(true);
+    expect(addNote(emptyNotebook()).page.autoTitle).toBe(true);
   });
   it("keeps following the first line while the page is auto-titled", () => {
-    const { page } = addNote(emptyNotebook(), null);
+    const { page } = addNote(emptyNotebook());
     const hel = applyAutoTitle(page, doc({ type: "paragraph", content: [{ type: "text", text: "Hel" }] }));
     expect(hel.title).toBe("Hel");
     const full = applyAutoTitle(hel, doc({ type: "paragraph", content: [{ type: "text", text: "Hello world" }] }));
     expect(full.title).toBe("Hello world");
   });
   it("keeps Untitled for an empty page and leaves a page that is not auto-titled alone", () => {
-    const { page } = addNote(emptyNotebook(), null);
+    const { page } = addNote(emptyNotebook());
     expect(applyAutoTitle(page, doc({ type: "paragraph" })).title).toBe("Untitled");
     expect(applyAutoTitle({ ...page, autoTitle: false, title: "Mine" }, doc({ type: "paragraph", content: [{ type: "text", text: "x" }] })).title).toBe("Mine");
   });
@@ -155,8 +145,8 @@ describe("registerUnlistedTextbooks", () => {
 describe("applyLiveDocs", () => {
   const text = (t: string): JSONContent => doc({ type: "paragraph", content: [{ type: "text", text: t }] });
   const twoPages = () => {
-    const first = addNote(emptyNotebook(), null, "Untitled");
-    const second = addNote(first.data, null, "Untitled");
+    const first = addNote(emptyNotebook(), "Untitled");
+    const second = addNote(first.data, "Untitled");
     return { data: second.data, a: first.page.id, b: second.page.id };
   };
   it("applies each live doc to its own page so several open notes are all saved", () => {
@@ -190,13 +180,12 @@ describe("applyLiveDocs", () => {
   });
 });
 
-const mkPage = (id: string, parentId?: string, d: JSONContent = doc({ type: "paragraph" })) =>
-  ({ id, title: id, created: 1, doc: d, ...(parentId ? { parentId } : {}) });
+const mkPage = (id: string, d: JSONContent = doc({ type: "paragraph" })) => ({ id, title: id, created: 1, doc: d });
 /** Order: A, A1, A2, B, C. */
 const tree = (): NotebookData => ({
   ...emptyNotebook(),
   order: ["A", "A1", "A2", "B", "C"],
-  pages: { A: mkPage("A"), A1: mkPage("A1", "A", doc(quote("h1"))), A2: mkPage("A2", "A"), B: mkPage("B"), C: mkPage("C") },
+  pages: { A: mkPage("A"), A1: mkPage("A1", doc(quote("h1"))), A2: mkPage("A2"), B: mkPage("B"), C: mkPage("C") },
   highlights: [hl("h1")],
 });
 
@@ -211,20 +200,15 @@ describe("renameNote", () => {
 });
 
 describe("duplicateNote", () => {
-  it("copies a parent and its children after the group with fresh ids and deep-copied docs", () => {
+  it("copies a note right after it with a fresh id and a deep-copied doc", () => {
     const d = tree();
-    const { data, ids } = duplicateNote(d, "A");
-    expect(ids).toHaveLength(3);
-    expect(data.order.slice(0, 3)).toEqual(["A", "A1", "A2"]);
-    expect(data.order.slice(3, 6)).toEqual(ids);
-    expect(data.order.slice(6)).toEqual(["B", "C"]);
-    expect(new Set(data.order).size).toBe(8);
-    expect(data.pages[ids[0]].title).toBe("A copy");
-    expect(data.pages[ids[0]].parentId).toBeUndefined();
-    expect(data.pages[ids[1]]).toMatchObject({ title: "A1", parentId: ids[0] });
-    expect(data.pages[ids[2]]).toMatchObject({ title: "A2", parentId: ids[0] });
-    expect(data.pages[ids[1]].doc.content?.[0].attrs?.highlightId).toBe("h1");
-    (data.pages[ids[1]].doc.content as JSONContent[]).push({ type: "paragraph" });
+    const { data, ids } = duplicateNote(d, "A1");
+    expect(ids).toHaveLength(1);
+    expect(data.order).toEqual(["A", "A1", ids[0], "A2", "B", "C"]);
+    expect(data.pages[ids[0]]).toMatchObject({ title: "A1 copy", id: ids[0] });
+    expect("parentId" in data.pages[ids[0]]).toBe(false);
+    expect(data.pages[ids[0]].doc.content?.[0].attrs?.highlightId).toBe("h1");
+    (data.pages[ids[0]].doc.content as JSONContent[]).push({ type: "paragraph" });
     expect(d.pages.A1.doc.content).toHaveLength(1);
   });
   it("keeps an auto-titled original's copy from being retitled by its first line", () => {
@@ -232,13 +216,6 @@ describe("duplicateNote", () => {
     d.pages.A = { ...d.pages.A, autoTitle: true };
     const { data, ids } = duplicateNote(d, "A");
     expect(data.pages[ids[0]].autoTitle).toBe(false);
-    expect(data.pages[ids[1]].autoTitle).toBe(d.pages.A1.autoTitle);
-  });
-  it("puts a copy of a sub-note right after it under the same parent", () => {
-    const { data, ids } = duplicateNote(tree(), "A1");
-    expect(ids).toHaveLength(1);
-    expect(data.order).toEqual(["A", "A1", ids[0], "A2", "B", "C"]);
-    expect(data.pages[ids[0]]).toMatchObject({ title: "A1 copy", parentId: "A" });
   });
   it("returns no ids for an unknown note", () => {
     const d = tree();
@@ -246,50 +223,18 @@ describe("duplicateNote", () => {
   });
 });
 
-describe("moveNote", () => {
-  it("moves a top-level note under another, after its last child", () => {
-    const r = moveNote(tree(), "B", "A");
-    expect(r.order).toEqual(["A", "A1", "A2", "B", "C"]);
-    expect(r.pages.B.parentId).toBe("A");
-    const r2 = moveNote(tree(), "C", "A");
-    expect(r2.order).toEqual(["A", "A1", "A2", "C", "B"]);
-    expect(r2.pages.C.parentId).toBe("A");
-  });
-  it("moves a sub-note to the top level, at the end", () => {
-    const r = moveNote(tree(), "A1", null);
-    expect(r.order).toEqual(["A", "A2", "B", "C", "A1"]);
-    expect(r.pages.A1.parentId).toBeUndefined();
-    expect("parentId" in r.pages.A1).toBe(false);
-  });
-  it("moves a sub-note to another parent", () => {
-    const r = moveNote(tree(), "A1", "B");
-    expect(r.order).toEqual(["A", "A2", "B", "A1", "C"]);
-    expect(r.pages.A1.parentId).toBe("B");
-  });
-  it("refuses: self, own child, a child as target, a parent with children going under a note", () => {
-    const d = tree();
-    expect(moveNote(d, "A", "A")).toBe(d);
-    expect(moveNote(d, "A", "A1")).toBe(d);
-    expect(moveNote(d, "B", "A1")).toBe(d);
-    expect(moveNote(d, "A", "B")).toBe(d);
-    expect(moveNote(d, "zzz", null)).toBe(d);
-  });
-});
-
 describe("deleteNote", () => {
-  it("removes a parent with its children and reports their ids", () => {
+  it("removes only that note, reports its id, and leaves highlights alone", () => {
     const d = tree();
     const { data, removed } = deleteNote(d, "A");
-    expect(removed).toEqual(["A", "A1", "A2"]);
-    expect(data.order).toEqual(["B", "C"]);
-    expect(Object.keys(data.pages).sort()).toEqual(["B", "C"]);
+    expect(removed).toEqual(["A"]);
+    expect(data.order).toEqual(["A1", "A2", "B", "C"]);
+    expect(Object.keys(data.pages).sort()).toEqual(["A1", "A2", "B", "C"]);
     expect(data.highlights).toBe(d.highlights);
   });
-  it("removes a sub-note and leaves its parent", () => {
-    const { data, removed } = deleteNote(tree(), "A1");
-    expect(removed).toEqual(["A1"]);
-    expect(data.order).toEqual(["A", "A2", "B", "C"]);
-    expect(data.pages.A).toBeDefined();
+  it("reports nothing for an unknown note", () => {
+    const d = tree();
+    expect(deleteNote(d, "zzz")).toEqual({ data: d, removed: [] });
   });
 });
 
