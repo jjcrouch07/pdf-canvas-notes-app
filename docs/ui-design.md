@@ -86,6 +86,10 @@ Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one t
 (style, size, bold, italic, underline, bullets, numbering, select, text box, pen); the ruler
 with tab stops; the page; a status bar.
 
+**Tab stop kinds.** Each tab stop is left, center, right or decimal (decimal puts the first "." of the text after
+the tab on the stop, or ends the text there when it has none). Clicking a marker on the ruler cycles the kind; the
+marker's shape shows it. Notes saved before kinds existed load with every stop left.
+
 **`@` tags a chapter.** Typing `@` in a note opens a menu of the open textbook's chapters
 (from its table of contents), filtered as you type. Enter inserts a chapter chip such as
 `@4 Receptor kinases`, with its page. The chip jumps to that chapter in the PDF. `@` means
