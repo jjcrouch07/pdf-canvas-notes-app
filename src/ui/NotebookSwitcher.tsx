@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { allTags } from "../core/labels";
 import { displayName, type RecentNotebook } from "../core/recent";
 import { Modal } from "./Modal";
-import { TagEditor } from "./docks/TagEditor";
+import { TagEditor, withPending } from "./docks/TagEditor";
 import { InlineRename } from "./docks/InlineRename";
 import { RowMenu, type MenuEntry } from "./docks/RowMenu";
 import type { Rect } from "./docks/placeMenu";
@@ -53,6 +53,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
   const root = useRef<HTMLDivElement>(null);
   const [activeRaw, setActive] = useState<string[]>([]);
   const [tagging, setTagging] = useState<{ folder: string; draft: string[] } | null>(null);
+  const pendingTag = useRef("");
 
   const close = () => { setOpen(false); setRenaming(null); setMenu(null); };
 
@@ -171,9 +172,9 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
         <Modal
           title="Tags" confirmLabel="Save"
           body="Mark this class, for example Gen-Ed or Major."
-          extra={<TagEditor tags={tagging.draft} suggestions={allTags(recent.map((r) => r.tags))} label="Tags" onChange={(draft) => setTagging({ folder: tagging.folder, draft })} />}
-          onConfirm={() => { onSetTags(tagging.folder, tagging.draft); setTagging(null); }}
-          onCancel={() => setTagging(null)}
+          extra={<TagEditor tags={tagging.draft} suggestions={allTags(recent.map((r) => r.tags))} label="Tags" pendingRef={pendingTag} onChange={(draft) => setTagging({ folder: tagging.folder, draft })} />}
+          onConfirm={() => { onSetTags(tagging.folder, withPending(tagging.draft, pendingTag.current, knownTags)); pendingTag.current = ""; setTagging(null); }}
+          onCancel={() => { pendingTag.current = ""; setTagging(null); }}
         />
       )}
       {menu && find(menu.folder) && (

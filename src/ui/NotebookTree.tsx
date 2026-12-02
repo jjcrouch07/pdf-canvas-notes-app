@@ -5,7 +5,7 @@ import type { NotebookData } from "../core/types";
 import { pagesInOrder } from "../core/notebookOps";
 import { allTags, groupByTag } from "../core/labels";
 import { Modal } from "./Modal";
-import { TagEditor } from "./docks/TagEditor";
+import { TagEditor, withPending } from "./docks/TagEditor";
 import { NotebookSwitcher } from "./NotebookSwitcher";
 import type { RecentNotebook } from "../core/recent";
 import { InlineRename } from "./docks/InlineRename";
@@ -66,6 +66,7 @@ export function NotebookTree(p: Props) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [tagging, setTagging] = useState<{ id: string; title: string; draft: string[] } | null>(null);
+  const pendingTag = useRef("");
   const [grouped, setGrouped] = useState<boolean>(() => { try { return window.localStorage.getItem("pdfnotes.groupByTag") === "1"; } catch { return false; } });
   const toggleGrouped = () => setGrouped((g) => { const n = !g; try { window.localStorage.setItem("pdfnotes.groupByTag", n ? "1" : "0"); } catch { /* a convenience only */ } return n; });
   const needle = q.trim().toLowerCase();
@@ -200,9 +201,9 @@ export function NotebookTree(p: Props) {
         <Modal
           title={`Tags for ${tagging.title}`} confirmLabel="Save"
           body="Mark what this note covers, for example Test 1."
-          extra={<TagEditor tags={tagging.draft} suggestions={allTags(Object.values(p.data.pages).map((n) => n.tags))} label="Tags" onChange={(draft) => setTagging({ ...tagging, draft })} />}
-          onConfirm={() => { p.onSetNoteTags?.(tagging.id, tagging.draft); setTagging(null); }}
-          onCancel={() => setTagging(null)}
+          extra={<TagEditor tags={tagging.draft} suggestions={allTags(Object.values(p.data.pages).map((n) => n.tags))} label="Tags" pendingRef={pendingTag} onChange={(draft) => setTagging({ ...tagging, draft })} />}
+          onConfirm={() => { p.onSetNoteTags?.(tagging.id, withPending(tagging.draft, pendingTag.current, allTags(Object.values(p.data.pages).map((n) => n.tags)))); pendingTag.current = ""; setTagging(null); }}
+          onCancel={() => { pendingTag.current = ""; setTagging(null); }}
         />
       )}
       {menu && <RowMenu anchor={menu.anchor} items={menuItems(menu)} label={"Actions for " + menu.title} onClose={() => setMenu(null)} />}

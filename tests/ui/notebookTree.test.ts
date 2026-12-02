@@ -270,6 +270,19 @@ describe("NotebookTree tags", () => {
   });
 });
 
+describe("NotebookTree tags: text typed but not confirmed", () => {
+  it("Save keeps a tag that was typed without pressing Enter", () => {
+    const onSetNoteTags = vi.fn();
+    const m = mount({ onSetNoteTags });
+    m.click(m.actions("Limits"));
+    m.click([...document.querySelectorAll<HTMLElement>(".dk-menu [role=menuitem]")].find((b) => b.textContent === "Tags…"));
+    m.setValue(document.querySelector<HTMLInputElement>('input[aria-label="Tags"]')!, "Test 1");
+    m.click([...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Save"));
+    expect(onSetNoteTags).toHaveBeenCalledWith("p1", ["Test 1"]);
+    m.unmount();
+  });
+});
+
 describe("NotebookTree move note", () => {
   it("offers Move to notebook… on a note and reports which note", () => {
     const onMoveNote = vi.fn();
