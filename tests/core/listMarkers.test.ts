@@ -14,11 +14,19 @@ describe("parseOrderedMarker", () => {
     ["iv.", "lower-roman", 4],
     ["IX.", "upper-roman", 9],
   ])("reads %s as %s starting at %i", (text, style, start) => {
-    expect(parseOrderedMarker(text)).toEqual({ style, start });
+    expect(parseOrderedMarker(text)).toEqual({ style, start, suffix: "." });
   });
 
-  it.each(["1)", "1", ".", "", "ab.", "iiii.", "0.", "1.5."])("does not treat %j as a marker", (text) => {
+  it.each(["1", ".", "", "ab.", "iiii.", "0.", "1.5."])("does not treat %j as a marker", (text) => {
     expect(parseOrderedMarker(text)).toBeNull();
+  });
+});
+
+describe("parseOrderedMarker with )", () => {
+  it("reads 1) and a) with a ) suffix", () => {
+    expect(parseOrderedMarker("1)")).toEqual({ style: "decimal", start: 1, suffix: ")" });
+    expect(parseOrderedMarker("a)")).toEqual({ style: "lower-alpha", start: 1, suffix: ")" });
+    expect(parseOrderedMarker("1.")?.suffix).toBe(".");
   });
 });
 

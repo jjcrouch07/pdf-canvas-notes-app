@@ -11,17 +11,17 @@ import { defaultStyleForDepth, parseOrderedMarker } from "../core/listMarkers";
  * explicit style get the 1. / a. / i. ladder by nesting depth.
  */
 
-const MARKER = /^(\d{1,4}|[A-Za-z]|[ivxlcdmIVXLCDM]+)\.\s$/;
+const MARKER = /^(\d{1,4}|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)]\s$/;
 
 function markerRule(type: NodeType): InputRule {
   return new InputRule({
     find: MARKER,
     handler: ({ state, range, match, chain }) => {
-      const parsed = parseOrderedMarker(`${match[1]}.`);
+      const parsed = parseOrderedMarker(`${match[1]}${match[0].trim().slice(-1)}`);
       if (!parsed) return null;
       const $from = state.doc.resolve(range.from);
       if (!$from.parent.isTextblock) return null;
-      const attrs = { listStyle: parsed.style, start: parsed.start };
+      const attrs = { listStyle: parsed.style, start: parsed.start, listSuffix: parsed.suffix };
       const inItem = $from.depth >= 2 && $from.node($from.depth - 1).type.name === "listItem";
       if (inItem) {
         if ($from.parent.textContent !== match[0]) return null; // only an empty item restyles (the typed space is already in the text)
@@ -88,7 +88,12 @@ export const StyledOrderedList = OrderedList.extend({
         default: null,
         parseHTML: (el: HTMLElement) => el.getAttribute("data-list-style"),
         renderHTML: (attrs: Record<string, unknown>) =>
-          attrs.listStyle ? { "data-list-style": attrs.listStyle, style: `list-style-type: ${attrs.listStyle}` } : {},
+          attrs.listStyle ? { "data-list-style": attrs.listStyle, style: `list-style-type: ${attrs.listSuffix === ")" ? `${attrs.listStyle}-paren` : attrs.listStyle}` } : {},
+      },
+      listSuffix: {
+        default: ".",
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-list-suffix") ?? ".",
+        renderHTML: (attrs: Record<string, unknown>) => (attrs.listSuffix === ")" ? { "data-list-suffix": ")" } : {}),
       },
     };
   },

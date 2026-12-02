@@ -161,6 +161,13 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-char { display: inline-block; min-width: 4px; height: 1em; vertical-align: baseline; }
 .notes-editor p { margin: 0 0 6px; }
 .notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
+
+/* "1)" style lists: same numbering, ")" after the number. The list node picks the style inline. */
+@counter-style decimal-paren { system: extends decimal; suffix: ") "; }
+@counter-style lower-alpha-paren { system: extends lower-alpha; suffix: ") "; }
+@counter-style upper-alpha-paren { system: extends upper-alpha; suffix: ") "; }
+@counter-style lower-roman-paren { system: extends lower-roman; suffix: ") "; }
+@counter-style upper-roman-paren { system: extends upper-roman; suffix: ") "; }
 .notes-editor h1, .notes-editor h2, .notes-editor h3 { margin: 14px 0 6px; line-height: 1.3; color: var(--accent-ink); }
 .notes-editor h1 { font-size: 26px; } .notes-editor h2 { font-size: 20px; } .notes-editor h3 { font-size: 16px; }
 .notes-editor table { border-collapse: collapse; width: 100%; margin: 8px 0; table-layout: fixed; }

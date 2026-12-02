@@ -23,6 +23,12 @@ const doc = (e: Editor) => e.getJSON();
 const lists = (j: JSONContent): JSONContent[] => (j.content ?? []).filter((n) => n.type === "orderedList" || n.type === "bulletList");
 
 describe("starting lists by typing the marker", () => {
+  it("1) makes a numbered list with a ) suffix", () => {
+    const e = make();
+    type(e, "1) ");
+    expect(lists(doc(e))[0].type).toBe("orderedList");
+    expect(lists(doc(e))[0].attrs).toMatchObject({ listStyle: "decimal", listSuffix: ")", start: 1 });
+  });
   it("1. makes a numbered list", () => {
     const e = make();
     type(e, "1. ");
