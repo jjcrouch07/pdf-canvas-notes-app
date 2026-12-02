@@ -203,3 +203,21 @@ describe("nested list styles follow the level", () => {
     expect(lastStyle).toBe("lower-alpha");
   });
 });
+
+describe("typing a marker on a new item after II.", () => {
+  const item = (text: string): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  it("2. on a new item under II. starts a decimal run at 2", () => {
+    const e = make({
+      type: "doc",
+      content: [{ type: "orderedList", attrs: { listStyle: "upper-roman", start: 1 }, content: [item("Constructing the Ark"), item("Explaining the ark")] }],
+    });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "Explaining the ark") pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+    key(e, "Enter");
+    type(e, "2. ");
+    const tops = lists(doc(e));
+    expect(tops.length).toBeGreaterThanOrEqual(2);
+    expect(tops[tops.length - 1].attrs).toMatchObject({ listStyle: "decimal", start: 2 });
+  });
+});
