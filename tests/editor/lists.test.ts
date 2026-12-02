@@ -113,10 +113,30 @@ describe("changing the marker on an empty item", () => {
     expect(texts(l[1])).toContain("typed");
     expect(texts(l[0])).not.toContain("typed");
   });
-  it("leaves a non-empty item alone", () => {
+  it("a marker typed at the start of an item that already has text restyles that item, keeping its text", () => {
     const e = make();
     type(e, "1. x"); e.commands.setTextSelection(3); type(e, "a. ");
+    expect(lists(doc(e))[0].attrs).toMatchObject({ listStyle: "lower-alpha", start: 1 });
+    expect(e.state.doc.textContent).toBe("x");
+  });
+  it("on a later item with text it starts a new run there and leaves the items above alone", () => {
+    const e = make({ type: "doc", content: [list("orderedList", item("a"), item("b"), item("c"))] });
+    cursorInItem(e, 1);
+    type(e, "2. ");
+    const l = lists(doc(e));
+    expect(l).toHaveLength(2);
+    expect(l[0].attrs).toMatchObject({ listStyle: "decimal", start: 1 });
+    expect(l[0].content).toHaveLength(1);
+    expect(l[1].attrs).toMatchObject({ listStyle: "decimal", start: 2 });
+    expect(l[1].content).toHaveLength(2);
+    expect(JSON.stringify(l[1])).toMatch(/b.*c/);
+    expect(e.state.doc.textContent).toBe("abc");
+  });
+  it("a marker typed in the middle of an item's text is left as text", () => {
+    const e = make();
+    type(e, "1. xy"); e.commands.setTextSelection(4); type(e, "a. ");
     expect(lists(doc(e))[0].attrs).toMatchObject({ listStyle: "decimal" });
+    expect(e.state.doc.textContent).toContain("a. ");
   });
 });
 

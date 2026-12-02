@@ -7,7 +7,7 @@ import { parseOrderedMarker, styleForNewList, type ListStyle } from "../core/lis
 /**
  * OneNote-style ordered lists. The list's style lives in a `listStyle` attribute on the list
  * node (never in the prose). Typing `1. `, `A. `, `a. `, `I. ` or `i. ` starts a list; typing a
- * marker on an empty list item restyles (or converts) that item's list. New lists that have no
+ * marker at the start of a list item (empty or not) restyles (or converts) that item's list. New lists that have no
  * explicit style get the 1. / a. / i. ladder by nesting depth.
  */
 
@@ -24,7 +24,7 @@ function markerRule(type: NodeType): InputRule {
       const attrs = { listStyle: parsed.style, start: parsed.start, listSuffix: parsed.suffix };
       const inItem = $from.depth >= 2 && $from.node($from.depth - 1).type.name === "listItem";
       if (inItem) {
-        if ($from.parent.textContent !== match[0]) return null; // only an empty item restyles (the typed space is already in the text)
+        if ($from.parentOffset !== 0) return null; // the marker must start the item; its text, if any, stays
         const listDepth = $from.depth - 2;
         const list = $from.node(listDepth);
         const listPos = $from.before(listDepth);

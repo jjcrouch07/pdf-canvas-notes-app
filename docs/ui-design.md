@@ -91,7 +91,8 @@ the tab on the stop, or ends the text there when it has none). Clicking a marker
 marker's shape shows it. Notes saved before kinds existed load with every stop left.
 
 **Lists.** Typing `1.`, `1)`, `a.`, `A.`, `i.` or `I.` (then a space) starts a numbered list; `)` markers show a `)`.
-A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The
+A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
+style. A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The
 marker (number or bullet) takes the font, size and colour of the item's first text. Shift+Tab out of a list, then
 Tab, puts the line back at the end of that list. Switching numbers to bullets keeps the level.
 
