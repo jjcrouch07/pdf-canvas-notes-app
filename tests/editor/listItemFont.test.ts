@@ -25,9 +25,21 @@ describe("list marker font", () => {
     expect(li.style.getPropertyValue("--marker-font-size")).toBe("18px");
     expect(li.style.fontFamily).toBe(""); // the text itself is not restyled
   });
+  it("a nested plain item resets the variables so it does not inherit its parent's marker font", () => {
+    const e = make(item(styled("Big", { fontFamily: "Georgia", fontSize: "24px" })));
+    // nest a plain item under the styled one
+    const json = e.getJSON();
+    const outer: JSONContent = json.content![0].content![0];
+    outer.content!.push({ type: "bulletList", content: [item({ type: "text", text: "plain" })] });
+    e.commands.setContent(json);
+    const nested = lis(e)[1];
+    expect(nested.style.getPropertyValue("--marker-font-family")).toBe("initial");
+    expect(nested.style.getPropertyValue("--marker-font-size")).toBe("initial");
+    expect(nested.style.getPropertyValue("--marker-color")).toBe("initial");
+  });
   it("only the first text counts, and plain first text means no override", () => {
     const e = make(item({ type: "text", text: "plain " }, styled("later", { fontFamily: "Georgia" })));
-    expect(lis(e)[0].style.getPropertyValue("--marker-font-family")).toBe("");
+    expect(lis(e)[0].style.getPropertyValue("--marker-font-family")).toBe("initial");
   });
   it("a new item keeps the font of the one before", () => {
     const e = make(item(styled("Hello", { fontFamily: "Georgia" })));

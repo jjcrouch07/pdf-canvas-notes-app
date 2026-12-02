@@ -5,7 +5,8 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 /** Font attributes of the first text in a list item, as marker CSS variables (empty when that text has no font set). */
 function firstTextStyle(item: PmNode): string {
-  let style = "";
+  // Custom properties inherit, so every item states all three; `initial` keeps a nested item from taking its parent's font.
+  let family = "initial", size = "initial", color = "initial";
   let done = false;
   item.descendants((node) => {
     if (done) return false;
@@ -13,12 +14,12 @@ function firstTextStyle(item: PmNode): string {
     done = true;
     const mark = node.marks.find((m) => m.type.name === "textStyle");
     const a = (mark?.attrs ?? {}) as Record<string, string | null>;
-    if (a.fontFamily) style += `--marker-font-family: ${a.fontFamily};`;
-    if (a.fontSize) style += `--marker-font-size: ${a.fontSize};`;
-    if (a.color) style += `--marker-color: ${a.color};`;
+    if (a.fontFamily) family = a.fontFamily;
+    if (a.fontSize) size = a.fontSize;
+    if (a.color) color = a.color;
     return false;
   });
-  return style;
+  return `--marker-font-family: ${family};--marker-font-size: ${size};--marker-color: ${color};`;
 }
 
 /**
@@ -37,9 +38,9 @@ export const ListItemFont = Extension.create({
             state.doc.descendants((node, pos) => {
               if (node.type.name !== "listItem") return;
               const style = firstTextStyle(node);
-              if (style) out.push(Decoration.node(pos, pos + node.nodeSize, { style }));
+              out.push(Decoration.node(pos, pos + node.nodeSize, { style }));
             });
-            return out.length ? DecorationSet.create(state.doc, out) : DecorationSet.empty;
+            return DecorationSet.create(state.doc, out);
           },
         },
       }),
