@@ -264,3 +264,35 @@ describe("switching a numbered list to bullets", () => {
     expect([...before.matchAll(/"listStyle":"([a-z-]+)"/g)].pop()?.[1]).toBe("lower-alpha");
   });
 });
+
+/** A real key press through the view (editor.commands.keyboardShortcut captures the transaction, so events and meta are lost). */
+function press(e: Editor, k: string, shiftKey = false) {
+  e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true })));
+}
+
+describe("Tab after Shift+Tab out of a list", () => {
+  const li = (text: string): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const caretAtEnd = (e: Editor, text: string) => {
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === text) pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+  };
+  it("Tab puts the paragraph back into the list it left", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one"), li("two")] }] });
+    caretAtEnd(e, "two");
+    press(e, "Tab", true);
+    expect(doc(e).content?.slice(0, 2).map((n) => n.type)).toEqual(["orderedList", "paragraph"]);
+    press(e, "Tab");
+    const j = doc(e);
+    expect(j.content?.[0].type).toBe("orderedList");
+    expect(j.content?.[0].content).toHaveLength(2);
+    expect(j.content?.[1]?.content).toBeUndefined(); // only the trailing empty paragraph is left
+    expect(JSON.stringify(j)).not.toContain('"type":"tab"');
+  });
+  it("Tab in an ordinary paragraph after a list still inserts a tab when it has text before the caret", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one")] }, { type: "paragraph", content: [{ type: "text", text: "plain" }] }] });
+    caretAtEnd(e, "plain");
+    press(e, "Tab");
+    expect(JSON.stringify(doc(e))).toContain('"type":"tab"');
+  });
+});
