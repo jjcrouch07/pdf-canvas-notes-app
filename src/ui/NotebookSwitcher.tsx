@@ -51,7 +51,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState<string[]>([]);
+  const [activeRaw, setActive] = useState<string[]>([]);
   const [tagging, setTagging] = useState<{ folder: string; draft: string[] } | null>(null);
 
   const close = () => { setOpen(false); setRenaming(null); setMenu(null); };
@@ -73,6 +73,9 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
     return () => { document.removeEventListener("pointerdown", onDown); window.removeEventListener("keydown", onKey); };
   }, [open, menu, renaming]);
 
+  // A chosen tag that no notebook has any more (it was removed) must not keep hiding every notebook.
+  const knownTags = allTags(recent.map((r) => r.tags));
+  const active = activeRaw.filter((a) => knownTags.some((t) => t.toLowerCase() === a.toLowerCase()));
   const closeMenu = () => setMenu(null);
   const find = (folder: string) => recent.find((r) => r.folder === folder);
 
@@ -120,9 +123,9 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
         <div className="dk-nb-panel" role="dialog" aria-label="Notebooks">
           <div className="dk-nb-cap">Your notebooks</div>
           {recent.length === 0 && <p className="dk-nb-empty">No notebooks yet.</p>}
-          {allTags(recent.map((r) => r.tags)).length > 0 && (
+          {knownTags.length > 0 && (
             <div className="dk-chips dk-filter" role="group" aria-label="Filter by tag">
-              {allTags(recent.map((r) => r.tags)).map((t) => {
+              {knownTags.map((t) => {
                 const on = active.some((a) => a.toLowerCase() === t.toLowerCase());
                 return <button key={t} type="button" className={"dk-tagchip dk-tagchip--btn" + (on ? " on" : "")} aria-pressed={on} onClick={() => setActive((cur) => (on ? cur.filter((a) => a.toLowerCase() !== t.toLowerCase()) : [...cur, t]))}>{t}</button>;
               })}

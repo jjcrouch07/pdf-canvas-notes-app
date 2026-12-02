@@ -244,3 +244,22 @@ describe("filterByTags", () => {
     expect(filterByTags(list, [])).toEqual(list);
   });
 });
+
+describe("tag filter that no longer matches anything", () => {
+  it("drops an active tag once no notebook has it, so the list is not stuck empty", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const fns = { onPick: vi.fn(), onNew: vi.fn(), onOpenFolder: vi.fn(), onSetNotebooksFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() };
+    const tagged: RecentNotebook[] = [{ folder: "/a", name: "A", books: 0, notes: 0, openedAt: 2, tags: ["Major"] }, { folder: "/b", name: "B", books: 0, notes: 0, openedAt: 1 }];
+    const render = (list: RecentNotebook[]) => act(() => root.render(h(NotebookSwitcher, { name: "A", recent: list, currentFolder: "/a", disabled: false, notebooksFolder: null, ...fns })));
+    render(tagged);
+    act(() => { document.querySelector<HTMLElement>(".dk-nb-switch")!.click(); });
+    act(() => { [...document.querySelectorAll<HTMLElement>(".dk-tagchip--btn")].find((b) => b.textContent === "Major")!.click(); });
+    expect(document.querySelectorAll(".dk-nb-row")).toHaveLength(1);
+    render(tagged.map(({ tags: _t, ...r }) => (void _t, r)));
+    expect(document.querySelectorAll(".dk-nb-row")).toHaveLength(2);
+    act(() => root.unmount());
+    el.remove();
+  });
+});
