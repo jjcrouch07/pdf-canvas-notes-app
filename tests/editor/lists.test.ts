@@ -221,3 +221,46 @@ describe("typing a marker on a new item after II.", () => {
     expect(tops[tops.length - 1].attrs).toMatchObject({ listStyle: "decimal", start: 2 });
   });
 });
+
+describe("switching a numbered list to bullets", () => {
+  const li = (text: string, nested?: JSONContent): JSONContent => ({
+    type: "listItem",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }, ...(nested ? [nested] : [])],
+  });
+  const ol = (listStyle: string, ...items: JSONContent[]): JSONContent => ({ type: "orderedList", attrs: { listStyle, start: 1 }, content: items });
+  const depthOf = (e: Editor, text: string): { depth: number; types: string[] } => {
+    let out = { depth: -1, types: [] as string[] };
+    e.state.doc.descendants((n, p) => {
+      if (n.isText && n.text === text) {
+        const $p = e.state.doc.resolve(p);
+        const types: string[] = [];
+        for (let d = 1; d <= $p.depth; d++) { const name = $p.node(d).type.name; if (name === "orderedList" || name === "bulletList") types.push(name); }
+        out = { depth: types.length, types };
+      }
+    });
+    return out;
+  };
+  it("keeps a nested item at its level", () => {
+    const e = make({ type: "doc", content: [ol("decimal", li("top", ol("lower-alpha", li("inner one"), li("inner two"))))] });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "inner two") pos = p + 1; });
+    e.commands.setTextSelection(pos);
+    e.commands.toggleBulletList();
+    const r = depthOf(e, "inner two");
+    expect(r.depth).toBe(2);
+    expect(r.types[r.types.length - 1]).toBe("bulletList");
+    expect(depthOf(e, "inner one").depth).toBe(2);
+    expect(depthOf(e, "top").depth).toBe(1);
+  });
+  it("turning bullets back into numbers uses the level's style, not decimal", () => {
+    const e = make({ type: "doc", content: [ol("decimal", li("top", ol("lower-alpha", li("inner one"), li("inner two"))))] });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "inner two") pos = p + 1; });
+    e.commands.setTextSelection(pos);
+    e.commands.toggleBulletList();
+    e.commands.toggleOrderedList();
+    const json = JSON.stringify(doc(e));
+    const before = json.slice(0, json.indexOf("inner one"));
+    expect([...before.matchAll(/"listStyle":"([a-z-]+)"/g)].pop()?.[1]).toBe("lower-alpha");
+  });
+});
