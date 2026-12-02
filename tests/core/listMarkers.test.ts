@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultStyleForDepth, parseOrderedMarker } from "../../src/core/listMarkers";
+import { defaultStyleForDepth, parseOrderedMarker, styleForNewList } from "../../src/core/listMarkers";
 
 describe("parseOrderedMarker", () => {
   it.each([
@@ -33,5 +33,15 @@ describe("parseOrderedMarker with )", () => {
 describe("defaultStyleForDepth", () => {
   it("climbs 1. then a. then i. and repeats", () => {
     expect([0, 1, 2, 3].map(defaultStyleForDepth)).toEqual(["decimal", "lower-alpha", "lower-roman", "decimal"]);
+  });
+});
+
+describe("styleForNewList", () => {
+  it("reuses the style last used at that depth", () => {
+    expect(styleForNewList(2, new Map([[2, "lower-alpha"]]))).toBe("lower-alpha");
+  });
+  it("falls back to the depth ladder when nothing was used at that depth", () => {
+    expect(styleForNewList(2, new Map())).toBe(defaultStyleForDepth(2));
+    expect(styleForNewList(0, new Map([[2, "lower-alpha"]]))).toBe(defaultStyleForDepth(0));
   });
 });

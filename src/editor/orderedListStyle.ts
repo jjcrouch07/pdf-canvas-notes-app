@@ -2,7 +2,7 @@ import { InputRule } from "@tiptap/core";
 import { OrderedList } from "@tiptap/extension-list";
 import type { NodeType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { defaultStyleForDepth, parseOrderedMarker } from "../core/listMarkers";
+import { parseOrderedMarker, styleForNewList, type ListStyle } from "../core/listMarkers";
 
 /**
  * OneNote-style ordered lists. The list's style lives in a `listStyle` attribute on the list
@@ -62,16 +62,29 @@ function depthStylePlugin(type: NodeType): Plugin {
       if (!transactions.some((t) => t.docChanged)) return null;
       const tr = state.tr;
       let changed = false;
+      // Styles used so far at each depth, per top-level list; descendants() walks in document order.
+      const seen = new Map<number, Map<number, ListStyle>>();
       state.doc.descendants((node, pos) => {
-        if (node.type !== type || node.attrs.listStyle != null) return;
+        if (node.type !== type) return;
         const $pos = state.doc.resolve(pos);
         let depth = 0;
-        for (let d = $pos.depth; d > 0; d--) {
+        let root = pos;
+        for (let d = 1; d <= $pos.depth; d++) {
           const name = $pos.node(d).type.name;
-          if (name === "orderedList" || name === "bulletList") depth++;
+          if (name === "orderedList" || name === "bulletList") {
+            if (depth === 0) root = $pos.before(d);
+            depth++;
+          }
         }
-        tr.setNodeMarkup(pos, undefined, { ...node.attrs, listStyle: defaultStyleForDepth(depth) });
-        changed = true;
+        const earlier = seen.get(root) ?? new Map<number, ListStyle>();
+        seen.set(root, earlier);
+        let style = node.attrs.listStyle as ListStyle | null;
+        if (style == null) {
+          style = styleForNewList(depth, earlier);
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, listStyle: style });
+          changed = true;
+        }
+        earlier.set(depth, style);
       });
       return changed ? tr : null;
     },

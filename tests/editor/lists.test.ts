@@ -170,3 +170,36 @@ describe("leaving and removing", () => {
     expect(JSON.stringify(l.content)).not.toContain('"b"');
   });
 });
+
+describe("nested list styles follow the level", () => {
+  const li = (text: string, nested?: JSONContent): JSONContent => ({
+    type: "listItem",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }, ...(nested ? [nested] : [])],
+  });
+  const ol = (listStyle: string, ...items: JSONContent[]): JSONContent => ({ type: "orderedList", attrs: { listStyle, start: 1 }, content: items });
+
+  it("a new list under II. reuses the lower-alpha style used under I.", () => {
+    const e = make({
+      type: "doc",
+      content: [ol("upper-roman",
+        li("Judgment", ol("upper-alpha",
+          li("Preparations", ol("upper-roman",
+            li("Constructing the Ark", ol("lower-alpha", li("Proportions"), li("Comfort"))),
+            li("Explaining the ark"),
+          )),
+        )),
+      )],
+    });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "Explaining the ark") pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+    key(e, "Enter");
+    type(e, "God reveals");
+    e.commands.sinkListItem("listItem");
+    const json = JSON.stringify(doc(e));
+    const idx = json.indexOf("God reveals");
+    const before = json.slice(0, idx);
+    const lastStyle = [...before.matchAll(/"listStyle":"([a-z-]+)"/g)].pop()?.[1];
+    expect(lastStyle).toBe("lower-alpha");
+  });
+});

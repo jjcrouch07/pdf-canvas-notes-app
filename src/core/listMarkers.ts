@@ -60,3 +60,7 @@ function parseToken(token: string): { style: ListStyle; start: number } | null {
 const LADDER: ListStyle[] = ["decimal", "lower-alpha", "lower-roman"];
 
 export const defaultStyleForDepth = (depth: number): ListStyle => LADDER[depth % LADDER.length];
+
+/** Style for a new nested list: what was last used at this depth in the same outline, else the ladder. */
+export const styleForNewList = (depth: number, earlier: ReadonlyMap<number, ListStyle>): ListStyle =>
+  earlier.get(depth) ?? defaultStyleForDepth(depth);
