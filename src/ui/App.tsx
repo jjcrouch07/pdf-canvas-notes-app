@@ -731,7 +731,7 @@ export default function App() {
     await saveNotes(fs, r.target);
     liveDocs.delete(id);
     update((d) => deleteNote(d, id).data, { notes: true });
-    await flushRef.current();
+    if (!(await flushRef.current())) throw new Error(`The note was copied to the other notebook, but this notebook could not save its removal, so it now exists in both. Delete the extra copy here once saving works again.`);
     const s = store();
     if (s) { updateCounts(s, folder, { books: r.target.books.length, notes: Object.keys(r.target.pages).length }); setRecent(loadRecent(s)); }
     setMoving(null);
