@@ -124,7 +124,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
             <div className="dk-chips dk-filter" role="group" aria-label="Filter by tag">
               {allTags(recent.map((r) => r.tags)).map((t) => {
                 const on = active.some((a) => a.toLowerCase() === t.toLowerCase());
-                return <button key={t} type="button" className={"dk-chip dk-chip--btn" + (on ? " on" : "")} aria-pressed={on} onClick={() => setActive((cur) => (on ? cur.filter((a) => a.toLowerCase() !== t.toLowerCase()) : [...cur, t]))}>{t}</button>;
+                return <button key={t} type="button" className={"dk-tagchip dk-tagchip--btn" + (on ? " on" : "")} aria-pressed={on} onClick={() => setActive((cur) => (on ? cur.filter((a) => a.toLowerCase() !== t.toLowerCase()) : [...cur, t]))}>{t}</button>;
               })}
             </div>
           )}

@@ -26,7 +26,7 @@ export function TagEditor({ tags, suggestions, label, onChange }: Props) {
     <div className="dk-tags">
       <div className="dk-chips">
         {tags.map((t) => (
-          <span key={t} className="dk-chip">
+          <span key={t} className="dk-tagchip">
             {t}
             <button type="button" aria-label={"Remove tag " + t} onClick={() => onChange(removeTag(tags, t))}><X size={11} strokeWidth={2.6} /></button>
           </span>
