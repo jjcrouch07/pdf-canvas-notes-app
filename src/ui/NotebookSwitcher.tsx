@@ -1,6 +1,9 @@
 import { Check, ChevronDown, MoreHorizontal, Pencil, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { allTags } from "../core/labels";
 import { displayName, type RecentNotebook } from "../core/recent";
+import { Modal } from "./Modal";
+import { TagEditor } from "./docks/TagEditor";
 import { InlineRename } from "./docks/InlineRename";
 import { RowMenu, type MenuEntry } from "./docks/RowMenu";
 import type { Rect } from "./docks/placeMenu";
@@ -18,6 +21,8 @@ interface Props {
   onRename: (folder: string, name: string) => void;
   onRemove: (folder: string) => void;
   onReveal: (folder: string) => void;
+  /** Sets the tags of the OPEN notebook (they live in its own file). */
+  onSetTags?: (folder: string, tags: string[]) => void;
 }
 
 /** Sections by name with their notebooks (keeping the list's order inside each), loose notebooks last. Headings only when any notebook has a section. */
@@ -29,17 +34,25 @@ export function groupBySection(list: RecentNotebook[]): { section: string | null
   return loose.length ? [...groups, { section: null, items: loose }] : groups;
 }
 
+/** Notebooks that have every active tag (case-insensitive); with none active, all of them. */
+export function filterByTags(list: RecentNotebook[], active: readonly string[]): RecentNotebook[] {
+  if (active.length === 0) return list;
+  return list.filter((r) => active.every((a) => (r.tags ?? []).some((t) => t.toLowerCase() === a.toLowerCase())));
+}
+
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
 
 type Menu = { kind: "edit" | "row"; folder: string; anchor: Rect };
 
 /** The notebook name at the top of the tree, with a panel listing every notebook and a menu per notebook. */
-export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder, notebooksFolder, onSetNotebooksFolder, onRename, onRemove, onReveal }: Props) {
+export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder, notebooksFolder, onSetNotebooksFolder, onRename, onRemove, onReveal, onSetTags }: Props) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<string[]>([]);
+  const [tagging, setTagging] = useState<{ folder: string; draft: string[] } | null>(null);
 
   const close = () => { setOpen(false); setRenaming(null); setMenu(null); };
 
@@ -64,14 +77,19 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
   const find = (folder: string) => recent.find((r) => r.folder === folder);
 
   const items = (m: Menu): MenuEntry[] => {
+    const tagsEntry: MenuEntry[] = onSetTags
+      ? [{ label: m.folder === currentFolder ? "Tags…" : "Tags… (open it first)", disabled: m.folder !== currentFolder, onSelect: () => setTagging({ folder: m.folder, draft: find(m.folder)?.tags ?? [] }) }]
+      : [];
     if (m.kind === "edit") {
       return [
+        ...tagsEntry,
         { label: "Rename notebook", disabled: !!find(m.folder)?.fresh, onSelect: () => { setOpen(true); setRenaming(m.folder); } },
         { label: "Show in Finder", onSelect: () => onReveal(m.folder) },
         { label: "All notebooks", onSelect: () => { setOpen(true); setRenaming(null); } },
       ];
     }
     return [
+      ...tagsEntry,
       { label: find(m.folder)?.fresh ? "Rename (open it once first)" : "Rename", disabled: !!find(m.folder)?.fresh, onSelect: () => setRenaming(m.folder) },
       { label: "Show in Finder", onSelect: () => onReveal(m.folder) },
       "separator",
@@ -102,7 +120,16 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
         <div className="dk-nb-panel" role="dialog" aria-label="Notebooks">
           <div className="dk-nb-cap">Your notebooks</div>
           {recent.length === 0 && <p className="dk-nb-empty">No notebooks yet.</p>}
-          {groupBySection(recent).map((g) => (
+          {allTags(recent.map((r) => r.tags)).length > 0 && (
+            <div className="dk-chips dk-filter" role="group" aria-label="Filter by tag">
+              {allTags(recent.map((r) => r.tags)).map((t) => {
+                const on = active.some((a) => a.toLowerCase() === t.toLowerCase());
+                return <button key={t} type="button" className={"dk-chip dk-chip--btn" + (on ? " on" : "")} aria-pressed={on} onClick={() => setActive((cur) => (on ? cur.filter((a) => a.toLowerCase() !== t.toLowerCase()) : [...cur, t]))}>{t}</button>;
+              })}
+            </div>
+          )}
+          {recent.length > 0 && filterByTags(recent, active).length === 0 && <p className="dk-nb-empty">No notebook has all of those tags.</p>}
+          {groupBySection(filterByTags(recent, active)).map((g) => (
             <div key={g.section ?? "none"} className="dk-nb-grp">
               {(g.section || recent.some((r) => r.section)) && <div className="dk-nb-sec">{g.section ?? "No section"}</div>}
             {g.items.map((r) => {
@@ -116,7 +143,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
                     <button type="button" className="dk-nb-main" aria-current={current || undefined} onClick={() => { if (!current) { close(); onPick(r.folder); } }}>
                       <span className="dk-nb-nm">
                         <b>{label}</b>
-                        <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}</span>
+                        <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}{r.tags?.length ? ` · ${r.tags.join(", ")}` : ""}</span>
                       </span>
                       {current && <Check size={14} strokeWidth={2.5} aria-label="Open now" />}
                     </button>
@@ -136,6 +163,15 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
             {notebooksFolder ? `Notebooks folder: ${notebooksFolder.split("/").filter(Boolean).pop() ?? notebooksFolder}` : "Set notebooks folder…"}
           </button>
         </div>
+      )}
+      {tagging && onSetTags && (
+        <Modal
+          title="Tags" confirmLabel="Save"
+          body="Mark this class, for example Gen-Ed or Major."
+          extra={<TagEditor tags={tagging.draft} suggestions={allTags(recent.map((r) => r.tags))} label="Tags" onChange={(draft) => setTagging({ folder: tagging.folder, draft })} />}
+          onConfirm={() => { onSetTags(tagging.folder, tagging.draft); setTagging(null); }}
+          onCancel={() => setTagging(null)}
+        />
       )}
       {menu && find(menu.folder) && (
         <RowMenu anchor={menu.anchor} label={menu.kind === "edit" ? "Edit this notebook" : `Actions for ${displayName(find(menu.folder)!)}`} items={items(menu)} onClose={closeMenu} />

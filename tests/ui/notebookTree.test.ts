@@ -242,3 +242,30 @@ describe("NotebookTree", () => {
     m.unmount();
   });
 });
+
+describe("NotebookTree tags", () => {
+  const tagged: NotebookData = {
+    ...data,
+    pages: { ...data.pages, p1: { ...data.pages.p1, tags: ["Test 1"] }, c1: { ...data.pages.c1, tags: ["Test 1", "Final"] } },
+  };
+  it("lists notes in their saved order until Group by tag is on, then under tag headings", () => {
+    const m = mount({ data: tagged });
+    expect(m.q(".dk-tag-h")).toBeNull();
+    m.click(m.q('button[aria-label="Group notes by tag"]'));
+    const heads = [...document.querySelectorAll(".dk-tag-h")].map((x) => x.textContent);
+    expect(heads).toEqual(["Final", "Test 1", "No tag"]);
+    m.unmount();
+  });
+  it("the Tags… entry on a note passes the new tags through onSetNoteTags", () => {
+    const onSetNoteTags = vi.fn();
+    const m = mount({ data: tagged, onSetNoteTags });
+    m.click(m.actions("Limits"));
+    m.click([...document.querySelectorAll<HTMLElement>(".dk-menu [role=menuitem]")].find((b) => b.textContent === "Tags…"));
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Tags"]')!;
+    m.setValue(input, "Final");
+    m.key(input, "Enter");
+    m.click([...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Save"));
+    expect(onSetNoteTags).toHaveBeenCalledWith("p1", ["Test 1", "Final"]);
+    m.unmount();
+  });
+});

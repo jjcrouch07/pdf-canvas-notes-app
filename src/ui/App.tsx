@@ -12,14 +12,14 @@ import { moveBox, newTextBox, setBoxText } from "../core/textBox";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addNote, removeBookmark, renameBookmark, toggleBookmark, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, pagesInOrder, registerUnlistedTextbooks,
+  addManualEntry, addNote, setNoteTags, setNotebookTags, removeBookmark, renameBookmark, toggleBookmark, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, pagesInOrder, registerUnlistedTextbooks,
   nextHlColor, removeTextbook, renameNote, renameTextbook, setBookOffset, setHighlightColor, uniqueFileName,
 } from "../core/notebookOps";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
 import { createSection, hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook, type ScannedNotebook } from "../core/notebookFolder";
-import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, type OpenState, type RecentNotebook } from "../core/recent";
+import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, updateTags, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, HlColor, HlRect, NotebookData, Textbook } from "../core/types";
@@ -434,7 +434,7 @@ export default function App() {
       if (b) await ensureBook(folder, b);
     }
     if (s) {
-      touchRecent(s, { folder, name, books: notebook.books.length, notes: Object.keys(notebook.pages).length });
+      touchRecent(s, { folder, name, books: notebook.books.length, notes: Object.keys(notebook.pages).length, tags: notebook.tags ?? [] });
       unhideNotebook(s, folder);
       setHidden(loadHidden(s));
       setRecent(loadRecent(s));
@@ -985,6 +985,12 @@ export default function App() {
         onDeleteNote={(id) => setPendingDelete({ kind: "note", id })}
         onRevealBook={revealBook}
         onRemoveBook={(id) => setPendingDelete({ kind: "book", id })}
+        onSetNoteTags={(id, tags) => update((d) => setNoteTags(d, id, tags), { notes: true })}
+        onSetNotebookTags={(folder, tags) => {
+          update((d) => setNotebookTags(d, tags), { notes: true });
+          const s = store();
+          if (s) { updateTags(s, folder, tags); setRecent(loadRecent(s)); }
+        }}
         onDragStart={drag.beginTreeDrag}
       />
         )}

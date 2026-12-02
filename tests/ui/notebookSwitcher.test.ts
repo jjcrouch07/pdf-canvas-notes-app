@@ -1,7 +1,7 @@
 import { createElement as h, act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { NotebookSwitcher } from "../../src/ui/NotebookSwitcher";
+import { NotebookSwitcher, filterByTags } from "../../src/ui/NotebookSwitcher";
 import type { RecentNotebook } from "../../src/core/recent";
 
 beforeAll(() => {
@@ -227,5 +227,20 @@ describe("NotebookSwitcher sections", () => {
     const m = mountSections(sectioned.map((r) => ({ ...r, section: null })));
     expect(document.querySelector(".dk-nb-sec")).toBeNull();
     m.unmount();
+  });
+});
+
+describe("filterByTags", () => {
+  const list: RecentNotebook[] = [
+    { folder: "/a", name: "A", books: 0, notes: 0, openedAt: 1, tags: ["Major", "Gen-Ed"] },
+    { folder: "/b", name: "B", books: 0, notes: 0, openedAt: 2 },
+  ];
+  it("keeps notebooks that have every active tag, ignoring case", () => {
+    expect(filterByTags(list, ["major"]).map((r) => r.folder)).toEqual(["/a"]);
+    expect(filterByTags(list, ["major", "gen-ed"]).map((r) => r.folder)).toEqual(["/a"]);
+    expect(filterByTags(list, ["Major", "Nope"])).toEqual([]);
+  });
+  it("returns everything when no tag is active", () => {
+    expect(filterByTags(list, [])).toEqual(list);
   });
 });
