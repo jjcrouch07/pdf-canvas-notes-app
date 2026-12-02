@@ -34,6 +34,8 @@ import { leaves } from "../workspace/tree";
 import { BookTabView } from "./BookTabView";
 import { LibraryPane } from "./LibraryPane";
 import { Modal } from "./Modal";
+import { MoveNoteModal } from "./MoveNoteModal";
+import { moveNote } from "../core/moveNote";
 import { NotebookTree } from "./NotebookTree";
 import { useWorkspaceDrag } from "./workspace/useWorkspaceDrag";
 import type { ClipTarget } from "./workspace/PaneView";
@@ -94,6 +96,7 @@ export default function App() {
   const commitZoom = useCallback((patch: Partial<Pick<PaneLayout, "zoomPdf" | "zoomNotes">>) => changeLayout({ ...layoutRef.current, ...patch }), [changeLayout]);
   const [renameRequest, setRenameRequest] = useState<{ id: string; nonce: number } | null>(null);
   const notebooks = useMemo(() => listNotebooks(recent, scanned, notebooksFolder, hidden), [recent, scanned, notebooksFolder, hidden]);
+  const [moving, setMoving] = useState<{ id: string; title: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ kind: "highlight" | "note" | "book" | "notebook"; id: string } | null>(null);
   /** `section` is "" for none, a section's name, or NEW_SECTION to type a new one in `newSection`. */
   const [nameDialog, setNameDialog] = useState<null | { kind: "notebook"; parent: string; section: string; newSection: string }>(null);
@@ -714,6 +717,27 @@ export default function App() {
     setPendingDelete(null);
   });
 
+  /** Writes the note into the other notebook first, then removes it here, so a failed write never loses it. */
+  const confirmMoveNote = (folder: string) => guard("Moving…", async () => {
+    const id = moving?.id;
+    if (!id || folder === session?.folder) return;
+    commitLive();
+    await flushRef.current();
+    const fs = tauriFs(folder);
+    const loaded = await loadNotebook(fs);
+    if (loaded.warnings.length > 0) throw new Error("That notebook has a problem opening its notes, so nothing was moved. Open it once to see what it says.");
+    const r = moveNote(dataRef.current, loaded.data, id);
+    if (!r) return;
+    await saveNotes(fs, r.target);
+    liveDocs.delete(id);
+    update((d) => deleteNote(d, id).data, { notes: true });
+    await flushRef.current();
+    const s = store();
+    if (s) { updateCounts(s, folder, { books: r.target.books.length, notes: Object.keys(r.target.pages).length }); setRecent(loadRecent(s)); }
+    setMoving(null);
+    say(`Moved “${r.page.title}” to ${(() => { const n = notebooks.find((x) => x.folder === folder); return n ? displayName(n) : folderName(folder); })()}.`);
+  });
+
   const confirmRemoveBook = () => guard("Removing…", async () => {
     const id = pendingDelete?.kind === "book" ? pendingDelete.id : null;
     if (!id) return;
@@ -985,6 +1009,7 @@ export default function App() {
         onDeleteNote={(id) => setPendingDelete({ kind: "note", id })}
         onRevealBook={revealBook}
         onRemoveBook={(id) => setPendingDelete({ kind: "book", id })}
+        onMoveNote={(id) => setMoving({ id, title: dataRef.current.pages[id]?.title.trim() || "Untitled" })}
         onSetNoteTags={(id, tags) => update((d) => setNoteTags(d, id, tags), { notes: true })}
         onSetNotebookTags={(folder, tags) => {
           update((d) => setNotebookTags(d, tags), { notes: true });
@@ -1069,6 +1094,15 @@ export default function App() {
           busy={!!busy}
           onConfirm={confirmForgetNotebook}
           onCancel={() => setPendingDelete(null)}
+        />
+      )}
+      {moving && (
+        <MoveNoteModal
+          title={moving.title}
+          notebooks={notebooks.filter((n) => n.folder !== session?.folder).map((n) => ({ folder: n.folder, label: displayName(n) }))}
+          busy={!!busy}
+          onConfirm={confirmMoveNote}
+          onCancel={() => setMoving(null)}
         />
       )}
       {pendingDelete?.kind === "note" && (

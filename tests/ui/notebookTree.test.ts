@@ -269,3 +269,20 @@ describe("NotebookTree tags", () => {
     m.unmount();
   });
 });
+
+describe("NotebookTree move note", () => {
+  it("offers Move to notebook… on a note and reports which note", () => {
+    const onMoveNote = vi.fn();
+    const m = mount({ onMoveNote });
+    m.click(m.actions("Limits"));
+    m.click([...document.querySelectorAll<HTMLElement>(".dk-menu [role=menuitem]")].find((b) => b.textContent === "Move to notebook…"));
+    expect(onMoveNote).toHaveBeenCalledWith("p1");
+    m.unmount();
+  });
+  it("does not offer it when no handler is given", () => {
+    const m = mount();
+    m.click(m.actions("Limits"));
+    expect(m.menuLabels()).not.toContain("Move to notebook…");
+    m.unmount();
+  });
+});

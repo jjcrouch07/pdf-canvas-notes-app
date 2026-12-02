@@ -46,6 +46,8 @@ interface Props {
   onRemoveBook: (id: string) => void;
   /** Replaces a note's tags. */
   onSetNoteTags?: (id: string, tags: string[]) => void;
+  /** Starts moving a note to another notebook. */
+  onMoveNote?: (id: string) => void;
   /** Replaces the open notebook's tags. */
   onSetNotebookTags?: (folder: string, tags: string[]) => void;
   /** Pointer-down on a book or note row: may become a drag into a pane (a plain click still opens it). */
@@ -92,6 +94,7 @@ export function NotebookTree(p: Props) {
       : [
           { label: "Rename", onSelect: () => setRenaming(m.id) },
           { label: "Duplicate", onSelect: () => p.onDuplicateNote(m.id) },
+          ...(p.onMoveNote ? [{ label: "Move to notebook…", onSelect: () => p.onMoveNote?.(m.id) }] : []),
           ...(p.onSetNoteTags ? [{ label: "Tags…", onSelect: () => setTagging({ id: m.id, title: m.title, draft: p.data.pages[m.id]?.tags ?? [] }) }] : []),
           "separator",
           { label: "Delete note…", danger: true, onSelect: () => p.onDeleteNote(m.id) },
