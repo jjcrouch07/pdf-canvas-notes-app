@@ -105,6 +105,18 @@ export function BookTabView(p: BookTabViewProps) {
   const marks = useMemo(() => sortedBookmarks(book), [book]);
   const chapterOf = useCallback((page: number) => entryChain(entries, page)[0]?.title ?? "", [entries]);
 
+  // Adding a bookmark opens the Marks rail with its name ready to type.
+  const [nameNew, setNameNew] = useState<string | null>(null);
+  const pendingPage = useRef<number | null>(null);
+  useEffect(() => {
+    if (pendingPage.current === null) return;
+    const added = marks.find((m) => m.page === pendingPage.current);
+    if (!added) return;
+    pendingPage.current = null;
+    setNameNew(added.id);
+  }, [marks]);
+  const clearNameNew = useCallback(() => setNameNew(null), []);
+
   const pageRef = useRef(tab.page);
   pageRef.current = tab.page;
   const travelRef = useRef(travel);
@@ -169,12 +181,17 @@ export function BookTabView(p: BookTabViewProps) {
       onSearchChange={onSearchChange}
       rail={tab.rail}
       onRail={onRail}
-      onToggleBookmark={() => p.onToggleBookmark(book.id, pageRef.current, defaultBookmarkTitle(chapterOf(pageRef.current), labelOf(pageRef.current)))}
+      onToggleBookmark={() => {
+        const page = pageRef.current;
+        if (!marks.some((m) => m.page === page)) { pendingPage.current = page; onRail("marks"); }
+        p.onToggleBookmark(book.id, page, defaultBookmarkTitle(chapterOf(page), labelOf(page)));
+      }}
       bookmarks={{
         marks, currentPage: tab.page, labelOf, chapterOf,
         onGoto: (pg) => handle.current?.toPage(pg),
         onRemove: (id) => p.onRemoveBookmark(book.id, id),
         onRename: (id, t) => p.onRenameBookmark(book.id, id, t),
+        startEditing: nameNew, onEditStarted: clearNameNew,
       }}
     />
   );
