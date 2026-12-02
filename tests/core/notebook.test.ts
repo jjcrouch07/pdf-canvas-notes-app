@@ -247,3 +247,28 @@ describe("loading files with missing fields", () => {
     expect(warnings).toHaveLength(1);
   });
 });
+
+describe("tags", () => {
+  it("a notes file with no tags loads with none and saves without adding any", async () => {
+    const { fs, files } = memFs();
+    await saveNotes(fs, sample());
+    expect(files.get("notes.json")).not.toContain('"tags"');
+    expect((await loadNotebook(fs)).data.tags).toBeUndefined();
+  });
+  it("notebook tags and note tags round-trip", async () => {
+    const { fs } = memFs();
+    const data = sample();
+    data.tags = ["Major"];
+    data.pages.p1 = page("p1", { tags: ["Test 1"] });
+    await saveNotes(fs, data);
+    const loaded = (await loadNotebook(fs)).data;
+    expect(loaded.tags).toEqual(["Major"]);
+    expect(loaded.pages.p1.tags).toEqual(["Test 1"]);
+  });
+  it("ignores a tags value that is not a list of strings", async () => {
+    const { fs, files } = memFs();
+    await saveNotes(fs, sample());
+    files.set("notes.json", files.get("notes.json")!.replace('"removedFiles"', '"tags": [1, 2], "removedFiles"'));
+    expect((await loadNotebook(fs)).data.tags).toBeUndefined();
+  });
+});

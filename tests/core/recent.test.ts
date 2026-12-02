@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayName, renameNotebook, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, saveNotebooksFolder, rememberOpenState, touchRecent, updateCounts, type KeyValueStore } from "../../src/core/recent";
+import { displayName, renameNotebook, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, saveNotebooksFolder, rememberOpenState, touchRecent, updateCounts, updateTags, type KeyValueStore } from "../../src/core/recent";
 
 const mem = (): KeyValueStore & { map: Map<string, string> } => {
   const map = new Map<string, string>();
@@ -104,5 +104,23 @@ describe("updateCounts", () => {
     const before = s.getItem("pdfnotes.recent");
     updateCounts(s, "/nope", { books: 5, notes: 5 });
     expect(s.getItem("pdfnotes.recent")).toBe(before);
+  });
+});
+
+describe("cached notebook tags", () => {
+  it("updateTags stores tags on the entry and loadRecent returns them", () => {
+    const s = mem();
+    touchRecent(s, { folder: "/a", name: "A", books: 0, notes: 0 }, 1);
+    updateTags(s, "/a", ["Major"]);
+    expect(loadRecent(s)[0].tags).toEqual(["Major"]);
+    updateTags(s, "/a", []);
+    expect(loadRecent(s)[0].tags).toBeUndefined();
+  });
+  it("touchRecent keeps the cached tags when a notebook is reopened", () => {
+    const s = mem();
+    touchRecent(s, { folder: "/a", name: "A", books: 0, notes: 0 }, 1);
+    updateTags(s, "/a", ["Gen-Ed"]);
+    touchRecent(s, { folder: "/a", name: "A", books: 1, notes: 1 }, 2);
+    expect(loadRecent(s)[0].tags).toEqual(["Gen-Ed"]);
   });
 });
