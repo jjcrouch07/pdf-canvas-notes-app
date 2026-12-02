@@ -41,6 +41,9 @@ export const ListExit = Extension.create({
         const listEnd = paraStart; // the list ends where the paragraph starts
         const item = state.schema.nodes.listItem.create(null, $from.parent);
         const tr = state.tr.delete(paraStart, paraEnd).insert(listEnd - 1, item);
+        // The lift split the list in two when the item came from its middle: join the rest back on.
+        const below = index + 1 < state.doc.childCount ? state.doc.child(index + 1) : null;
+        if (below && below.type === above.type) tr.join(paraStart + item.nodeSize);
         // Caret goes to the same place inside the moved paragraph (list end - 1, then item open, paragraph open).
         const offset = $from.parentOffset;
         tr.setSelection(TextSelection.create(tr.doc, listEnd - 1 + 2 + offset));

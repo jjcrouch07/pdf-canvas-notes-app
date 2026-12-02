@@ -289,6 +289,17 @@ describe("Tab after Shift+Tab out of a list", () => {
     expect(j.content?.[1]?.content).toBeUndefined(); // only the trailing empty paragraph is left
     expect(JSON.stringify(j)).not.toContain('"type":"tab"');
   });
+  it("from the middle of a list, Tab rejoins the list below so numbering does not restart", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b"), li("c")] }] });
+    caretAtEnd(e, "b");
+    press(e, "Tab", true);
+    expect(doc(e).content?.slice(0, 3).map((n) => n.type)).toEqual(["orderedList", "paragraph", "orderedList"]);
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(3);
+    expect(JSON.stringify(lists3[0])).toMatch(/a.*b.*c/);
+  });
   it("Tab in an ordinary paragraph after a list still inserts a tab when it has text before the caret", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one")] }, { type: "paragraph", content: [{ type: "text", text: "plain" }] }] });
     caretAtEnd(e, "plain");
