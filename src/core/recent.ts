@@ -5,7 +5,7 @@
 
 export interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; openedAt: number; /** The semester folder it sits in (from the folder scan; never stored). */ section?: string | null; /** Set only on list entries found in the notebooks folder that were never opened here (no counts yet); never stored. */ fresh?: boolean }
+export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; /** Cached copy of the notebook's own tags so the switcher can filter without opening each one. */ tags?: string[]; openedAt: number; /** The semester folder it sits in (from the folder scan; never stored). */ section?: string | null; /** Set only on list entries found in the notebooks folder that were never opened here (no counts yet); never stored. */ fresh?: boolean }
 export interface OpenState { bookId: string | null; pageIds: string[]; activePageId: string | null }
 
 const RECENT = "pdfnotes.recent";
@@ -34,9 +34,11 @@ const writeRecent = (store: KeyValueStore, list: RecentNotebook[]) => {
 /** Most recent first, one entry per folder. Counts are cached here at last open (designer's call). */
 export function touchRecent(store: KeyValueStore, entry: Omit<RecentNotebook, "openedAt">, now = Date.now(), max = 20): void {
   const all = loadRecent(store);
-  const customName = all.find((r) => r.folder === entry.folder)?.customName;
+  const old = all.find((r) => r.folder === entry.folder);
+  const customName = old?.customName;
+  const tags = entry.tags ?? old?.tags;
   const rest = all.filter((r) => r.folder !== entry.folder);
-  writeRecent(store, [{ ...entry, ...(customName ? { customName } : {}), openedAt: now }, ...rest].slice(0, max));
+  writeRecent(store, [{ ...entry, ...(customName ? { customName } : {}), ...(tags?.length ? { tags } : {}), openedAt: now }, ...rest].slice(0, max));
 }
 
 /** Refreshes a notebook's cached counts as it changes. Nothing else about the entry moves (not its order, time or name). */
@@ -45,6 +47,18 @@ export function updateCounts(store: KeyValueStore, folder: string, counts: { boo
   const at = list.findIndex((r) => r.folder === folder);
   if (at === -1 || (list[at].books === counts.books && list[at].notes === counts.notes)) return;
   writeRecent(store, list.map((r, i) => (i === at ? { ...r, books: counts.books, notes: counts.notes } : r)));
+}
+
+/** Refreshes a notebook's cached tags (an empty list clears them). */
+export function updateTags(store: KeyValueStore, folder: string, tags: string[]): void {
+  const list = loadRecent(store);
+  if (!list.some((r) => r.folder === folder)) return;
+  writeRecent(store, list.map((r) => {
+    if (r.folder !== folder) return r;
+    const { tags: _old, ...rest } = r;
+    void _old;
+    return tags.length ? { ...rest, tags } : rest;
+  }));
 }
 
 export const displayName = (r: RecentNotebook): string => r.customName ?? r.name;

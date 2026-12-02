@@ -7,6 +7,7 @@ import { ZoomControl } from "./panes/ZoomControl";
 import type { ContentsEntry } from "../core/toc";
 import type { Highlight } from "../core/types";
 import { noteExtensions } from "../editor/extensions";
+import { NOTE_EDITOR_ATTRIBUTES } from "../editor/editorAttributes";
 import { replaceDocument } from "../editor/replaceDocument";
 import { toolbarState } from "../editor/toolbarState";
 import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
@@ -74,7 +75,7 @@ export function NotesPane(props: Props) {
     onUpdate: ({ editor: e }) => latest.current.onChange(latest.current.pageId, e.getJSON()),
     onFocus: () => { focused.current = true; },
     editorProps: {
-      attributes: { class: "notes-editor", "aria-label": "Note" },
+      attributes: NOTE_EDITOR_ATTRIBUTES,
       handleDrop: (view, event) => {
         const id = event.dataTransfer?.getData(HIGHLIGHT_DRAG_TYPE);
         const h = id ? latest.current.highlights.find((x) => x.id === id) : undefined;

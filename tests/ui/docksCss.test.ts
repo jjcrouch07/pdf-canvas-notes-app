@@ -39,4 +39,9 @@ describe("docks stylesheet", () => {
     const global = startClasses(styles);
     for (const c of startClasses(docks)) expect(global.has(c)).toBe(false);
   });
+  it("keeps .dk-chip for the 10px highlight swatch only; tag chips use their own class", () => {
+    const swatch = rules(docks).filter(([sel]) => sel === ".dk-chip");
+    expect(swatch).toHaveLength(1);
+    expect(swatch[0][1]).toContain("var(--dk-c)");
+  });
 });

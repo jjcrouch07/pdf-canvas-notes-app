@@ -184,3 +184,19 @@ export function setHighlightColor(data: NotebookData, id: string, color: HlColor
 
 const HL_CYCLE: HlColor[] = ["yellow", "teal", "pink"];
 export const nextHlColor = (c: HlColor): HlColor => HL_CYCLE[(HL_CYCLE.indexOf(c) + 1) % HL_CYCLE.length];
+
+/** Replaces a note's tags (an empty list removes the key). */
+export function setNoteTags(data: NotebookData, id: string, tags: string[]): NotebookData {
+  const page = data.pages[id];
+  if (!page) return data;
+  const { tags: _old, ...rest } = page;
+  void _old;
+  return { ...data, pages: { ...data.pages, [id]: (tags.length ? { ...rest, tags } : rest) as NotePage } };
+}
+
+/** Replaces the notebook's own tags (an empty list removes the key). */
+export function setNotebookTags(data: NotebookData, tags: string[]): NotebookData {
+  const { tags: _old, ...rest } = data;
+  void _old;
+  return tags.length ? { ...rest, tags } : rest;
+}

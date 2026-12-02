@@ -1,7 +1,7 @@
 import { createElement as h, act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { NotebookSwitcher } from "../../src/ui/NotebookSwitcher";
+import { NotebookSwitcher, filterByTags } from "../../src/ui/NotebookSwitcher";
 import type { RecentNotebook } from "../../src/core/recent";
 
 beforeAll(() => {
@@ -227,5 +227,39 @@ describe("NotebookSwitcher sections", () => {
     const m = mountSections(sectioned.map((r) => ({ ...r, section: null })));
     expect(document.querySelector(".dk-nb-sec")).toBeNull();
     m.unmount();
+  });
+});
+
+describe("filterByTags", () => {
+  const list: RecentNotebook[] = [
+    { folder: "/a", name: "A", books: 0, notes: 0, openedAt: 1, tags: ["Major", "Gen-Ed"] },
+    { folder: "/b", name: "B", books: 0, notes: 0, openedAt: 2 },
+  ];
+  it("keeps notebooks that have every active tag, ignoring case", () => {
+    expect(filterByTags(list, ["major"]).map((r) => r.folder)).toEqual(["/a"]);
+    expect(filterByTags(list, ["major", "gen-ed"]).map((r) => r.folder)).toEqual(["/a"]);
+    expect(filterByTags(list, ["Major", "Nope"])).toEqual([]);
+  });
+  it("returns everything when no tag is active", () => {
+    expect(filterByTags(list, [])).toEqual(list);
+  });
+});
+
+describe("tag filter that no longer matches anything", () => {
+  it("drops an active tag once no notebook has it, so the list is not stuck empty", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const fns = { onPick: vi.fn(), onNew: vi.fn(), onOpenFolder: vi.fn(), onSetNotebooksFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() };
+    const tagged: RecentNotebook[] = [{ folder: "/a", name: "A", books: 0, notes: 0, openedAt: 2, tags: ["Major"] }, { folder: "/b", name: "B", books: 0, notes: 0, openedAt: 1 }];
+    const render = (list: RecentNotebook[]) => act(() => root.render(h(NotebookSwitcher, { name: "A", recent: list, currentFolder: "/a", disabled: false, notebooksFolder: null, ...fns })));
+    render(tagged);
+    act(() => { document.querySelector<HTMLElement>(".dk-nb-switch")!.click(); });
+    act(() => { [...document.querySelectorAll<HTMLElement>(".dk-tagchip--btn")].find((b) => b.textContent === "Major")!.click(); });
+    expect(document.querySelectorAll(".dk-nb-row")).toHaveLength(1);
+    render(tagged.map(({ tags: _t, ...r }) => (void _t, r)));
+    expect(document.querySelectorAll(".dk-nb-row")).toHaveLength(2);
+    act(() => root.unmount());
+    el.remove();
   });
 });
