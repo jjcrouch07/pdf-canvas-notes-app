@@ -6,6 +6,7 @@ import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-s
 import StarterKit from "@tiptap/starter-kit";
 import { ChapterMention, type ChapterMentionOptions } from "./chapterMention";
 import { ChapterTag, type ChapterTagOptions } from "./chapterTag";
+import { Autocorrect } from "./autocorrect";
 import { Indent } from "./indent";
 import { ListExit } from "./listExit";
 import { ListItemFont } from "./listItemFont";
@@ -25,7 +26,7 @@ export function noteExtensions(
     TextStyle, Color, FontFamily, FontSize,
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
-    Indent, TabStops, Tab, ListExit, ListItemFont,
+    Indent, TabStops, Tab, ListExit, ListItemFont, Autocorrect,
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
     StyledOrderedList,
     HighlightQuote.configure(quote ?? {}),
