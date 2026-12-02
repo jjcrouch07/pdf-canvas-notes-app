@@ -30,9 +30,16 @@ function fromRoman(s: string): number | null {
   return total > 0 && toRoman(total) === s ? total : null;
 }
 
-export function parseOrderedMarker(text: string): { style: ListStyle; start: number } | null {
-  if (!text.endsWith(".")) return null;
-  const token = text.slice(0, -1);
+export type ListSuffix = "." | ")";
+
+export function parseOrderedMarker(text: string): { style: ListStyle; start: number; suffix: ListSuffix } | null {
+  const suffix = text.slice(-1);
+  if (suffix !== "." && suffix !== ")") return null;
+  const parsed = parseToken(text.slice(0, -1));
+  return parsed ? { ...parsed, suffix } : null;
+}
+
+function parseToken(token: string): { style: ListStyle; start: number } | null {
   if (/^\d{1,4}$/.test(token)) {
     const n = Number(token);
     return n >= 1 ? { style: "decimal", start: n } : null;
@@ -53,3 +60,7 @@ export function parseOrderedMarker(text: string): { style: ListStyle; start: num
 const LADDER: ListStyle[] = ["decimal", "lower-alpha", "lower-roman"];
 
 export const defaultStyleForDepth = (depth: number): ListStyle => LADDER[depth % LADDER.length];
+
+/** Style for a new nested list: what was last used at this depth in the same outline, else the ladder. */
+export const styleForNewList = (depth: number, earlier: ReadonlyMap<number, ListStyle>): ListStyle =>
+  earlier.get(depth) ?? defaultStyleForDepth(depth);

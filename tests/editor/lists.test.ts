@@ -23,6 +23,12 @@ const doc = (e: Editor) => e.getJSON();
 const lists = (j: JSONContent): JSONContent[] => (j.content ?? []).filter((n) => n.type === "orderedList" || n.type === "bulletList");
 
 describe("starting lists by typing the marker", () => {
+  it("1) makes a numbered list with a ) suffix", () => {
+    const e = make();
+    type(e, "1) ");
+    expect(lists(doc(e))[0].type).toBe("orderedList");
+    expect(lists(doc(e))[0].attrs).toMatchObject({ listStyle: "decimal", listSuffix: ")", start: 1 });
+  });
   it("1. makes a numbered list", () => {
     const e = make();
     type(e, "1. ");
@@ -107,10 +113,30 @@ describe("changing the marker on an empty item", () => {
     expect(texts(l[1])).toContain("typed");
     expect(texts(l[0])).not.toContain("typed");
   });
-  it("leaves a non-empty item alone", () => {
+  it("a marker typed at the start of an item that already has text restyles that item, keeping its text", () => {
     const e = make();
     type(e, "1. x"); e.commands.setTextSelection(3); type(e, "a. ");
+    expect(lists(doc(e))[0].attrs).toMatchObject({ listStyle: "lower-alpha", start: 1 });
+    expect(e.state.doc.textContent).toBe("x");
+  });
+  it("on a later item with text it starts a new run there and leaves the items above alone", () => {
+    const e = make({ type: "doc", content: [list("orderedList", item("a"), item("b"), item("c"))] });
+    cursorInItem(e, 1);
+    type(e, "2. ");
+    const l = lists(doc(e));
+    expect(l).toHaveLength(2);
+    expect(l[0].attrs).toMatchObject({ listStyle: "decimal", start: 1 });
+    expect(l[0].content).toHaveLength(1);
+    expect(l[1].attrs).toMatchObject({ listStyle: "decimal", start: 2 });
+    expect(l[1].content).toHaveLength(2);
+    expect(JSON.stringify(l[1])).toMatch(/b.*c/);
+    expect(e.state.doc.textContent).toBe("abc");
+  });
+  it("a marker typed in the middle of an item's text is left as text", () => {
+    const e = make();
+    type(e, "1. xy"); e.commands.setTextSelection(4); type(e, "a. ");
     expect(lists(doc(e))[0].attrs).toMatchObject({ listStyle: "decimal" });
+    expect(e.state.doc.textContent).toContain("a. ");
   });
 });
 
@@ -162,5 +188,142 @@ describe("leaving and removing", () => {
     expect(l.content).toHaveLength(2);
     expect(l.attrs?.start).toBe(1);
     expect(JSON.stringify(l.content)).not.toContain('"b"');
+  });
+});
+
+describe("nested list styles follow the level", () => {
+  const li = (text: string, nested?: JSONContent): JSONContent => ({
+    type: "listItem",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }, ...(nested ? [nested] : [])],
+  });
+  const ol = (listStyle: string, ...items: JSONContent[]): JSONContent => ({ type: "orderedList", attrs: { listStyle, start: 1 }, content: items });
+
+  it("a new list under II. reuses the lower-alpha style used under I.", () => {
+    const e = make({
+      type: "doc",
+      content: [ol("upper-roman",
+        li("Judgment", ol("upper-alpha",
+          li("Preparations", ol("upper-roman",
+            li("Constructing the Ark", ol("lower-alpha", li("Proportions"), li("Comfort"))),
+            li("Explaining the ark"),
+          )),
+        )),
+      )],
+    });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "Explaining the ark") pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+    key(e, "Enter");
+    type(e, "God reveals");
+    e.commands.sinkListItem("listItem");
+    const json = JSON.stringify(doc(e));
+    const idx = json.indexOf("God reveals");
+    const before = json.slice(0, idx);
+    const lastStyle = [...before.matchAll(/"listStyle":"([a-z-]+)"/g)].pop()?.[1];
+    expect(lastStyle).toBe("lower-alpha");
+  });
+});
+
+describe("typing a marker on a new item after II.", () => {
+  const item = (text: string): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  it("2. on a new item under II. starts a decimal run at 2", () => {
+    const e = make({
+      type: "doc",
+      content: [{ type: "orderedList", attrs: { listStyle: "upper-roman", start: 1 }, content: [item("Constructing the Ark"), item("Explaining the ark")] }],
+    });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "Explaining the ark") pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+    key(e, "Enter");
+    type(e, "2. ");
+    const tops = lists(doc(e));
+    expect(tops.length).toBeGreaterThanOrEqual(2);
+    expect(tops[tops.length - 1].attrs).toMatchObject({ listStyle: "decimal", start: 2 });
+  });
+});
+
+describe("switching a numbered list to bullets", () => {
+  const li = (text: string, nested?: JSONContent): JSONContent => ({
+    type: "listItem",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }, ...(nested ? [nested] : [])],
+  });
+  const ol = (listStyle: string, ...items: JSONContent[]): JSONContent => ({ type: "orderedList", attrs: { listStyle, start: 1 }, content: items });
+  const depthOf = (e: Editor, text: string): { depth: number; types: string[] } => {
+    let out = { depth: -1, types: [] as string[] };
+    e.state.doc.descendants((n, p) => {
+      if (n.isText && n.text === text) {
+        const $p = e.state.doc.resolve(p);
+        const types: string[] = [];
+        for (let d = 1; d <= $p.depth; d++) { const name = $p.node(d).type.name; if (name === "orderedList" || name === "bulletList") types.push(name); }
+        out = { depth: types.length, types };
+      }
+    });
+    return out;
+  };
+  it("keeps a nested item at its level", () => {
+    const e = make({ type: "doc", content: [ol("decimal", li("top", ol("lower-alpha", li("inner one"), li("inner two"))))] });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "inner two") pos = p + 1; });
+    e.commands.setTextSelection(pos);
+    e.commands.toggleBulletList();
+    const r = depthOf(e, "inner two");
+    expect(r.depth).toBe(2);
+    expect(r.types[r.types.length - 1]).toBe("bulletList");
+    expect(depthOf(e, "inner one").depth).toBe(2);
+    expect(depthOf(e, "top").depth).toBe(1);
+  });
+  it("turning bullets back into numbers uses the level's style, not decimal", () => {
+    const e = make({ type: "doc", content: [ol("decimal", li("top", ol("lower-alpha", li("inner one"), li("inner two"))))] });
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "inner two") pos = p + 1; });
+    e.commands.setTextSelection(pos);
+    e.commands.toggleBulletList();
+    e.commands.toggleOrderedList();
+    const json = JSON.stringify(doc(e));
+    const before = json.slice(0, json.indexOf("inner one"));
+    expect([...before.matchAll(/"listStyle":"([a-z-]+)"/g)].pop()?.[1]).toBe("lower-alpha");
+  });
+});
+
+/** A real key press through the view (editor.commands.keyboardShortcut captures the transaction, so events and meta are lost). */
+function press(e: Editor, k: string, shiftKey = false) {
+  e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true })));
+}
+
+describe("Tab after Shift+Tab out of a list", () => {
+  const li = (text: string): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const caretAtEnd = (e: Editor, text: string) => {
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === text) pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+  };
+  it("Tab puts the paragraph back into the list it left", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one"), li("two")] }] });
+    caretAtEnd(e, "two");
+    press(e, "Tab", true);
+    expect(doc(e).content?.slice(0, 2).map((n) => n.type)).toEqual(["orderedList", "paragraph"]);
+    press(e, "Tab");
+    const j = doc(e);
+    expect(j.content?.[0].type).toBe("orderedList");
+    expect(j.content?.[0].content).toHaveLength(2);
+    expect(j.content?.[1]?.content).toBeUndefined(); // only the trailing empty paragraph is left
+    expect(JSON.stringify(j)).not.toContain('"type":"tab"');
+  });
+  it("from the middle of a list, Tab rejoins the list below so numbering does not restart", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b"), li("c")] }] });
+    caretAtEnd(e, "b");
+    press(e, "Tab", true);
+    expect(doc(e).content?.slice(0, 3).map((n) => n.type)).toEqual(["orderedList", "paragraph", "orderedList"]);
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(3);
+    expect(JSON.stringify(lists3[0])).toMatch(/a.*b.*c/);
+  });
+  it("Tab in an ordinary paragraph after a list still inserts a tab when it has text before the caret", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one")] }, { type: "paragraph", content: [{ type: "text", text: "plain" }] }] });
+    caretAtEnd(e, "plain");
+    press(e, "Tab");
+    expect(JSON.stringify(doc(e))).toContain('"type":"tab"');
   });
 });

@@ -86,6 +86,27 @@ Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one t
 (style, size, bold, italic, underline, bullets, numbering, select, text box, pen); the ruler
 with tab stops; the page; a status bar.
 
+**Tab stop kinds.** Each tab stop is left, center, right or decimal (decimal puts the first "." of the text after
+the tab on the stop, or ends the text there when it has none). Clicking a marker on the ruler cycles the kind; the
+marker's shape shows it. Notes saved before kinds existed load with every stop left.
+
+**Lists.** Typing `1.`, `1)`, `a.`, `A.`, `i.` or `I.` (then a space) starts a numbered list; `)` markers show a `)`.
+A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
+style. A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The
+marker (number or bullet) takes the font, size and colour of the item's first text. Shift+Tab out of a list, then
+Tab, puts the line back at the end of that list. Switching numbers to bullets keeps the level.
+
+**Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
+are set from its menu in the switcher while it is open, are cached in the recent list, and filter the switcher with
+chips. A note's tags (for example Test 1) are set from its row menu; the Notes header has a "Group by tag" toggle.
+
+**Move a note.** A note's row menu has "Move to notebook…". The note is written into the other notebook first, then
+removed here. Chapter tags and quotes cannot follow (they point at this notebook's textbooks) and become plain text.
+
+**Bookmarks and typing aids.** Adding a bookmark opens the Marks rail with its name ready to type. The note editor
+uses the Mac's on-device spellchecker for underlines and suggestions (nothing is sent anywhere) and a built-in list
+for autocorrecting common typos when a word is finished; Backspace right after undoes it.
+
 **`@` tags a chapter.** Typing `@` in a note opens a menu of the open textbook's chapters
 (from its table of contents), filtered as you type. Enter inserts a chapter chip such as
 `@4 Receptor kinases`, with its page. The chip jumps to that chapter in the PDF. `@` means

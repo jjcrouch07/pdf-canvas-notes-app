@@ -29,6 +29,8 @@ export interface NotePage {
   doc: JSONContent;
   /** Legacy: sub-notes were removed. Older files may still carry it; loading strips it (see flattenNotes). */
   parentId?: string;
+  /** Free-form tags (for example the test this note covers). Absent when none. */
+  tags?: string[];
   [extra: string]: unknown;
 }
 
@@ -40,4 +42,6 @@ export interface NotebookData {
   highlights: Highlight[];
   /** Textbook files the user removed from the notebook, so a rescan does not bring them back. */
   removedFiles: string[];
+  /** Free-form tags on the notebook (for example Gen-Ed, Major). Absent when none. */
+  tags?: string[];
 }

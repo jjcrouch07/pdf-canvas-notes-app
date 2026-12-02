@@ -1,10 +1,11 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { kindAt, parseTabKinds, pruneKinds, type TabKind, type TabKinds } from "../core/tabKinds";
 
 /** A line that can carry tab stops: a paragraph or heading, at any depth (lists included). */
-export interface TabBlock { pos: number; size: number; stops: number[]; inTable: boolean }
-/** Consecutive lines (indexes into the block list) that all have `stop`: one rail. */
-export interface TabRun { stop: number; a: number; b: number }
+export interface TabBlock { pos: number; size: number; stops: number[]; kinds: TabKinds; inTable: boolean }
+/** Consecutive lines (indexes into the block list) that all have `stop` with the same kind: one rail. */
+export interface TabRun { stop: number; kind: TabKind; a: number; b: number }
 
 const isLine = (name: string): boolean => name === "paragraph" || name === "heading";
 const isCell = (name: string): boolean => name === "tableCell" || name === "tableHeader";
@@ -17,23 +18,26 @@ export function tabBlocks(doc: PMNode): TabBlock[] {
     const $pos = doc.resolve(pos);
     let inTable = false;
     for (let d = $pos.depth; d > 0 && !inTable; d--) inTable = isCell($pos.node(d).type.name);
-    out.push({ pos, size: node.nodeSize, stops: (node.attrs.tabStops as number[] | undefined) ?? [], inTable });
+    const stops = (node.attrs.tabStops as number[] | undefined) ?? [];
+    out.push({ pos, size: node.nodeSize, stops, kinds: pruneKinds(parseTabKinds(node.attrs.tabKinds), stops), inTable });
     return false;
   });
   return out;
 }
 
-/** Rails: for each stop, the runs of consecutive lines that have it. Sorted by stop, then position. */
+/** Rails: for each stop, the runs of consecutive lines that have it with one kind. Sorted by stop, then position. */
 export function tabRuns(blocks: readonly TabBlock[]): TabRun[] {
   const all = new Set<number>();
   for (const b of blocks) if (!b.inTable) for (const s of b.stops) all.add(s);
   const out: TabRun[] = [];
   for (const stop of [...all].sort((x, y) => x - y)) {
     let start = -1;
+    let kind: TabKind = "left";
     for (let i = 0; i <= blocks.length; i++) {
       const has = i < blocks.length && !blocks[i].inTable && blocks[i].stops.includes(stop);
-      if (has && start < 0) start = i;
-      if (!has && start >= 0) { out.push({ stop, a: start, b: i - 1 }); start = -1; }
+      const k: TabKind = has ? kindAt(blocks[i].kinds, stop) : kind;
+      if (start >= 0 && (!has || k !== kind)) { out.push({ stop, kind, a: start, b: i - 1 }); start = -1; }
+      if (has && start < 0) { start = i; kind = k; }
     }
   }
   return out;

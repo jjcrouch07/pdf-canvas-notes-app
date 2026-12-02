@@ -4,7 +4,7 @@ import {
   addManualEntry, addNote, applyAutoTitle, addTextbook, deleteHighlight, pageTitleFromDoc, pagesInOrder,
   applyLiveDocs, registerUnlistedTextbooks, setBookOffset, uniqueFileName, updatePageDoc,
   toggleBookmark, removeBookmark, renameBookmark, sortedBookmarks, defaultBookmarkTitle,
-  renameNote, duplicateNote, deleteNote, renameTextbook, removeTextbook, setHighlightColor, nextHlColor,
+  renameNote, duplicateNote, deleteNote, renameTextbook, removeTextbook, setHighlightColor, nextHlColor, setNoteTags, setNotebookTags,
 } from "../../src/core/notebookOps";
 import { emptyNotebook } from "../../src/core/notebook";
 import type { Highlight, NotebookData } from "../../src/core/types";
@@ -324,5 +324,23 @@ describe("bookmarks", () => {
   it("builds a default title from the chapter and printed page", () => {
     expect(defaultBookmarkTitle("2.2  Water", "31")).toBe("p. 31 · 2.2  Water");
     expect(defaultBookmarkTitle(undefined, "iv")).toBe("Page iv");
+  });
+});
+
+describe("tag setters", () => {
+  const base = (): NotebookData => ({ books: [], order: ["p1"], pages: { p1: { id: "p1", title: "A", created: 1, doc: { type: "doc" } } }, highlights: [], removedFiles: [] });
+  it("setNoteTags sets and clears a note's tags", () => {
+    const a = setNoteTags(base(), "p1", ["Test 1"]);
+    expect(a.pages.p1.tags).toEqual(["Test 1"]);
+    expect("tags" in setNoteTags(a, "p1", []).pages.p1).toBe(false);
+  });
+  it("setNoteTags ignores an unknown note", () => {
+    const d = base();
+    expect(setNoteTags(d, "nope", ["x"])).toBe(d);
+  });
+  it("setNotebookTags sets and clears the notebook's tags", () => {
+    const a = setNotebookTags(base(), ["Major"]);
+    expect(a.tags).toEqual(["Major"]);
+    expect("tags" in setNotebookTags(a, [])).toBe(false);
   });
 });

@@ -1,5 +1,7 @@
 import { Node, type CommandProps } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
+import { kindAt, parseTabKinds, tabWidth, type TabKinds } from "../core/tabKinds";
+import { measureAfterTab, rangeWidth } from "./tabMeasure";
 
 /** Where tabs land when a paragraph has no stops (or the text is past its last one): every half inch at 96 dpi. */
 export const DEFAULT_TAB_PX = 48;
@@ -55,15 +57,23 @@ export const Tab = Node.create({
           const layout = () => {
             frame = 0;
             // Left to right, one at a time: a tab's position depends on the tabs before it.
+            // CSS zoom scales client rects but not offsetLeft, so measured text is divided by the live scale.
+            const scale = view.dom.offsetWidth ? view.dom.getBoundingClientRect().width / view.dom.offsetWidth : 1;
             for (const el of Array.from(view.dom.querySelectorAll<HTMLElement>(".tab-char"))) {
               let stops: number[] = [];
+              let kinds: TabKinds = {};
               try {
                 const pos = view.posAtDOM(el, 0);
-                stops = (view.state.doc.resolve(pos).parent.attrs.tabStops as number[] | undefined) ?? [];
+                const parent = view.state.doc.resolve(pos).parent;
+                stops = (parent.attrs.tabStops as number[] | undefined) ?? [];
+                kinds = parseTabKinds(parent.attrs.tabKinds);
               } catch { /* not in the document right now */ }
               el.style.width = "0px";
               const x = el.offsetLeft;
-              el.style.width = `${Math.max(4, nextTabStop(x, stops) - x)}px`;
+              const stop = nextTabStop(x, stops);
+              const kind = stops.includes(stop) ? kindAt(kinds, stop) : "left";
+              const width = kind === "left" ? Math.max(4, stop - x) : tabWidth(kind, x, stop, measureAfterTab(el, (r) => rangeWidth(r, scale)));
+              el.style.width = `${width}px`;
             }
           };
           const schedule = () => { if (!frame && typeof requestAnimationFrame === "function") frame = requestAnimationFrame(layout); };

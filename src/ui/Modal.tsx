@@ -20,12 +20,16 @@ interface Props {
 export function Modal({ title, body, confirmLabel, danger, busy, input, extra, blocked, onConfirm, onCancel }: Props) {
   const first = useRef<HTMLButtonElement | HTMLInputElement>(null);
   const [value, setValue] = useState(input?.initial ?? "");
+  // The parent passes a new onCancel every render, so read the latest through refs: the effect then runs once and
+  // does not pull focus back to the first field on every keystroke in another field.
+  const latest = useRef({ busy, onCancel });
+  latest.current = { busy, onCancel };
   useEffect(() => {
     first.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onCancel(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !latest.current.busy) latest.current.onCancel(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
+  }, []);
   const ok = (!input || value.trim() !== "") && !blocked;
   const submit = () => { if (ok && !busy) onConfirm(value.trim()); };
   return (

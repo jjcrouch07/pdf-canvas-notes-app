@@ -1,4 +1,5 @@
 import { useMemo, useRef } from "react";
+import { kindAt, nextTabKind, type TabKind, type TabKinds } from "../../core/tabKinds";
 import { INDENT_PX } from "../../editor/indent";
 import { inchTicks, indentToX, rulerLayout, snapTabStop, xToIndent } from "./rulerGeometry";
 
@@ -11,9 +12,13 @@ interface Props {
   scrollLeft?: number;
   indent: number;
   tabStops: readonly number[];
+  /** How each stop lines text up (a stop with no entry is a left stop). */
+  tabKinds?: TabKinds;
   disabled: boolean;
   onIndent: (level: number) => void;
-  onAddTab: (px: number) => void;
+  onAddTab: (px: number, kind?: TabKind) => void;
+  /** A click on a marker: the kind it should change to. */
+  onKind?: (px: number, kind: TabKind) => void;
   onRemoveTab: (px: number) => void;
   /** A stop is being pulled off the ruler onto the page (null when it goes back). */
   onPull?: (at: { px: number; clientY: number } | null) => void;
@@ -24,7 +29,7 @@ interface Props {
 const inches = (px: number): string => (px / 96).toFixed(2).replace(/\.?0+$/, "");
 
 /** The strip under the ribbon: inch ticks, the paragraph's indent marker, and its tab stops. */
-export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, disabled, onIndent, onAddTab, onRemoveTab, onPull, onPullDrop }: Props) {
+export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds, disabled, onIndent, onAddTab, onKind, onRemoveTab, onPull, onPullDrop }: Props) {
   const { left, widthPx, contentPx } = rulerLayout(viewPx, zoom, scrollLeft);
   const track = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -53,7 +58,8 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, disabled
       window.removeEventListener("pointerup", up);
       if (Math.abs(ev.clientY - sy) > 20) return onRemoveTab(stop);
       const to = snapTabStop(stop + (ev.clientX - sx) / zoom, contentPx);
-      if (to !== null && to !== stop) { onRemoveTab(stop); onAddTab(to); }
+      if (to !== null && to !== stop) { onRemoveTab(stop); onAddTab(to, kindAt(tabKinds, stop)); }
+      else onKind?.(stop, nextTabKind(kindAt(tabKinds, stop)));
     };
     window.addEventListener("pointerup", up);
   };
@@ -97,7 +103,7 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, disabled
         <span className="ind top" style={{ left: indentToX(indent, zoom) }} onPointerDown={dragIndent} role="slider" aria-label="Left indent" aria-valuemin={0} aria-valuenow={indent * INDENT_PX} title="Left indent" />
         <span className="ind bot" style={{ left: indentToX(indent, zoom) }} onPointerDown={dragIndent} aria-hidden />
         {tabStops.map((s) => (
-          <span key={s} className="mk" style={{ left: s * zoom }} role="button" aria-label={`Tab stop at ${inches(s)} inches. Double-click to remove`} title="Tab stop (double-click to remove)"
+          <span key={s} className={`mk k-${kindAt(tabKinds, s)}`} style={{ left: s * zoom }} role="button" aria-label={`${kindAt(tabKinds, s)} tab stop at ${inches(s)} inches. Click to change the kind, double-click to remove`} title={`${kindAt(tabKinds, s)} tab stop (click to change, double-click to remove)`}
             onPointerDown={(e) => dragTab(e, s)} onDoubleClick={() => onRemoveTab(s)} />
         ))}
       </div>

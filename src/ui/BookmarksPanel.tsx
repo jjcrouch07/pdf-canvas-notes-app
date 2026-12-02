@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { Bookmark } from "../core/types";
 import { InlineRename } from "./docks/InlineRename";
@@ -13,12 +13,19 @@ export interface BookmarksPanelProps {
   onGoto: (page: number) => void;
   onRemove: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  /** A bookmark just added: open its row in rename mode, then call `onEditStarted` so it is only asked once. */
+  startEditing?: string | null;
+  onEditStarted?: () => void;
 }
 
 /** The Marks view of the rail: the pages you return to. Click jumps, double-click or F2 renames, × removes. */
 export function BookmarksPanel(p: BookmarksPanelProps) {
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const { startEditing, onEditStarted, marks } = p;
+  useEffect(() => {
+    if (startEditing && marks.some((m) => m.id === startEditing)) { setFilter(""); setEditing(startEditing); onEditStarted?.(); }
+  }, [startEditing, marks, onEditStarted]);
   const q = filter.trim().toLowerCase();
   const shown = q ? p.marks.filter((m) => m.title.toLowerCase().includes(q) || p.chapterOf(m.page).toLowerCase().includes(q)) : p.marks;
 

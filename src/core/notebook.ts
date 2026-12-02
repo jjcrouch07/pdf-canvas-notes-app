@@ -102,6 +102,8 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
       })) as Textbook[];
       const removed = notes.value.removedFiles;
       data.removedFiles = Array.isArray(removed) && removed.every((x) => typeof x === "string") ? (removed as string[]) : [];
+      const tags = notes.value.tags;
+      if (Array.isArray(tags) && tags.length > 0 && tags.every((x) => typeof x === "string")) data.tags = tags as string[];
       let noDoc = 0;
       let loadedPages = Object.fromEntries(
         Object.entries(pages as Record<string, NotePage>).map(([id, page]) => {
@@ -157,7 +159,7 @@ async function atomicSave(fs: NotebookFs, name: string, version: number, payload
 }
 
 export const saveNotes = (fs: NotebookFs, data: NotebookData): Promise<void> =>
-  atomicSave(fs, NOTES, NOTES_VERSION, { version: NOTES_VERSION, books: data.books, order: data.order, pages: data.pages, removedFiles: data.removedFiles });
+  atomicSave(fs, NOTES, NOTES_VERSION, { version: NOTES_VERSION, books: data.books, order: data.order, pages: data.pages, removedFiles: data.removedFiles, ...(data.tags?.length ? { tags: data.tags } : {}) });
 
 export const saveAnnotations = (fs: NotebookFs, data: NotebookData): Promise<void> =>
   atomicSave(fs, ANNOTATIONS, ANNOTATIONS_VERSION, { version: ANNOTATIONS_VERSION, highlights: data.highlights });

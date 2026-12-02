@@ -7,6 +7,7 @@ import { ZoomControl } from "./panes/ZoomControl";
 import type { ContentsEntry } from "../core/toc";
 import type { Highlight } from "../core/types";
 import { noteExtensions } from "../editor/extensions";
+import { NOTE_EDITOR_ATTRIBUTES } from "../editor/editorAttributes";
 import { replaceDocument } from "../editor/replaceDocument";
 import { toolbarState } from "../editor/toolbarState";
 import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
@@ -74,7 +75,7 @@ export function NotesPane(props: Props) {
     onUpdate: ({ editor: e }) => latest.current.onChange(latest.current.pageId, e.getJSON()),
     onFocus: () => { focused.current = true; },
     editorProps: {
-      attributes: { class: "notes-editor", "aria-label": "Note" },
+      attributes: NOTE_EDITOR_ATTRIBUTES,
       handleDrop: (view, event) => {
         const id = event.dataTransfer?.getData(HIGHLIGHT_DRAG_TYPE);
         const h = id ? latest.current.highlights.find((x) => x.id === id) : undefined;
@@ -180,9 +181,10 @@ export function NotesPane(props: Props) {
       <NotesRibbon editor={editor} state={ui} disabled={false} ruler={ruler} onRuler={setRulerOn} onZoomPreset={(z) => zoomApi.to(z)}
         onInsertTag={props.onInsertTag} onInsertQuote={props.onInsertQuote} canQuote={props.canQuote} clipTarget={props.clipTarget} />
       {ruler && (
-        <Ruler zoom={zoomApi.shown} viewPx={viewPx} scrollLeft={scrollLeft} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} disabled={!editor}
+        <Ruler zoom={zoomApi.shown} viewPx={viewPx} scrollLeft={scrollLeft} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} tabKinds={ui?.tabKinds} disabled={!editor}
           onIndent={(l) => editor?.chain().focus().setIndent(l).run()}
-          onAddTab={(px) => editor?.chain().focus().addTabStop(px).run()}
+          onAddTab={(px, kind) => editor?.chain().focus().addTabStop(px, kind).run()}
+          onKind={(px, kind) => editor?.chain().focus().setTabStopKind({ stop: px, kind }).run()}
           onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()}
           onPull={setGhost} onPullDrop={dropStop} />
       )}

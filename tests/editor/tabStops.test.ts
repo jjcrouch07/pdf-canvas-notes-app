@@ -2,6 +2,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { noteExtensions } from "../../src/editor/extensions";
 import { MAX_INDENT } from "../../src/editor/indent";
+import { tabBlocks } from "../../src/editor/tabRuns";
 import { toolbarState } from "../../src/editor/toolbarState";
 
 let editor: Editor | null = null;
@@ -63,5 +64,99 @@ describe("setIndent", () => {
     expect(toolbarState(e).indent).toBe(MAX_INDENT);
     e.commands.setIndent(-4);
     expect(toolbarState(e).indent).toBe(0);
+  });
+});
+
+describe("tab stop kinds", () => {
+  const kinds = (e: Editor) => toolbarState(e).tabKinds;
+  const onLine = (e: Editor) => { e.commands.setTextSelection(2); };
+
+  it("sets a kind on a stop the line has, and left clears it", () => {
+    const e = make({ type: "doc", content: [para("hello", { tabStops: [96] })] });
+    onLine(e);
+    e.commands.setTabStopKind({ stop: 96, kind: "decimal" });
+    expect(kinds(e)).toEqual({ "96": "decimal" });
+    e.commands.setTabStopKind({ stop: 96, kind: "left" });
+    expect(kinds(e)).toEqual({});
+  });
+  it("ignores a kind for a stop the line does not have", () => {
+    const e = make({ type: "doc", content: [para("hello", { tabStops: [96] })] });
+    onLine(e);
+    e.commands.setTabStopKind({ stop: 144, kind: "right" });
+    expect(kinds(e)).toEqual({});
+  });
+  it("round-trips kinds through JSON and HTML, and writes the attribute only when a kind exists", () => {
+    const e = make({ type: "doc", content: [para("hello", { tabStops: [96], tabKinds: { "96": "decimal" } })] });
+    const again = new Editor({ element: document.createElement("div"), extensions: noteExtensions(), content: e.getJSON() });
+    expect(again.getJSON()).toEqual(e.getJSON());
+    again.destroy();
+    expect(e.getHTML()).toContain("data-tab-kinds");
+    const plain = make({ type: "doc", content: [para("hello", { tabStops: [96] })] });
+    expect(plain.getHTML()).not.toContain("data-tab-kinds");
+  });
+  it("loads damaged kinds in HTML as left", () => {
+    const e = new Editor({ element: document.createElement("div"), extensions: noteExtensions(), content: `<p data-tab-stops="[96]" data-tab-kinds="garbage">hi</p>` });
+    editor = e;
+    onLine(e);
+    expect(stops(e)).toEqual([96]);
+    expect(kinds(e)).toEqual({});
+  });
+  it("an older paragraph with stops and no kinds loads with every stop left", () => {
+    const e = make({ type: "doc", content: [para("hello", { tabStops: [96, 144] })] });
+    onLine(e);
+    expect(kinds(e)).toEqual({});
+  });
+  it("moving a stop carries its kind, and removing a stop drops it", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [96], tabKinds: { "96": "decimal" } }), para("2", { tabStops: [96], tabKinds: { "96": "decimal" } })] });
+    e.commands.moveTabStopInBlocks({ from: 96, to: 144, a: 0, b: 1 });
+    onLine(e);
+    expect(stops(e)).toEqual([144]);
+    expect(kinds(e)).toEqual({ "144": "decimal" });
+    e.commands.removeTabStop(144);
+    expect(stops(e)).toEqual([]);
+    expect(kinds(e)).toEqual({});
+  });
+  it("removing a stop from a range of lines drops its kind there", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [96], tabKinds: { "96": "right" } })] });
+    e.commands.removeTabStopFromBlocks({ stop: 96, a: 0, b: 0 });
+    onLine(e);
+    expect(kinds(e)).toEqual({});
+  });
+  it("adds a stop with a kind", () => {
+    const e = make({ type: "doc", content: [para("hello"), para("again")] });
+    onLine(e);
+    e.commands.addTabStop(96, "right");
+    expect(stops(e)).toEqual([96]);
+    expect(kinds(e)).toEqual({ "96": "right" });
+    e.commands.addTabStopToBlocks({ stop: 144, a: 1, b: 1, kind: "decimal" });
+    e.commands.setTextSelection(e.state.doc.content.size - 2);
+    expect(kinds(e)).toEqual({ "144": "decimal" });
+  });
+  it("a resize gives the new kind to lines that gain the stop", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [96], tabKinds: { "96": "decimal" } }), para("2")] });
+    e.commands.resizeTabStop({ stop: 96, oldA: 0, oldB: 0, a: 0, b: 1, kind: "decimal" });
+    e.commands.setTextSelection(e.state.doc.content.size - 2);
+    expect(stops(e)).toEqual([96]);
+    expect(kinds(e)).toEqual({ "96": "decimal" });
+  });
+  it("cycling over lines with different kinds sets them all to the same kind", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [96] }), para("2", { tabStops: [96], tabKinds: { "96": "decimal" } })] });
+    e.commands.selectAll();
+    e.commands.setTabStopKind({ stop: 96, kind: "right" });
+    expect(tabBlocks(e.state.doc).map((b) => b.kinds)).toEqual([{ "96": "right" }, { "96": "right" }]);
+  });
+  it("pulling a rail back over a neighbour on the same stop leaves the neighbour's stops alone", () => {
+    const left = { tabStops: [96] };
+    const dec = { tabStops: [96], tabKinds: { "96": "decimal" } };
+    const e = make({ type: "doc", content: [para("0", left), para("1", left), para("2", dec), para("3", dec)] });
+    e.commands.resizeTabStop({ stop: 96, oldA: 2, oldB: 3, a: 1, b: 3, kind: "decimal" });
+    e.commands.resizeTabStop({ stop: 96, oldA: 1, oldB: 3, a: 2, b: 3, kind: "decimal" });
+    expect(tabBlocks(e.state.doc).map((b) => [b.stops, b.kinds])).toEqual([[[96], {}], [[96], {}], [[96], { "96": "decimal" }], [[96], { "96": "decimal" }]]);
+  });
+  it("shrinking a rail still removes its own stops", () => {
+    const dec = { tabStops: [96], tabKinds: { "96": "decimal" } };
+    const e = make({ type: "doc", content: [para("1", dec), para("2", dec), para("3", dec)] });
+    e.commands.resizeTabStop({ stop: 96, oldA: 0, oldB: 2, a: 0, b: 1, kind: "decimal" });
+    expect(tabBlocks(e.state.doc).map((b) => b.stops)).toEqual([[96], [96], []]);
   });
 });

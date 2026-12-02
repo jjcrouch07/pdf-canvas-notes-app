@@ -162,3 +162,15 @@
 }
 .dk-secpick { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
 .dk-secpick + .field { margin-top: 8px; }
+
+/* Tags */
+.dk-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.dk-filter { padding: 4px 8px 6px; }
+.dk-tagchip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--dk-hover, rgba(0, 0, 0, 0.06)); color: var(--dk-ink-2, inherit); overflow-wrap: anywhere; }
+.dk-tagchip button { display: inline-flex; align-items: center; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; }
+.dk-tagchip--btn { border: 1px solid transparent; cursor: pointer; }
+.dk-tagchip--btn.on { border-color: var(--accent); background: var(--accent-soft, rgba(0, 90, 200, 0.1)); }
+.dk-tags { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.dk-tag-h { padding: 8px 10px 2px; font-size: 11px; font-weight: 700; color: var(--dk-ink-3); overflow-wrap: anywhere; }
+.dk-gh-acts { display: inline-flex; align-items: center; gap: 2px; }
+.dk-ib--on { opacity: 1; color: var(--accent); }

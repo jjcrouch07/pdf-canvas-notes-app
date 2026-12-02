@@ -2,29 +2,29 @@ import { InputRule } from "@tiptap/core";
 import { OrderedList } from "@tiptap/extension-list";
 import type { NodeType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { defaultStyleForDepth, parseOrderedMarker } from "../core/listMarkers";
+import { parseOrderedMarker, styleForNewList, type ListStyle } from "../core/listMarkers";
 
 /**
  * OneNote-style ordered lists. The list's style lives in a `listStyle` attribute on the list
  * node (never in the prose). Typing `1. `, `A. `, `a. `, `I. ` or `i. ` starts a list; typing a
- * marker on an empty list item restyles (or converts) that item's list. New lists that have no
+ * marker at the start of a list item (empty or not) restyles (or converts) that item's list. New lists that have no
  * explicit style get the 1. / a. / i. ladder by nesting depth.
  */
 
-const MARKER = /^(\d{1,4}|[A-Za-z]|[ivxlcdmIVXLCDM]+)\.\s$/;
+const MARKER = /^(\d{1,4}|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)]\s$/;
 
 function markerRule(type: NodeType): InputRule {
   return new InputRule({
     find: MARKER,
     handler: ({ state, range, match, chain }) => {
-      const parsed = parseOrderedMarker(`${match[1]}.`);
+      const parsed = parseOrderedMarker(`${match[1]}${match[0].trim().slice(-1)}`);
       if (!parsed) return null;
       const $from = state.doc.resolve(range.from);
       if (!$from.parent.isTextblock) return null;
-      const attrs = { listStyle: parsed.style, start: parsed.start };
+      const attrs = { listStyle: parsed.style, start: parsed.start, listSuffix: parsed.suffix };
       const inItem = $from.depth >= 2 && $from.node($from.depth - 1).type.name === "listItem";
       if (inItem) {
-        if ($from.parent.textContent !== match[0]) return null; // only an empty item restyles (the typed space is already in the text)
+        if ($from.parentOffset !== 0) return null; // the marker must start the item; its text, if any, stays
         const listDepth = $from.depth - 2;
         const list = $from.node(listDepth);
         const listPos = $from.before(listDepth);
@@ -62,16 +62,29 @@ function depthStylePlugin(type: NodeType): Plugin {
       if (!transactions.some((t) => t.docChanged)) return null;
       const tr = state.tr;
       let changed = false;
+      // Styles used so far at each depth, per top-level list; descendants() walks in document order.
+      const seen = new Map<number, Map<number, ListStyle>>();
       state.doc.descendants((node, pos) => {
-        if (node.type !== type || node.attrs.listStyle != null) return;
+        if (node.type !== type) return;
         const $pos = state.doc.resolve(pos);
         let depth = 0;
-        for (let d = $pos.depth; d > 0; d--) {
+        let root = pos;
+        for (let d = 1; d <= $pos.depth; d++) {
           const name = $pos.node(d).type.name;
-          if (name === "orderedList" || name === "bulletList") depth++;
+          if (name === "orderedList" || name === "bulletList") {
+            if (depth === 0) root = $pos.before(d);
+            depth++;
+          }
         }
-        tr.setNodeMarkup(pos, undefined, { ...node.attrs, listStyle: defaultStyleForDepth(depth) });
-        changed = true;
+        const earlier = seen.get(root) ?? new Map<number, ListStyle>();
+        seen.set(root, earlier);
+        let style = node.attrs.listStyle as ListStyle | null;
+        if (style == null) {
+          style = styleForNewList(depth, earlier);
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, listStyle: style });
+          changed = true;
+        }
+        earlier.set(depth, style);
       });
       return changed ? tr : null;
     },
@@ -88,7 +101,12 @@ export const StyledOrderedList = OrderedList.extend({
         default: null,
         parseHTML: (el: HTMLElement) => el.getAttribute("data-list-style"),
         renderHTML: (attrs: Record<string, unknown>) =>
-          attrs.listStyle ? { "data-list-style": attrs.listStyle, style: `list-style-type: ${attrs.listStyle}` } : {},
+          attrs.listStyle ? { "data-list-style": attrs.listStyle, style: `list-style-type: ${attrs.listSuffix === ")" ? `${attrs.listStyle}-paren` : attrs.listStyle}` } : {},
+      },
+      listSuffix: {
+        default: ".",
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-list-suffix") ?? ".",
+        renderHTML: (attrs: Record<string, unknown>) => (attrs.listSuffix === ")" ? { "data-list-suffix": ")" } : {}),
       },
     };
   },
