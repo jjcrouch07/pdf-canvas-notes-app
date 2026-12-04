@@ -849,7 +849,7 @@ export default function App() {
   };
   const addHighlightRef = useRef(addHighlight);
   addHighlightRef.current = addHighlight;
-  // With the Highlight tool, a selection is highlighted at once (in the chosen colour); with Select it shows the pop-up.
+  // With the Highlight tool, a selection is highlighted at once (in the chosen color); with Select it shows the pop-up.
   // Every textbook pane reports on each mouseup; a pane's null only clears a selection that pane made.
   const stableSelect = useCallback((s: PdfSelection | null, bookId: string, tabId: string) => {
     const action = selectionAction(pdfToolRef.current);

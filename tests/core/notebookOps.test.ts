@@ -283,7 +283,7 @@ describe("textbook edits", () => {
   });
 });
 
-describe("highlight colour", () => {
+describe("highlight color", () => {
   it("setHighlightColor changes only that highlight", () => {
     const d = { ...emptyNotebook(), highlights: [hl("h1"), hl("h2")] };
     const r = setHighlightColor(d, "h2", "pink");

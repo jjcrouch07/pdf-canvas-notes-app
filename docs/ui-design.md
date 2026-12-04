@@ -77,7 +77,7 @@ there is no Read/Pages/Outline row.
   top of the rail, remembered per textbook tab), not a drawer. Filter box; chapter and
   section titles with page numbers; the current chapter highlighted. Clicking an entry jumps to
   that page and keeps the rail open. A dot beside a chapter means it is tagged in your notes.
-- Toolbar: previous/next page, highlight colour swatches, **Clip to note**.
+- Toolbar: previous/next page, highlight color swatches, **Clip to note**.
 - Under the toolbar: page position and zoom.
 
 ### Notes pane
@@ -93,7 +93,7 @@ marker's shape shows it. Notes saved before kinds existed load with every stop l
 **Lists.** Typing `1.`, `1)`, `a.`, `A.`, `i.` or `I.` (then a space) starts a numbered list; `)` markers show a `)`.
 A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
 style. A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The
-marker (number or bullet) takes the font, size and colour of the item's first text. Shift+Tab out of a list, then
+marker (number or bullet) takes the font, size and color of the item's first text. Shift+Tab out of a list, then
 Tab, puts the line back at the end of that list. Switching numbers to bullets keeps the level.
 
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
@@ -117,8 +117,8 @@ until the next tag.
 
 A docked right panel, scoped to the open notebook (for example "14 in Biology 101").
 
-- Tabs: All, This page, Unused. Search; colour filters; sort.
-- Cards grouped by textbook and page. Each card: colour chip, page, the quote, and **Go to
+- Tabs: All, This page, Unused. Search; color filters; sort.
+- Cards grouped by textbook and page. Each card: color chip, page, the quote, and **Go to
   page** / **Add to note**. A card already in a note shows an "In note" tag.
 - Footer hint: drag a highlight into the note.
 - A highlight gets into a note three ways: drag it from the library, **Add to note** on its
@@ -126,7 +126,7 @@ A docked right panel, scoped to the open notebook (for example "14 in Biology 10
 
 **Updated 2026-11-20:** reworked, see
 the original design spec. Main changes: Cards and
-Compact layouts, colour filter dots, quotes wrap with More / Less (a card clamps at 4 lines, a
+Compact layouts, color filter dots, quotes wrap with More / Less (a card clamps at 4 lines, a
 compact row at 2) and are never cut with an ellipsis, and the dock works down to 200 px wide.
 Where this section differs from the spec, the spec wins.
 
@@ -136,7 +136,7 @@ Where this section differs from the spec, the spec wins.
   white, working surfaces on `#EEF0F4`, pages white.
 - Accent: teal `#0F766E`; selected tint `#CCEFEA`; selected text `#0B5C55`.
 - Text `#17202E`; secondary text `#4A5568` (4.5:1 or better on the light surfaces).
-- Highlight colours: amber `#F5C542`, teal `#5EEAD4`, pink `#F9A8D4`. Ink/accents: `#B45309`.
+- Highlight colors: amber `#F5C542`, teal `#5EEAD4`, pink `#F9A8D4`. Ink/accents: `#B45309`.
 - Type: Atkinson Hyperlegible for UI; JetBrains Mono for page numbers, file names, ruler.
 - Rows line up across panes: tab strip 40, tabs row 30, toolbar 48, strip 26.
 - Icons: the mockups use text labels as placeholders. Build with one icon set (Lucide) at one
@@ -191,7 +191,7 @@ continues from the list above.
    spec. Not drawn yet; its logic is described under decided point 2.
 9. **Page numbers.** The spec uses printed page numbers everywhere. The mockup shows `4 / 18`
    style positions and contents page numbers; they must be printed numbers.
-10. **Highlight colours.** Mockup shows three; the spec's spike has one colour, and the plugin
+10. **Highlight colors.** Mockup shows three; the spec's spike has one color, and the plugin
    had six.
 11. **Reverse jump.** The spec has a jump from a highlight to its place in the notes. The
     cards have Go to page and Add to note but no jump-to-notes control.

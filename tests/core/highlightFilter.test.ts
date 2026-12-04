@@ -16,7 +16,7 @@ describe("filterHighlights", () => {
   it("all tab sorts by page then created", () => expect(ids(filterHighlights(all, base))).toEqual(["c", "b", "d", "a"]));
   it("page tab keeps the open book's current page", () => expect(ids(filterHighlights(all, { ...base, tab: "page" }))).toEqual(["b", "d"]));
   it("unused tab drops quoted", () => expect(ids(filterHighlights(all, { ...base, tab: "unused" }))).toEqual(["c", "b", "d"]));
-  it("colour filter treats missing colour as yellow", () => {
+  it("color filter treats missing color as yellow", () => {
     expect(ids(filterHighlights(all, { ...base, color: "yellow" }))).toEqual(["d", "a"]);
     expect(ids(filterHighlights(all, { ...base, color: "teal" }))).toEqual(["b"]);
   });
@@ -26,7 +26,7 @@ describe("filterHighlights", () => {
 
 describe("tabCounts", () => {
   it("counts the three tabs", () => expect(tabCounts(all, base)).toEqual({ all: 4, page: 2, unused: 3 }));
-  it("takes no search or colour", () => expect(tabCounts(all, { ...base, query: "zzz", color: "pink" } as HlFilter)).toEqual({ all: 4, page: 2, unused: 3 }));
+  it("takes no search or color", () => expect(tabCounts(all, { ...base, query: "zzz", color: "pink" } as HlFilter)).toEqual({ all: 4, page: 2, unused: 3 }));
 });
 
 describe("groupByBook", () => {

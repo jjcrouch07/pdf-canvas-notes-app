@@ -92,7 +92,7 @@ describe("toolbarState", () => {
       expect(toolbarState(two).sizeMixed).toBe(false);
       [two, withPlain, one].forEach((e) => e.destroy());
     });
-    it("colorMixed is true for two colours or coloured plus plain, false for one colour or a caret", () => {
+    it("colorMixed is true for two colors or colored plus plain, false for one color or a caret", () => {
       const two = para(tx("aa ", { color: "#c00000" }), tx("bb", { color: "#0000c0" }));
       two.commands.selectAll();
       expect(toolbarState(two).colorMixed).toBe(true);
@@ -106,7 +106,7 @@ describe("toolbarState", () => {
       expect(toolbarState(two).colorMixed).toBe(false);
       [two, withPlain, one].forEach((e) => e.destroy());
     });
-    it("a font mix does not make size or colour mixed", () => {
+    it("a font mix does not make size or color mixed", () => {
       const e = para(tx("aa ", { fontFamily: "Georgia" }), tx("bb", { fontFamily: "Arial" }));
       e.commands.selectAll();
       expect(toolbarState(e)).toMatchObject({ fontMixed: true, sizeMixed: false, colorMixed: false });

@@ -50,7 +50,7 @@ describe("loadNotebook", () => {
     expect(loaded.data.highlights[0].bookId).toBe("b1");
   });
 
-  it("keeps a highlight's colour and loads highlights saved without one", async () => {
+  it("keeps a highlight's color and loads highlights saved without one", async () => {
     const teal: Highlight = { ...hl, id: "h2", color: "teal" };
     const { fs, files } = memFs({ "annotations.json": JSON.stringify({ version: 2, highlights: [teal, hl] }) });
     const { data, warnings } = await loadNotebook(fs);
