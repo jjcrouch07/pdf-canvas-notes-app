@@ -3,6 +3,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 import { TextSelection } from "@tiptap/pm/state";
 import { liftTarget } from "@tiptap/pm/transform";
+import { MAX_INDENT } from "./indent";
 
 /** Where the caret sits in a list item: the item's paragraph at `index` (0 is the item's own text, above 0 is a continuation). */
 function inItem(state: EditorState): { index: number } | null {
@@ -13,6 +14,34 @@ function inItem(state: EditorState): { index: number } | null {
 }
 
 const isList = (n: PmNode | null | undefined): n is PmNode => !!n && (n.type.name === "orderedList" || n.type.name === "bulletList");
+
+/** Positions of the paragraphs a non-empty selection covers when every one is a continuation paragraph; otherwise null. */
+function selectedContinuations(state: EditorState): { pos: number; indent: number }[] | null {
+  const { from, to, empty } = state.selection;
+  if (empty) return null;
+  const found: { pos: number; indent: number }[] = [];
+  let ok = true;
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (!ok || !node.isTextblock) return;
+    const $pos = state.doc.resolve(pos);
+    const inContinuation = node.type.name === "paragraph" && $pos.parent.type.name === "listItem" && $pos.index() > 0;
+    if (inContinuation) found.push({ pos, indent: (node.attrs.indent as number | undefined) ?? 0 });
+    else ok = false;
+  });
+  return ok && found.length > 0 ? found : null;
+}
+
+/** Indents (+1) or outdents (-1) the continuation paragraphs a selection covers, within 0..MAX_INDENT. */
+function shiftContinuations(state: EditorState, delta: 1 | -1) {
+  const paras = selectedContinuations(state);
+  if (!paras) return null;
+  const tr = state.tr;
+  for (const { pos, indent } of paras) {
+    const next = Math.max(0, Math.min(MAX_INDENT, indent + delta));
+    if (next !== indent) tr.setNodeMarkup(pos, undefined, { ...state.doc.nodeAt(pos)!.attrs, indent: next });
+  }
+  return tr;
+}
 
 /**
  * Selected top-level paragraphs sitting directly below a list move into that list's deepest last item, as
@@ -91,10 +120,22 @@ export const ListContinuation = Extension.create({
       },
       // A line under an item is plain text (often code): Tab types a tab character, as in any paragraph, instead of
       // nesting the whole item (or doing nothing when the item has nothing above it to nest under).
+      // With lines selected, Tab indents them all (the text is never replaced) and Shift+Tab outdents them.
       Tab: ({ editor }) => {
+        const shifted = shiftContinuations(editor.state, 1);
+        if (shifted) {
+          if (shifted.docChanged) editor.view.dispatch(shifted);
+          return true;
+        }
         const at = inItem(editor.state);
         if (!at || at.index === 0) return false;
         return editor.commands.insertTab();
+      },
+      "Shift-Tab": ({ editor }) => {
+        const shifted = shiftContinuations(editor.state, -1);
+        if (!shifted) return false;
+        if (shifted.docChanged) editor.view.dispatch(shifted);
+        return true;
       },
       Enter: ({ editor }) => {
         const { state } = editor;
