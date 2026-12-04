@@ -1,6 +1,6 @@
 [package]
 name = "pdfnotes"
-version = "0.1.0"
+version = "0.2.0"
 description = "Mac desktop app for typed notes beside a PDF textbook"
 authors = ["jjcrouch07"]
 license = "MIT"

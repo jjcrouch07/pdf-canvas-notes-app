@@ -12,7 +12,7 @@
     "url": "https://github.com/jjcrouch07/pdf-canvas-notes-app/issues"
   },
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
