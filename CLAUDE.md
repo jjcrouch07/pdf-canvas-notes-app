@@ -1,6 +1,6 @@
 # pdf-canvas-notes-app
 
-Mac-only Tauri 2 + React + TypeScript + PDF.js + TipTap notes app. Design and plans are in `docs/superpowers/`.
+Mac-only Tauri 2 + React + TypeScript + PDF.js + TipTap notes app. UI design record is `docs/ui-design.md`.
 
 ## Commands
 
@@ -13,7 +13,7 @@ Mac-only Tauri 2 + React + TypeScript + PDF.js + TipTap notes app. Design and pl
 
 - No custom Rust; file access goes through Tauri fs and dialog plugins from the web layer.
 - Pure logic lives in `src/core/` with tests in `tests/core/`. Keep it free of DOM and Tauri.
-- The Obsidian plugin at `~/dev/Coding/Personal/obsidian-pdf-canvas-notes` is read-only reference. Never modify it or import from it.
+- The predecessor Obsidian plugin is reference only (kept outside this repo). Never import from it.
 - No `window.alert/confirm/prompt`; use in-app modals.
 
 ## Workflow
@@ -27,7 +27,7 @@ Branches: `main` (released) <- `dev` (integration) <- one worktree branch per ta
 
 ## Go live
 
-"Go live" means `npm run golive` (`scripts/golive.sh`), run only when the owner says so. It:
+"Go live" means `npm run golive` (`scripts/golive.sh`), run only when the maintainer says so. It:
 
 1. checks `main` and `dev` are clean and not behind `origin`, then runs `npm test` and `npm run typecheck` on `dev`
    (`npm run golive -- --check` stops here),

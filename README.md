@@ -39,15 +39,27 @@ npm run tauri build -- --bundles app   # a local .app
 - `src/editor/`: TipTap extensions (tab stops, list styles, autocorrect, chapter tags).
 - `src/ui/`, `src/workspace/`: React panes, docks and the layout model.
 - `src/fs/`: file access through Tauri's fs and dialog plugins; the app has no custom Rust.
-- `docs/superpowers/`: design specs and implementation plans for each feature.
+- `docs/ui-design.md` and `docs/prototypes/`: the UI design record and interactive mockups.
 
 The test suite has 800+ tests (`npm test`).
 
 ## How it was built
 
-Written with an AI coding agent (Claude Code). I wrote the specs and design decisions in `docs/`, directed the work in
-small branches, and reviewed and tested the results. The specs and plans are kept in the repo.
+Written with an AI coding agent (Claude Code). I write the specs and make the design decisions, direct the work in
+small branches, and review and test the results.
 
 ## Status
 
 Personal project, in active development (v0.1.0). macOS only.
+
+**Not for sale.** I have no plan to sell or commercialize this app and offer no paid version, support contract or
+warranty. It is maintained to a professional standard (tests, CI, changelog, documented licenses) because I want it
+to be solid, not because it is a product. Under the MIT license you are free to use and modify it.
+
+## Contributing, security, license
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, rules and branch workflow
+- [SECURITY.md](SECURITY.md): reporting vulnerabilities, and keeping personal data out of reports
+- [CHANGELOG.md](CHANGELOG.md): release notes
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): licenses of bundled components
+- [LICENSE](LICENSE): MIT
