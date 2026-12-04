@@ -20,15 +20,18 @@ function selectionKinds(e: Editor | null, stops: readonly number[]): TabKinds {
   return range ? pruneKinds(blocks[range[0]].kinds, stops) : {};
 }
 
-/** True when the selected text does not all share one value of a text style (some plain, or two different values). A caret is never mixed. */
-function textStyleMixed(e: Editor | null, attr: "fontFamily" | "fontSize" | "color"): boolean {
+/**
+ * True when the selected text does not all share one value of a mark attribute (some unmarked, or two different values).
+ * A caret is never mixed. A mark with no value counts as its own value, distinct from no mark.
+ */
+function markMixed(e: Editor | null, markName: "textStyle" | "highlight", attr: "fontFamily" | "fontSize" | "color"): boolean {
   if (!e || e.state.selection.empty) return false;
   const { from, to } = e.state.selection;
   const seen = new Set<string | null>();
   e.state.doc.nodesBetween(from, to, (node) => {
     if (!node.isText) return;
-    const mark = node.marks.find((m) => m.type.name === "textStyle");
-    seen.add((mark?.attrs[attr] as string | null | undefined) ?? null);
+    const mark = node.marks.find((m) => m.type.name === markName);
+    seen.add(mark ? ((mark.attrs[attr] as string | null | undefined) ?? "") : null);
   });
   return seen.size > 1;
 }
@@ -37,7 +40,7 @@ export interface ToolbarState {
   bold: boolean; italic: boolean; underline: boolean; strike: boolean; bullets: boolean; numbers: boolean;
   style: "h1" | "h2" | "h3" | "p"; words: number;
   align: "left" | "center" | "right";
-  fontFamily: string | null; fontMixed: boolean; fontSize: number | null; sizeMixed: boolean; color: string | null; colorMixed: boolean;
+  fontFamily: string | null; fontMixed: boolean; fontSize: number | null; sizeMixed: boolean; color: string | null; colorMixed: boolean; highlight: string | null; highlightMixed: boolean;
   indent: number; tabStops: number[]; tabKinds: TabKinds; inTable: boolean; canUndo: boolean; canRedo: boolean;
 }
 
@@ -58,11 +61,13 @@ export function toolbarState(editor: Editor | null): ToolbarState {
     words: (e?.getText().trim().match(/\S+/g) ?? []).length,
     align: e?.isActive({ textAlign: "center" }) ? "center" : e?.isActive({ textAlign: "right" }) ? "right" : "left",
     fontFamily: (text.fontFamily as string | undefined) ?? null,
-    fontMixed: textStyleMixed(e, "fontFamily"),
+    fontMixed: markMixed(e, "textStyle", "fontFamily"),
     fontSize: Number.isFinite(size) ? size : null,
-    sizeMixed: textStyleMixed(e, "fontSize"),
+    sizeMixed: markMixed(e, "textStyle", "fontSize"),
     color: (text.color as string | undefined) ?? null,
-    colorMixed: textStyleMixed(e, "color"),
+    colorMixed: markMixed(e, "textStyle", "color"),
+    highlight: (e?.getAttributes("highlight").color as string | undefined) ?? null,
+    highlightMixed: markMixed(e, "highlight", "color"),
     indent: Number(e?.state.selection.$from.parent.attrs.indent ?? 0) || 0,
     tabStops,
     tabKinds: selectionKinds(e, tabStops),
