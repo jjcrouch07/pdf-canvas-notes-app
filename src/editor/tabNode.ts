@@ -1,7 +1,7 @@
 import { Node, type CommandProps } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { kindAt, parseTabKinds, tabWidth, type TabKinds } from "../core/tabKinds";
-import { measureAfterTab, rangeWidth } from "./tabMeasure";
+import { measureAfterTab, offsetFromRoot, rangeWidth } from "./tabMeasure";
 
 /** Where tabs land when a paragraph has no stops (or the text is past its last one): every half inch at 96 dpi. */
 export const DEFAULT_TAB_PX = 48;
@@ -69,7 +69,7 @@ export const Tab = Node.create({
                 kinds = parseTabKinds(parent.attrs.tabKinds);
               } catch { /* not in the document right now */ }
               el.style.width = "0px";
-              const x = el.offsetLeft;
+              const x = offsetFromRoot(el.getBoundingClientRect(), view.dom.getBoundingClientRect(), scale);
               const stop = nextTabStop(x, stops);
               const kind = stops.includes(stop) ? kindAt(kinds, stop) : "left";
               const width = kind === "left" ? Math.max(4, stop - x) : tabWidth(kind, x, stop, measureAfterTab(el, (r) => rangeWidth(r, scale)));

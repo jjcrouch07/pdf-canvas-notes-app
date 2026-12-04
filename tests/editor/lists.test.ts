@@ -170,9 +170,13 @@ describe("leaving and removing", () => {
     type(e, "after");
     expect(JSON.stringify(lists(doc(e)))).not.toContain("after");
   });
-  it("Backspace at the start of an item removes the marker", () => {
+  it("a second Backspace at the start of an item removes the marker (the first only highlights it)", () => {
     const e = make();
-    type(e, "1. hello"); e.commands.setTextSelection(3); key(e, "Backspace");
+    // Real keydown events: editor.commands.keyboardShortcut drops the meta the first press uses to remember the highlight.
+    const press = () => e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    type(e, "1. hello"); e.commands.setTextSelection(3); press();
+    expect(lists(doc(e))).toHaveLength(1);
+    press();
     expect(lists(doc(e))).toHaveLength(0);
     expect(JSON.stringify(doc(e))).toContain("hello");
   });
