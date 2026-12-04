@@ -31,7 +31,12 @@ function at(e: Editor, text: string, offset: number, endText?: string, endOffset
   const to = endText ? find(endText, endOffset ?? 0) : from;
   e.view.dispatch(e.state.tr.setSelection(TextSelection.create(e.state.doc, from, to)));
 }
-const key = (e: Editor, k: string) => e.commands.keyboardShortcut(k);
+/** Sends a real keydown through the view, as typing would (editor.commands.keyboardShortcut replays transactions and drops structural steps). */
+function key(e: Editor, k: string) {
+  const [mod, name] = k.includes("-") ? k.split("-") : ["", k];
+  const ev = new KeyboardEvent("keydown", { key: name, shiftKey: mod === "Shift", bubbles: true, cancelable: true });
+  e.view.someProp("handleKeyDown", (f) => f(e.view, ev));
+}
 const json = (e: Editor): J[] => (e.getJSON() as J).content ?? [];
 const texts = (n: J): (string | undefined)[] => (n.content ?? []).map((c) => c.content?.map((t) => t.text).join("") || undefined);
 
@@ -121,5 +126,66 @@ describe("outside lists", () => {
     at(e, "hello", 5);
     key(e, "Shift-Enter");
     expect(JSON.stringify(e.getJSON())).toContain("hardBreak");
+  });
+});
+
+describe("shift-enter on paragraphs written below a list", () => {
+  const indented = (text: string): J => ({ type: "paragraph", attrs: { indent: 1 }, content: [{ type: "text", text }] });
+  it("moves the selected paragraphs into the list's last item as continuation paragraphs", () => {
+    const e = make(ol(item("one"), item("two")), p("aaa"), p("bbb"), p("ccc"));
+    at(e, "aaa", 1, "ccc", 2);
+    key(e, "Shift-Enter");
+    const top = json(e);
+    expect(top[0].type).toBe("orderedList");
+    expect(texts(top[0].content![1])).toEqual(["two", "aaa", "bbb", "ccc"]);
+    expect(texts(top[0].content![0])).toEqual(["one"]);
+  });
+  it("joins a list that follows, so numbering continues in one list", () => {
+    const e = make(ol(item("one")), p("aaa"), ol(item("three")));
+    at(e, "aaa", 1);
+    key(e, "Shift-Enter");
+    const top = json(e);
+    expect(top[0].content).toHaveLength(2);
+    expect(texts(top[0].content![0])).toEqual(["one", "aaa"]);
+    expect(texts(top[0].content![1])).toEqual(["three"]);
+    expect(top.filter((n) => n.type === "orderedList")).toHaveLength(1);
+  });
+  it("drops the indent of moved paragraphs", () => {
+    const e = make(ol(item("one")), indented("aaa"));
+    at(e, "aaa", 1);
+    key(e, "Shift-Enter");
+    expect(json(e)[0].content![0].content![1].attrs).toMatchObject({ indent: 0 });
+  });
+  it("moves a paragraph into the deepest last item of a nested list", () => {
+    const nested: J = { type: "listItem", content: [p("parent"), ol(item("child"))] };
+    const e = make(ol(nested), p("aaa"));
+    at(e, "aaa", 1);
+    key(e, "Shift-Enter");
+    const inner = json(e)[0].content![0].content![1];
+    expect(texts(inner.content![0])).toEqual(["child", "aaa"]);
+  });
+  it("leaves the list alone when the paragraph is not directly below it", () => {
+    const e = make(p("start"), p("aaa"), ol(item("one")));
+    at(e, "aaa", 1);
+    key(e, "Shift-Enter"); // falls through to the stock hard break
+    const top = json(e);
+    expect(top[2].type).toBe("orderedList");
+    expect(top[2].content![0].content).toHaveLength(1);
+    expect(JSON.stringify(top[1])).toContain("hardBreak");
+  });
+  it("does nothing when the selection includes list items", () => {
+    const e = make(ol(item("one")), p("aaa"));
+    at(e, "one", 1, "aaa", 1);
+    const before = JSON.stringify(e.getJSON());
+    key(e, "Shift-Enter");
+    expect(JSON.stringify(e.getJSON())).toBe(before);
+  });
+  it("one undo restores the original document", () => {
+    const e = make(ol(item("one")), p("aaa"), ol(item("three")));
+    at(e, "aaa", 1);
+    const before = JSON.stringify(e.getJSON());
+    key(e, "Shift-Enter");
+    e.commands.undo();
+    expect(JSON.stringify(e.getJSON())).toBe(before);
   });
 });

@@ -1,4 +1,5 @@
 import { Extension } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 import { TextSelection } from "@tiptap/pm/state";
 import { liftTarget } from "@tiptap/pm/transform";
@@ -9,6 +10,52 @@ function inItem(state: EditorState): { index: number } | null {
   if ($from.parent !== $to.parent || $from.parent.type.name !== "paragraph" || $from.depth < 2) return null;
   if ($from.node($from.depth - 1).type.name !== "listItem") return null;
   return { index: $from.index($from.depth - 1) };
+}
+
+const isList = (n: PmNode | null | undefined): n is PmNode => !!n && (n.type.name === "orderedList" || n.type.name === "bulletList");
+
+/**
+ * Selected top-level paragraphs sitting directly below a list move into that list's deepest last item, as
+ * continuation paragraphs; a list that follows them joins the first. Returns null when the selection doesn't qualify.
+ */
+function moveBelowList(state: EditorState) {
+  const { $from, $to } = state.selection;
+  if ($from.depth !== 1 || $to.depth !== 1) return null;
+  const first = $from.index(0);
+  const last = $to.index(0);
+  const { doc } = state;
+  const list = first > 0 ? doc.child(first - 1) : null;
+  if (!isList(list)) return null;
+  const paras: PmNode[] = [];
+  for (let i = first; i <= last; i++) {
+    if (doc.child(i).type.name !== "paragraph") return null;
+    paras.push(doc.child(i).type.create({ ...doc.child(i).attrs, indent: 0 }, doc.child(i).content, doc.child(i).marks));
+  }
+  const start = $from.before(1);
+  const end = $to.after(1);
+  const listPos = start - list.nodeSize;
+  // Walk down to the deepest last item; `insertAt` ends up at the end of its content.
+  let node = list;
+  let pos = listPos;
+  let insertAt = 0;
+  for (;;) {
+    const item = node.lastChild;
+    if (!item) return null;
+    const itemEnd = pos + node.nodeSize - 2; // end of the item's content
+    const tail = item.lastChild;
+    if (isList(tail)) {
+      node = tail;
+      pos = itemEnd - tail.nodeSize;
+    } else {
+      insertAt = itemEnd;
+      break;
+    }
+  }
+  const tr = state.tr.delete(start, end).insert(insertAt, paras);
+  const caret = insertAt + paras.reduce((n, para) => n + para.nodeSize, 0) - 1;
+  const next = end < doc.content.size ? doc.nodeAt(end) : null;
+  if (isList(next) && next.type === list.type) tr.join(listPos + list.nodeSize + (caret + 1 - insertAt));
+  return tr.setSelection(TextSelection.create(tr.doc, caret));
 }
 
 /**
@@ -23,7 +70,18 @@ export const ListContinuation = Extension.create({
       "Shift-Enter": ({ editor }) => {
         const { state } = editor;
         const at = inItem(state);
-        if (!at) return false;
+        if (!at) {
+          const moved = moveBelowList(state);
+          if (moved) {
+            editor.view.dispatch(moved.scrollIntoView());
+            return true;
+          }
+          // A selection across list items and other blocks would be replaced by a hard break: leave it be.
+          let touchesList = false;
+          const { from, to, empty } = state.selection;
+          if (!empty) state.doc.nodesBetween(from, to, (n) => { if (isList(n)) touchesList = true; });
+          return touchesList;
+        }
         const from = state.selection.from;
         // Index 0: split the paragraph, staying in the item. Later: split the item too, so the next item starts here.
         const depth = at.index === 0 ? 1 : 2;
