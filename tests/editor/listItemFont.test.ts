@@ -53,4 +53,30 @@ describe("list marker font", () => {
     expect(JSON.stringify(items[1])).toContain("Georgia");
     expect(lis(e)[1].style.getPropertyValue("--marker-font-family")).toContain("Georgia");
   });
+  it("a new item has the font of the one before it as soon as Enter is pressed, before any text is typed", () => {
+    const e = make(item(styled("Hello", { fontFamily: "Georgia", fontSize: "18px" })));
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText) pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+    e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    const second = lis(e)[1];
+    expect(second.style.getPropertyValue("--marker-font-family")).toContain("Georgia");
+    expect(second.style.getPropertyValue("--marker-font-size")).toBe("18px");
+  });
+  it("an empty item with the caret in it and no font pending stays plain", () => {
+    const e = make(item({ type: "text", text: "plain" }));
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText) pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+    e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    expect(lis(e)[1].style.getPropertyValue("--marker-font-family")).toBe("initial");
+  });
+  it("pending font applies only to the item the caret is in", () => {
+    const e = make(item(styled("One", { fontFamily: "Georgia" })), item({ type: "text", text: "plain" }));
+    let end = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === "One") end = p + n.nodeSize; });
+    e.commands.setTextSelection(end);
+    e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    expect(lis(e)[2].style.getPropertyValue("--marker-font-family")).toBe("initial");
+  });
 });
