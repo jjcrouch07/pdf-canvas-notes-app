@@ -165,6 +165,8 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .notes-editor li { position: relative; }
 /* The item the caret is in (with the lines under it) gets a bar in the left margin. */
 .notes-editor li.li-active::before { content: ""; position: absolute; left: -30px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+/* First Backspace at an item's start highlights its marker; the second removes the item. */
+.notes-editor li.li-marker-armed::after { content: ""; position: absolute; left: -28px; top: 0.15em; width: 26px; height: 1.3em; border-radius: 3px; background: var(--accent-tint); outline: 1px solid var(--accent); mix-blend-mode: multiply; pointer-events: none; }
 
 /* "1)" style lists: same numbering, ")" after the number. The list node picks the style inline. */
 @counter-style decimal-paren { system: extends decimal; suffix: ") "; }

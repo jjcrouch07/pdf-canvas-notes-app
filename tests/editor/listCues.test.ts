@@ -26,6 +26,11 @@ function at(e: Editor, text: string, offset: number) {
   if (found < 0) throw new Error(`no text ${text}`);
   e.view.dispatch(e.state.tr.setSelection(TextSelection.create(e.state.doc, found)));
 }
+/** A real keydown through the view, as typing would. */
+function key(e: Editor, name: string) {
+  const ev = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+  e.view.someProp("handleKeyDown", (f) => f(e.view, ev));
+}
 const active = (e: Editor) => Array.from(e.view.dom.querySelectorAll("li.li-active")).map((li) => li.firstElementChild?.textContent);
 
 describe("side bar: the active list item", () => {
@@ -55,5 +60,71 @@ describe("side bar: the active list item", () => {
     expect(active(e)).toEqual(["one"]);
     at(e, "two", 1);
     expect(active(e)).toEqual(["two"]);
+  });
+});
+
+describe("marker highlight before Backspace removes an item", () => {
+  const armed = (e: Editor) => Array.from(e.view.dom.querySelectorAll("li.li-marker-armed")).map((li) => li.firstElementChild?.textContent);
+  const items = (e: Editor) => (e.getJSON() as J).content?.[0]?.content?.length;
+  const snapshot = (e: Editor) => JSON.stringify((e.getJSON() as J).content?.[0]);
+
+  it("first Backspace at the start of a non-empty item leaves the doc unchanged and highlights the marker", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "two", 0);
+    const before = snapshot(e);
+    key(e, "Backspace");
+    expect(snapshot(e)).toBe(before);
+    expect(armed(e)).toEqual(["two"]);
+  });
+  it("second Backspace does the normal thing and clears the highlight", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "two", 0);
+    const before = snapshot(e);
+    key(e, "Backspace");
+    key(e, "Backspace");
+    expect(snapshot(e)).not.toBe(before);
+    expect(armed(e)).toEqual([]);
+  });
+  it("typing a character clears the highlight", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "two", 0);
+    key(e, "Backspace");
+    e.view.dispatch(e.state.tr.insertText("x"));
+    expect(armed(e)).toEqual([]);
+  });
+  it("moving the caret clears the highlight", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "two", 0);
+    key(e, "Backspace");
+    at(e, "one", 1);
+    expect(armed(e)).toEqual([]);
+  });
+  it("works on the first item too", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "one", 0);
+    const before = snapshot(e);
+    key(e, "Backspace");
+    expect(armed(e)).toEqual(["one"]);
+    expect(snapshot(e)).toBe(before);
+  });
+  it("Backspace on an empty item acts at once", () => {
+    const e = make(ol(item("one"), item(undefined)));
+    e.commands.setTextSelection(e.state.doc.content.size - 3);
+    const before = items(e);
+    key(e, "Backspace");
+    expect(armed(e)).toEqual([]);
+    expect(items(e)).not.toBe(before);
+  });
+  it("Backspace at the start of a continuation paragraph is unchanged: no highlight", () => {
+    const e = make(ol(item("one", "under")));
+    at(e, "under", 0);
+    key(e, "Backspace");
+    expect(armed(e)).toEqual([]);
+  });
+  it("Backspace mid-text is unchanged: no highlight", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "two", 2);
+    key(e, "Backspace");
+    expect(armed(e)).toEqual([]);
   });
 });
