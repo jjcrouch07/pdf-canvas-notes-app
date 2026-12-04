@@ -74,4 +74,53 @@ describe("toolbarState", () => {
       e.destroy();
     });
   });
+
+  describe("sizeMixed and colorMixed (same rule as fontMixed)", () => {
+    const tx = (text: string, attrs: Record<string, string>): JSONContent => ({ type: "text", text, marks: [{ type: "textStyle", attrs }] });
+    const para = (...content: JSONContent[]) => new Editor({ extensions: noteExtensions(), content: { type: "doc", content: [{ type: "paragraph", content }] } });
+    it("sizeMixed is true for two sizes or sized plus plain, false for one size or a caret", () => {
+      const two = para(tx("aa ", { fontSize: "18px" }), tx("bb", { fontSize: "24px" }));
+      two.commands.selectAll();
+      expect(toolbarState(two).sizeMixed).toBe(true);
+      const withPlain = para(tx("aa ", { fontSize: "18px" }), { type: "text", text: "bb" });
+      withPlain.commands.selectAll();
+      expect(toolbarState(withPlain).sizeMixed).toBe(true);
+      const one = para(tx("aa bb", { fontSize: "18px" }));
+      one.commands.selectAll();
+      expect(toolbarState(one).sizeMixed).toBe(false);
+      two.commands.setTextSelection(2);
+      expect(toolbarState(two).sizeMixed).toBe(false);
+      [two, withPlain, one].forEach((e) => e.destroy());
+    });
+    it("colorMixed is true for two colours or coloured plus plain, false for one colour or a caret", () => {
+      const two = para(tx("aa ", { color: "#c00000" }), tx("bb", { color: "#0000c0" }));
+      two.commands.selectAll();
+      expect(toolbarState(two).colorMixed).toBe(true);
+      const withPlain = para(tx("aa ", { color: "#c00000" }), { type: "text", text: "bb" });
+      withPlain.commands.selectAll();
+      expect(toolbarState(withPlain).colorMixed).toBe(true);
+      const one = para(tx("aa bb", { color: "#c00000" }));
+      one.commands.selectAll();
+      expect(toolbarState(one).colorMixed).toBe(false);
+      two.commands.setTextSelection(2);
+      expect(toolbarState(two).colorMixed).toBe(false);
+      [two, withPlain, one].forEach((e) => e.destroy());
+    });
+    it("a font mix does not make size or colour mixed", () => {
+      const e = para(tx("aa ", { fontFamily: "Georgia" }), tx("bb", { fontFamily: "Arial" }));
+      e.commands.selectAll();
+      expect(toolbarState(e)).toMatchObject({ fontMixed: true, sizeMixed: false, colorMixed: false });
+      e.destroy();
+    });
+    it("choosing a size for a mixed selection applies it to all of it", () => {
+      const e = para(tx("aa ", { fontSize: "18px" }), tx("bb", { fontSize: "24px" }));
+      e.commands.selectAll();
+      e.chain().setFontSize("18px").run();
+      expect(toolbarState(e)).toMatchObject({ sizeMixed: false, fontSize: 18 });
+      e.destroy();
+    });
+    it("no editor is not mixed", () => {
+      expect(toolbarState(null)).toMatchObject({ sizeMixed: false, colorMixed: false });
+    });
+  });
 });

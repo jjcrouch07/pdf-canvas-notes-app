@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Releases are tag
 ## [Unreleased]
 
 - Fixed: a new list item's marker keeps the font before any text is typed.
-- Fixed: the font picker shows "Mixed" when the selection has several fonts, so choosing a font changes all of it.
+- Fixed: the font and size pickers show "Mixed" when the selection has several, so choosing one changes all of it; the text colour menu marks no swatch for a mixed selection.
 - Repository polish for public release: license, notices, contributing and security policy, CI, issue templates.
 - Download section in the README and `npm run release` to publish a zipped, checksummed app as a GitHub Release.
 
