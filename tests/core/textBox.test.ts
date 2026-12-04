@@ -8,7 +8,7 @@ const plain = (id: string): Highlight => ({ id, bookId: "b1", page: 2, text: "",
 const withHl = (...h: Highlight[]): NotebookData => ({ ...emptyNotebook(), highlights: h });
 
 describe("newTextBox", () => {
-  it("is a highlight with the rect, empty text, the colour and the box mark", () => {
+  it("is a highlight with the rect, empty text, the color and the box mark", () => {
     const b = newTextBox({ bookId: "b1", page: 4, rect: { x: 0.2, y: 0.3, w: 0.25, h: 0.08 }, color: "pink", now: 7 });
     expect(b).toMatchObject({ bookId: "b1", page: 4, text: "", rects: [{ x: 0.2, y: 0.3, w: 0.25, h: 0.08 }], created: 7, color: "pink", box: true });
     expect(b.id).toMatch(/^h/);

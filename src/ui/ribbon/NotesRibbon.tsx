@@ -102,9 +102,9 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
               {btn("Underline", ic(Underline), run((c) => c.toggleUnderline().run()), state?.underline)}
               {btn("Strikethrough", ic(Strikethrough), run((c) => c.toggleStrike().run()), state?.strike)}
               <span className="sep" />
-              <ColorMenu label="Highlight colour" colors={MARK_COLORS} current={null} icon={ic(Highlighter)} disabled={off}
+              <ColorMenu label="Highlight color" colors={MARK_COLORS} current={state?.highlightMixed ? null : state?.highlight ?? null} icon={ic(Highlighter)} disabled={off}
                 onPick={(c) => { if (editor) (c ? editor.chain().focus().setHighlight({ color: c }) : editor.chain().focus().unsetHighlight()).run(); }} />
-              <ColorMenu label="Text colour" colors={TEXT_COLORS} current={state?.colorMixed ? null : state?.color ?? null} icon={ic(Baseline)} disabled={off}
+              <ColorMenu label="Text color" colors={TEXT_COLORS} current={state?.colorMixed ? null : state?.color ?? null} icon={ic(Baseline)} disabled={off}
                 onPick={(c) => { if (editor) (c ? editor.chain().focus().setColor(c) : editor.chain().focus().unsetColor()).run(); }} />
             </div>
           </div><div className="gl">Font</div></div>

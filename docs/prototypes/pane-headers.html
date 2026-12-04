@@ -302,8 +302,8 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
           <button class="btn ghost icon" data-cmd="underline" aria-label="Underline" aria-pressed="false"><svg class="i"><use href="#underline"/></svg></button>
           <button class="btn ghost icon" data-cmd="strikeThrough" aria-label="Strikethrough" aria-pressed="false"><svg class="i"><use href="#strike"/></svg></button>
           <span class="sep" style="height:18px"></span>
-          <button class="btn ghost icon swbtn" data-hilite aria-label="Highlight colour"><svg class="i"><use href="#hlt"/></svg><span class="bar" style="background:var(--hl)"></span></button>
-          <button class="btn ghost icon swbtn" data-fore aria-label="Text colour"><svg class="i"><use href="#color"/></svg><span class="bar" style="background:var(--danger)"></span></button>
+          <button class="btn ghost icon swbtn" data-hilite aria-label="Highlight color"><svg class="i"><use href="#hlt"/></svg><span class="bar" style="background:var(--hl)"></span></button>
+          <button class="btn ghost icon swbtn" data-fore aria-label="Text color"><svg class="i"><use href="#color"/></svg><span class="bar" style="background:var(--danger)"></span></button>
         </div>
       </div><div class="gl">Font</div></div>
       <div class="grp"><div class="rows">
@@ -365,7 +365,7 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 
 <div class="legend">
   <div><b>Notes.</b> Tab row and status bar are unchanged. Home, Insert and View tabs sit under it. Home ends at Paragraph. Then comes an optional ruler with indent and tab-stop markers.</div>
-  <div><b>PDF.</b> The strip and status bar are unchanged. Below the strip: a navigation row (thumbnails, page box, printed page, Travel) and a tools row (Select, Highlight, colours, Clip to note). Rows are 44 px with 30 px controls on one centre line, so left and right edges line up. Zoom stays in the status bar like the app has it.</div>
+  <div><b>PDF.</b> The strip and status bar are unchanged. Below the strip: a navigation row (thumbnails, page box, printed page, Travel) and a tools row (Select, Highlight, colors, Clip to note). Rows are 44 px with 30 px controls on one centre line, so left and right edges line up. Zoom stays in the status bar like the app has it.</div>
   <div><b>Try it.</b> Switch One row / Two rows, turn Thumbnails on, select PDF text to clip it, type in the note, use a style or Bold.</div>
 </div>
 
@@ -446,7 +446,7 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
   function toolsHtml() {
     var sw = [["var(--hl)", "Yellow"], ["var(--hl-teal)", "Teal"], ["var(--hl-pink)", "Pink"]].map(function (c) { return '<button class="sw" data-color="' + c[0] + '" aria-label="' + c[1] + ' highlight" aria-pressed="' + (color === c[0]) + '" style="background:' + c[0] + '"></button>'; }).join("");
     return '<span class="tool-seg" role="group" aria-label="Tool"><button class="btn ghost icon" data-tool="select" aria-pressed="' + (tool === "select") + '" aria-label="Select text" title="Select text"><svg class="i"><use href="#cursor"/></svg></button><button class="btn ghost icon" data-tool="hl" aria-pressed="' + (tool === "hl") + '" aria-label="Highlight" title="Highlight"><svg class="i"><use href="#hlt"/></svg></button></span>' +
-      '<span class="sep"></span><span class="swatches" role="group" aria-label="Highlight colour">' + sw + "</span>";
+      '<span class="sep"></span><span class="swatches" role="group" aria-label="Highlight color">' + sw + "</span>";
   }
   function actionsHtml() {
     return '<button class="btn" id="tTravel" aria-pressed="false" title="With Travel on, clicking a PDF page opens the notes tagged for that chapter">Travel</button><button class="btn pri" id="tClip" title="Select text in the PDF first" disabled>Clip to note</button>';

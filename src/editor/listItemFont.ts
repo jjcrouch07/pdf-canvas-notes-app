@@ -30,7 +30,7 @@ function firstTextStyle(item: PmNode, pending: readonly Mark[] | null): string {
 
 /**
  * The marker (number or bullet) belongs to the list item, not to its text, so it ignores the font set on the text.
- * The item carries the first text's font, size and colour as CSS variables that `li::marker` reads (see styles.css), so the marker matches without restyling the item's other text.
+ * The item carries the first text's font, size and color as CSS variables that `li::marker` reads (see styles.css), so the marker matches without restyling the item's other text.
  */
 export const ListItemFont = Extension.create({
   name: "listItemFont",
