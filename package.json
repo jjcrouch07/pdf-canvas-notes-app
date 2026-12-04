@@ -1,5 +1,16 @@
 {
   "name": "pdf-canvas-notes-app",
+  "description": "Mac desktop app for typed notes beside a PDF textbook (Tauri 2, React, TypeScript, PDF.js, TipTap)",
+  "author": "jjcrouch07",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjcrouch07/pdf-canvas-notes-app.git"
+  },
+  "homepage": "https://github.com/jjcrouch07/pdf-canvas-notes-app#readme",
+  "bugs": {
+    "url": "https://github.com/jjcrouch07/pdf-canvas-notes-app/issues"
+  },
   "private": true,
   "version": "0.1.0",
   "type": "module",
