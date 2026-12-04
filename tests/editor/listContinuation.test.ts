@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { noteExtensions } from "../../src/editor/extensions";
 
 /** A loose view of the editor's JSON, so tests can walk it without the library's union types. */
-type J = { type?: string; attrs?: Record<string, unknown>; content?: J[]; text?: string };
+type J = { type?: string; attrs?: Record<string, unknown>; content?: J[]; text?: string; marks?: { type: string }[] };
 
 let editor: Editor | null = null;
 afterEach(() => { editor?.destroy(); editor = null; });
@@ -142,7 +142,7 @@ describe("shift-enter on paragraphs written below a list", () => {
   });
   it("joins a list that follows, so numbering continues in one list", () => {
     const e = make(ol(item("one")), p("aaa"), ol(item("three")));
-    at(e, "aaa", 1);
+    at(e, "aaa", 0, "aaa", 3);
     key(e, "Shift-Enter");
     const top = json(e);
     expect(top[0].content).toHaveLength(2);
@@ -152,14 +152,14 @@ describe("shift-enter on paragraphs written below a list", () => {
   });
   it("drops the indent of moved paragraphs", () => {
     const e = make(ol(item("one")), indented("aaa"));
-    at(e, "aaa", 1);
+    at(e, "aaa", 0, "aaa", 3);
     key(e, "Shift-Enter");
     expect(json(e)[0].content![0].content![1].attrs).toMatchObject({ indent: 0 });
   });
   it("moves a paragraph into the deepest last item of a nested list", () => {
     const nested: J = { type: "listItem", content: [p("parent"), ol(item("child"))] };
     const e = make(ol(nested), p("aaa"));
-    at(e, "aaa", 1);
+    at(e, "aaa", 0, "aaa", 3);
     key(e, "Shift-Enter");
     const inner = json(e)[0].content![0].content![1];
     expect(texts(inner.content![0])).toEqual(["child", "aaa"]);
@@ -182,10 +182,54 @@ describe("shift-enter on paragraphs written below a list", () => {
   });
   it("one undo restores the original document", () => {
     const e = make(ol(item("one")), p("aaa"), ol(item("three")));
-    at(e, "aaa", 1);
+    at(e, "aaa", 0, "aaa", 3);
     const before = JSON.stringify(e.getJSON());
     key(e, "Shift-Enter");
     e.commands.undo();
     expect(JSON.stringify(e.getJSON())).toBe(before);
+  });
+  it("a caret (no selection) in the paragraph right below a list gives a hard break and leaves the list alone", () => {
+    const e = make(ol(item("one")), p("aaa"));
+    at(e, "aaa", 3);
+    key(e, "Shift-Enter");
+    const top = json(e);
+    expect(top[0].content![0].content).toHaveLength(1);
+    expect(JSON.stringify(top[1])).toContain("hardBreak");
+  });
+  it("a selection across several paragraphs that are not below a list changes nothing", () => {
+    const e = make(p("start"), p("aaa"), p("bbb"), ol(item("one")));
+    at(e, "aaa", 1, "bbb", 2);
+    const before = JSON.stringify(e.getJSON());
+    key(e, "Shift-Enter");
+    expect(JSON.stringify(e.getJSON())).toBe(before);
+  });
+});
+
+describe("formatting and outdent round trip", () => {
+  it("shift-enter keeps the bold mark for the next typed text", () => {
+    const e = make(ol({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "one", marks: [{ type: "bold" }] }] }] }));
+    at(e, "one", 3);
+    key(e, "Shift-Enter");
+    const marks = e.state.storedMarks ?? e.state.selection.$from.marks();
+    expect(marks.some((m) => m.type.name === "bold")).toBe(true);
+  });
+  const list3 = () => make(ol(item("one"), item("two", "cont"), item("three")));
+  it("shift-tab then tab puts an item and all its continuation paragraphs back (caret in the item text)", () => {
+    const e = list3();
+    const before = JSON.stringify(json(e)[0]); // the trailing-node paragraph appears after the first change, so compare the list
+    at(e, "two", 1);
+    key(e, "Shift-Tab");
+    key(e, "Tab");
+    expect(JSON.stringify(json(e)[0])).toBe(before);
+    expect(json(e)[0].content).toHaveLength(3);
+  });
+  it("shift-tab then tab restores the item when the caret was in a continuation paragraph", () => {
+    const e = list3();
+    const before = JSON.stringify(json(e)[0]);
+    at(e, "cont", 2);
+    key(e, "Shift-Tab");
+    key(e, "Tab");
+    expect(JSON.stringify(json(e)[0])).toBe(before);
+    expect(json(e)[0].content).toHaveLength(3);
   });
 });

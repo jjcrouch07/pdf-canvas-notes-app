@@ -19,8 +19,8 @@ const isList = (n: PmNode | null | undefined): n is PmNode => !!n && (n.type.nam
  * continuation paragraphs; a list that follows them joins the first. Returns null when the selection doesn't qualify.
  */
 function moveBelowList(state: EditorState) {
-  const { $from, $to } = state.selection;
-  if ($from.depth !== 1 || $to.depth !== 1) return null;
+  const { $from, $to, empty } = state.selection;
+  if (empty || $from.depth !== 1 || $to.depth !== 1) return null; // a bare caret keeps the stock hard break
   const first = $from.index(0);
   const last = $to.index(0);
   const { doc } = state;
@@ -76,17 +76,16 @@ export const ListContinuation = Extension.create({
             editor.view.dispatch(moved.scrollIntoView());
             return true;
           }
-          // A selection across list items and other blocks would be replaced by a hard break: leave it be.
-          let touchesList = false;
-          const { from, to, empty } = state.selection;
-          if (!empty) state.doc.nodesBetween(from, to, (n) => { if (isList(n)) touchesList = true; });
-          return touchesList;
+          // A selection across several blocks would be replaced by a hard break, losing the text: leave it be.
+          const { $from, $to, empty } = state.selection;
+          return !empty && $from.parent !== $to.parent;
         }
         const from = state.selection.from;
+        const marks = state.storedMarks ?? state.selection.$from.marks(); // so the next typed text keeps its formatting
         // Index 0: split the paragraph, staying in the item. Later: split the item too, so the next item starts here.
         const depth = at.index === 0 ? 1 : 2;
         const tr = state.tr.split(from, depth);
-        tr.setSelection(TextSelection.create(tr.doc, from + depth * 2));
+        tr.setSelection(TextSelection.create(tr.doc, from + depth * 2)).ensureMarks(marks);
         editor.view.dispatch(tr.scrollIntoView());
         return true;
       },
