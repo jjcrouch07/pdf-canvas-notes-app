@@ -32,6 +32,10 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Productivity",
+    "copyright": "Copyright (c) 2026 jjcrouch07. MIT License.",
+    "shortDescription": "Typed notes beside a PDF textbook",
+    "longDescription": "A Mac app for taking typed notes beside a PDF textbook, with highlights, chapter tags, tab stops and plain-folder storage. Works offline."
   }
 }
