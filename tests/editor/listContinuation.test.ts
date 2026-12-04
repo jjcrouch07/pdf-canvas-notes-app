@@ -1,4 +1,5 @@
 import { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 import { noteExtensions } from "../../src/editor/extensions";
@@ -305,5 +306,52 @@ describe("Tab on selected lines under a list item", () => {
     at(e, "line a", 2);
     key(e, "Shift-Tab");
     expect(json(e)[0].type).toBe("paragraph"); // the item became plain paragraphs, so the list is gone
+  });
+});
+
+describe("removing the indent of a line under a list item", () => {
+  const paras = (e: Editor) => json(e)[0].content![0].content ?? [];
+  const indentOf = (e: Editor, i: number) => (paras(e)[i].attrs as { indent?: number } | undefined)?.indent ?? 0;
+  /** Two lines under the item, the second indented by `n` levels (set through the real selection Tab). */
+  const indented = (n: number) => {
+    const e = make(ol(item("one", "line a", "line b")));
+    at(e, "line b", 0, "line b", 6);
+    for (let i = 0; i < n; i++) key(e, "Tab");
+    return e;
+  };
+  it("Backspace at the start of an indented line removes one indent level and does not merge it upward", () => {
+    const e = indented(2);
+    at(e, "line b", 0);
+    key(e, "Backspace");
+    expect(indentOf(e, 2)).toBe(1);
+    expect(paras(e)).toHaveLength(3);
+  });
+  it("Backspace at the start of an unindented line still merges it into the line above", () => {
+    const e = indented(0);
+    at(e, "line b", 0);
+    key(e, "Backspace");
+    expect(paras(e)).toHaveLength(2);
+  });
+  it("Backspace in the middle of an indented line keeps its indent", () => {
+    const e = indented(1);
+    at(e, "line b", 3);
+    key(e, "Backspace");
+    expect(indentOf(e, 2)).toBe(1);
+  });
+  it("Shift-Tab with a caret on an indented line removes one indent level and keeps the item in the list", () => {
+    const e = indented(2);
+    at(e, "line b", 3);
+    key(e, "Shift-Tab");
+    expect(indentOf(e, 2)).toBe(1);
+    expect(json(e)[0].type).toBe("orderedList");
+  });
+  it("one undo puts the indent level back", () => {
+    const e = indented(1);
+    e.view.dispatch(closeHistory(e.state.tr)); // the setup Tab and the Backspace would otherwise share one undo step
+    at(e, "line b", 0);
+    key(e, "Backspace");
+    expect(indentOf(e, 2)).toBe(0);
+    e.commands.undo();
+    expect(indentOf(e, 2)).toBe(1);
   });
 });
