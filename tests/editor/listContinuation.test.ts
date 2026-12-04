@@ -233,3 +233,29 @@ describe("formatting and outdent round trip", () => {
     expect(json(e)[0].content).toHaveLength(3);
   });
 });
+
+describe("Tab under a list item", () => {
+  const hasTab = (e: Editor) => JSON.stringify(e.getJSON()).includes('"type":"tab"');
+  it("in a continuation paragraph of the first item inserts a tab character", () => {
+    const e = make(ol(item("one", "under")));
+    at(e, "under", 0);
+    key(e, "Tab");
+    expect(hasTab(e)).toBe(true);
+    expect(json(e)[0].content).toHaveLength(1);
+  });
+  it("in a continuation paragraph of a later item inserts a tab character and does not nest the item", () => {
+    const e = make(ol(item("one"), item("two", "under")));
+    at(e, "under", 0);
+    key(e, "Tab");
+    expect(hasTab(e)).toBe(true);
+    expect(json(e)[0].content).toHaveLength(2); // still two items in the one list
+    expect(JSON.stringify(json(e)[0].content![0])).not.toContain("two");
+  });
+  it("in an item's own text still nests the item (unchanged)", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "two", 0);
+    key(e, "Tab");
+    expect(hasTab(e)).toBe(false);
+    expect(json(e)[0].content).toHaveLength(1); // item two moved under item one
+  });
+});

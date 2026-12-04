@@ -89,6 +89,13 @@ export const ListContinuation = Extension.create({
         editor.view.dispatch(tr.scrollIntoView());
         return true;
       },
+      // A line under an item is plain text (often code): Tab types a tab character, as in any paragraph, instead of
+      // nesting the whole item (or doing nothing when the item has nothing above it to nest under).
+      Tab: ({ editor }) => {
+        const at = inItem(editor.state);
+        if (!at || at.index === 0) return false;
+        return editor.commands.insertTab();
+      },
       Enter: ({ editor }) => {
         const { state } = editor;
         const at = inItem(state);
