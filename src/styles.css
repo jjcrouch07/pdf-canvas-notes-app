@@ -162,6 +162,9 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .notes-editor p { margin: 0 0 6px; }
 .notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
 .notes-editor li::marker { font-family: var(--marker-font-family, inherit); font-size: var(--marker-font-size, inherit); color: var(--marker-color, inherit); }
+.notes-editor li { position: relative; }
+/* The item the caret is in (with the lines under it) gets a bar in the left margin. */
+.notes-editor li.li-active::before { content: ""; position: absolute; left: -30px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
 
 /* "1)" style lists: same numbering, ")" after the number. The list node picks the style inline. */
 @counter-style decimal-paren { system: extends decimal; suffix: ") "; }

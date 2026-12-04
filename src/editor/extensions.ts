@@ -9,6 +9,7 @@ import { ChapterTag, type ChapterTagOptions } from "./chapterTag";
 import { Autocorrect } from "./autocorrect";
 import { Indent } from "./indent";
 import { ListContinuation } from "./listContinuation";
+import { ListCues } from "./listCues";
 import { ListExit } from "./listExit";
 import { ListItemFont } from "./listItemFont";
 import { Tab } from "./tabNode";
@@ -27,7 +28,7 @@ export function noteExtensions(
     TextStyle, Color, FontFamily, FontSize,
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
-    Indent, TabStops, Tab, ListContinuation, ListExit, ListItemFont, Autocorrect,
+    Indent, TabStops, Tab, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
     StyledOrderedList,
     HighlightQuote.configure(quote ?? {}),
