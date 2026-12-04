@@ -259,3 +259,51 @@ describe("Tab under a list item", () => {
     expect(json(e)[0].content).toHaveLength(1); // item two moved under item one
   });
 });
+
+describe("Tab on selected lines under a list item", () => {
+  const indents = (e: Editor) => (json(e)[0].content![0].content ?? []).map((para) => (para.attrs as { indent?: number } | undefined)?.indent ?? 0);
+  const hasTab = (e: Editor) => JSON.stringify(e.getJSON()).includes('"type":"tab"');
+  const three = () => make(ol(item("one", "line a", "line b")));
+  it("Tab indents every selected line and keeps the text", () => {
+    const e = three();
+    at(e, "line a", 2, "line b", 3);
+    key(e, "Tab");
+    expect(indents(e)).toEqual([0, 1, 1]);
+    expect(hasTab(e)).toBe(false);
+    expect(JSON.stringify(e.getJSON())).toContain("line a");
+    expect(JSON.stringify(e.getJSON())).toContain("line b");
+  });
+  it("Shift-Tab outdents every selected line", () => {
+    const e = three();
+    at(e, "line a", 2, "line b", 3);
+    key(e, "Tab");
+    key(e, "Tab");
+    key(e, "Shift-Tab");
+    expect(indents(e)).toEqual([0, 1, 1]);
+  });
+  it("a selection inside one line indents that line instead of replacing the selected text", () => {
+    const e = three();
+    at(e, "line a", 1, "line a", 4);
+    key(e, "Tab");
+    expect(indents(e)).toEqual([0, 1, 0]);
+    expect(JSON.stringify(e.getJSON())).toContain("line a");
+  });
+  it("stops at the maximum indent", () => {
+    const e = three();
+    at(e, "line a", 0, "line b", 2);
+    for (let i = 0; i < 12; i++) key(e, "Tab");
+    expect(indents(e)).toEqual([0, 8, 8]);
+  });
+  it("a selection that includes the item's own text is left to the list (no line is indented)", () => {
+    const e = three();
+    at(e, "one", 1, "line b", 2);
+    key(e, "Tab");
+    expect(indents(e)).toEqual([0, 0, 0]);
+  });
+  it("a caret with Shift-Tab still lifts the item out of the list (unchanged)", () => {
+    const e = three();
+    at(e, "line a", 2);
+    key(e, "Shift-Tab");
+    expect(json(e)[0].type).toBe("paragraph"); // the item became plain paragraphs, so the list is gone
+  });
+});
