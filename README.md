@@ -62,7 +62,7 @@ small branches, and review and test the results.
 
 ## Status
 
-Personal project, in active development (v0.1.0). macOS only.
+Personal project, in active development (v0.2.0). macOS only.
 
 **Not for sale.** I have no plan to sell or commercialize this app and offer no paid version, support contract or
 warranty. It is maintained to a professional standard (tests, CI, changelog, documented licenses) because I want it
