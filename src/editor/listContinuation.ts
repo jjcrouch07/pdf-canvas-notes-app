@@ -43,6 +43,17 @@ function shiftContinuations(state: EditorState, delta: 1 | -1) {
   return tr;
 }
 
+/** With a bare caret in an indented continuation paragraph, one indent level removed from it; otherwise null. */
+function outdentCaretLine(state: EditorState, onlyAtStart: boolean) {
+  const { $from, empty } = state.selection;
+  const at = inItem(state);
+  if (!empty || !at || at.index === 0) return null;
+  if (onlyAtStart && $from.parentOffset !== 0) return null;
+  const indent = ($from.parent.attrs.indent as number | undefined) ?? 0;
+  if (indent <= 0) return null;
+  return state.tr.setNodeMarkup($from.before(), undefined, { ...$from.parent.attrs, indent: indent - 1 });
+}
+
 /**
  * Selected top-level paragraphs sitting directly below a list move into that list's deepest last item, as
  * continuation paragraphs; a list that follows them joins the first. Returns null when the selection doesn't qualify.
@@ -131,10 +142,23 @@ export const ListContinuation = Extension.create({
         if (!at || at.index === 0) return false;
         return editor.commands.insertTab();
       },
+      // Shift+Tab: outdent the selected lines, or the line the caret is on; only an unindented line leaves the list.
       "Shift-Tab": ({ editor }) => {
+        const line = outdentCaretLine(editor.state, false);
+        if (line) {
+          editor.view.dispatch(line);
+          return true;
+        }
         const shifted = shiftContinuations(editor.state, -1);
         if (!shifted) return false;
         if (shifted.docChanged) editor.view.dispatch(shifted);
+        return true;
+      },
+      // Backspace at the start of an indented line takes one indent level off instead of joining it to the line above.
+      Backspace: ({ editor }) => {
+        const line = outdentCaretLine(editor.state, true);
+        if (!line) return false;
+        editor.view.dispatch(line);
         return true;
       },
       Enter: ({ editor }) => {
