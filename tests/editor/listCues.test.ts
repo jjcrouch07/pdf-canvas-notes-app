@@ -127,4 +127,11 @@ describe("marker highlight before Backspace removes an item", () => {
     key(e, "Backspace");
     expect(armed(e)).toEqual([]);
   });
+  it("losing focus clears the highlight", () => {
+    const e = make(ol(item("one"), item("two")));
+    at(e, "two", 0);
+    key(e, "Backspace");
+    e.view.dispatch(e.state.tr.setMeta("blur", { event: {} }));
+    expect(armed(e)).toEqual([]);
+  });
 });

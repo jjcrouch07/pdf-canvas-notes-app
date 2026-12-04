@@ -34,6 +34,7 @@ export const ListCues = Extension.create({
           apply(tr, value): CueState {
             const meta = tr.getMeta(key) as CueState | undefined;
             if (meta) return meta;
+            if (tr.getMeta("blur")) return { armed: null }; // the highlight must not outlive the editor's focus
             return tr.docChanged || tr.selectionSet ? { armed: null } : value;
           },
         },

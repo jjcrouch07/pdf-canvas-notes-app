@@ -50,3 +50,11 @@ export function rangeWidth(range: Range, scale: number): number {
   if (typeof range.getClientRects !== "function" || !scale) return 0;
   return lineExtent(Array.from(range.getClientRects())) / scale;
 }
+
+/**
+ * A tab's distance from the editor's left edge, in unzoomed px. Measured from client rects rather than offsetLeft, which is
+ * relative to the nearest positioned ancestor (a list item would shift it). Rects are zoomed, tab stops are not.
+ */
+export function offsetFromRoot(el: { left: number }, root: { left: number }, scale: number): number {
+  return (el.left - root.left) / scale;
+}
