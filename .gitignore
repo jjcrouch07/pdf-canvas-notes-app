@@ -7,3 +7,6 @@ build/
 src-tauri/target/
 .claude/worktrees/
 .superpowers/
+.claude/
+HANDOFF*.md
+docs/superpowers/

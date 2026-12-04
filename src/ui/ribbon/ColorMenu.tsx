@@ -8,14 +8,14 @@ export function popPosition(anchor: { left: number; bottom: number }, popWidth: 
 interface Props {
   label: string;
   colors: readonly string[];
-  /** The colour at the caret, or null for the default. */
+  /** The color at the caret, or null for the default. */
   current: string | null;
-  onPick: (colour: string | null) => void;
+  onPick: (color: string | null) => void;
   icon: ReactNode;
   disabled?: boolean;
 }
 
-/** A ribbon button that opens a small swatch menu. The bar under the icon shows the last colour used. */
+/** A ribbon button that opens a small swatch menu. The bar under the icon shows the last color used. */
 export function ColorMenu({ label, colors, current, onPick, icon, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState(colors[0]);

@@ -8,8 +8,8 @@ describe("ribbon layout", () => {
     expect(ribbonTsx).not.toMatch(/className="row"/);
     expect(ribbonCss).not.toMatch(/\.grp \.row\b/);
   });
-  it("opens the colour menu just under its button", () => expect(popPosition({ left: 100, bottom: 60 }, 200, 1000)).toEqual({ top: 64, left: 100 }));
-  it("keeps the colour menu inside the window near the right edge and the left edge", () => {
+  it("opens the color menu just under its button", () => expect(popPosition({ left: 100, bottom: 60 }, 200, 1000)).toEqual({ top: 64, left: 100 }));
+  it("keeps the color menu inside the window near the right edge and the left edge", () => {
     expect(popPosition({ left: 950, bottom: 60 }, 200, 1000).left).toBe(792);
     expect(popPosition({ left: -20, bottom: 60 }, 200, 1000).left).toBe(8);
   });

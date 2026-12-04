@@ -21,7 +21,19 @@ Built with Tauri 2, React 19, TypeScript, PDF.js and TipTap. It started as an Ob
 
 Planned, not built yet: flashcards tied to the book.
 
-## Run it
+## Download
+
+Grab the latest `PDF-Notes-<version>-macos-apple-silicon.zip` from the
+[Releases page](https://github.com/jjcrouch07/pdf-canvas-notes-app/releases/latest).
+
+1. Unzip it and drag **PDF Notes** to your Applications folder.
+2. The first time, right-click the app and choose **Open**, then **Open** again. The app is not code-signed, so macOS
+   asks once. (If macOS says it is "damaged", run `xattr -cr "/Applications/PDF Notes.app"` in Terminal and try again.)
+3. Optional: verify the file with `shasum -a 256 -c PDF-Notes-<version>-macos-apple-silicon.zip.sha256`.
+
+Builds are for Apple Silicon Macs. On an Intel Mac, build from source (below). No accounts, no network access.
+
+## Build from source
 
 Requires macOS, Node 18+ and [Rust](https://www.rust-lang.org/tools/install) (for Tauri).
 
@@ -39,15 +51,27 @@ npm run tauri build -- --bundles app   # a local .app
 - `src/editor/`: TipTap extensions (tab stops, list styles, autocorrect, chapter tags).
 - `src/ui/`, `src/workspace/`: React panes, docks and the layout model.
 - `src/fs/`: file access through Tauri's fs and dialog plugins; the app has no custom Rust.
-- `docs/superpowers/`: design specs and implementation plans for each feature.
+- `docs/ui-design.md` and `docs/prototypes/`: the UI design record and interactive mockups.
 
 The test suite has 800+ tests (`npm test`).
 
 ## How it was built
 
-Written with an AI coding agent (Claude Code). I wrote the specs and design decisions in `docs/`, directed the work in
-small branches, and reviewed and tested the results. The specs and plans are kept in the repo.
+Written with an AI coding agent (Claude Code). I write the specs and make the design decisions, direct the work in
+small branches, and review and test the results.
 
 ## Status
 
-Personal project, in active development (v0.1.0). macOS only.
+Personal project, in active development (v0.2.0). macOS only.
+
+**Not for sale.** I have no plan to sell or commercialize this app and offer no paid version, support contract or
+warranty. It is maintained to a professional standard (tests, CI, changelog, documented licenses) because I want it
+to be solid, not because it is a product. Under the MIT license you are free to use and modify it.
+
+## Contributing, security, license
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, rules and branch workflow
+- [SECURITY.md](SECURITY.md): reporting vulnerabilities, and keeping personal data out of reports
+- [CHANGELOG.md](CHANGELOG.md): release notes
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): licenses of bundled components
+- [LICENSE](LICENSE): MIT

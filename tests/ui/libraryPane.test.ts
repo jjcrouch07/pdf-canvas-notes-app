@@ -38,7 +38,7 @@ describe("LibraryPane", () => {
     expect(tabs).toEqual(["All3", "This page1", "Unused2"]);
   });
 
-  it("a colour dot filters and a second click clears", () => {
+  it("a color dot filters and a second click clears", () => {
     mount();
     const dot = q('button[aria-label="Teal only"]');
     click(dot);
@@ -92,14 +92,14 @@ describe("LibraryPane", () => {
     expect(f.onGoToPage).toHaveBeenCalledWith(data[2]);
   });
 
-  it("the menu offers Copy quote, Change colour and Delete highlight…", () => {
+  it("the menu offers Copy quote, Change color and Delete highlight…", () => {
     const f = mount();
     click(q('[data-hid="a"] button[aria-label="More actions"]'));
-    expect(menuItems().map((m) => m.textContent)).toEqual(["Copy quote", "Change colour", "Delete highlight…"]);
+    expect(menuItems().map((m) => m.textContent)).toEqual(["Copy quote", "Change color", "Delete highlight…"]);
     click(menuItem("Copy quote"));
     expect(f.onCopyQuote).toHaveBeenCalledWith(data[0]);
     click(q('[data-hid="a"] button[aria-label="More actions"]'));
-    click(menuItem("Change colour"));
+    click(menuItem("Change color"));
     expect(f.onChangeColor).toHaveBeenCalledWith(data[0]);
     click(q('[data-hid="a"] button[aria-label="More actions"]'));
     click(menuItem("Delete highlight…"));

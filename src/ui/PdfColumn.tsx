@@ -109,7 +109,7 @@ export function PdfColumn(p: Props) {
           <button className="btn ghost icon" aria-pressed={p.tool === "textbox"} aria-label="Text box" title="Text box: click or drag on the page, then type" onClick={() => p.onTool("textbox")}><Type size={15} strokeWidth={2.2} /></button>
         </span>
         <span className="sep" />
-        <span className="swatches" role="group" aria-label="Highlight colour">
+        <span className="swatches" role="group" aria-label="Highlight color">
           {HL_COLORS.map((c) => (
             <button key={c} className="sw" aria-label={`${c[0].toUpperCase()}${c.slice(1)} highlight`} aria-pressed={p.color === c} style={{ background: colorVar(c) }} onClick={() => p.onColor(c)} />
           ))}

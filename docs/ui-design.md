@@ -1,11 +1,11 @@
 # UI Design
 
-Date: 2026-11-11. Status: mockup approved by the owner in chat. The draft spec
-(`docs/superpowers/specs/2026-11-11-pdf-notes-app-design.md`) was amended to match on
+Date: 2026-11-11. Status: mockup approved by the author in chat. The draft spec
+the original design spec was amended to match on
 2026-11-11, except the items under "Still open".
 
 Mockups live on a private Claude canvas: https://claude.ai/artifact/Y4LFEbAJ3pqRLbcuAz9P5F
-(owner access only). Treat this file as the durable record; the canvas can disappear.
+(author access only). Treat this file as the durable record; the canvas can disappear.
 
 ## Screen model
 
@@ -13,8 +13,8 @@ Designed for a 1440 px wide window (Mac). Three regions, left to right: the note
 **workspace**, and the highlight library. Since 2026-11-13 the workspace replaces the fixed PDF
 and notes columns (see "Workspace" below). The tree and highlight library can be pinned or
 collapsed to a strip and every boundary is draggable
-(`docs/superpowers/specs/2026-11-12-fluid-panes-design.md`). The free-panes spec,
-`docs/superpowers/specs/2026-11-13-free-panes-design.md`, overrides this section where they differ.
+the original design spec. The free-panes spec,
+the original design spec, overrides this section where they differ.
 
 | Region | Width | Job |
 |---|---|---|
@@ -60,7 +60,7 @@ and note counts, a search box, and New notebook. Switching swaps the tree, both 
 tabs and the highlight library together. Each notebook remembers what was open.
 
 **Updated 2026-11-20:** the tree and the switcher were reworked; see
-`docs/superpowers/specs/2026-11-20-side-docks-redesign-design.md`. Main changes: names wrap
+the original design spec. Main changes: names wrap
 instead of being cut off (usable at 200 px wide), notes can have one level of sub-notes,
 rename / move / duplicate / delete from an Edit toggle, `+` and `⋯` menus, double-click or F2,
 and removing a textbook sticks across restarts. `notes.json` is now version 3 (sections became
@@ -77,7 +77,7 @@ there is no Read/Pages/Outline row.
   top of the rail, remembered per textbook tab), not a drawer. Filter box; chapter and
   section titles with page numbers; the current chapter highlighted. Clicking an entry jumps to
   that page and keeps the rail open. A dot beside a chapter means it is tagged in your notes.
-- Toolbar: previous/next page, highlight colour swatches, **Clip to note**.
+- Toolbar: previous/next page, highlight color swatches, **Clip to note**.
 - Under the toolbar: page position and zoom.
 
 ### Notes pane
@@ -93,7 +93,7 @@ marker's shape shows it. Notes saved before kinds existed load with every stop l
 **Lists.** Typing `1.`, `1)`, `a.`, `A.`, `i.` or `I.` (then a space) starts a numbered list; `)` markers show a `)`.
 A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
 style. A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The
-marker (number or bullet) takes the font, size and colour of the item's first text. Shift+Tab out of a list, then
+marker (number or bullet) takes the font, size and color of the item's first text. Shift+Tab out of a list, then
 Tab, puts the line back at the end of that list. Switching numbers to bullets keeps the level.
 
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
@@ -117,16 +117,16 @@ until the next tag.
 
 A docked right panel, scoped to the open notebook (for example "14 in Biology 101").
 
-- Tabs: All, This page, Unused. Search; colour filters; sort.
-- Cards grouped by textbook and page. Each card: colour chip, page, the quote, and **Go to
+- Tabs: All, This page, Unused. Search; color filters; sort.
+- Cards grouped by textbook and page. Each card: color chip, page, the quote, and **Go to
   page** / **Add to note**. A card already in a note shows an "In note" tag.
 - Footer hint: drag a highlight into the note.
 - A highlight gets into a note three ways: drag it from the library, **Add to note** on its
   card, or **Clip to note** in the PDF toolbar. There is no `@` insert for highlights.
 
 **Updated 2026-11-20:** reworked, see
-`docs/superpowers/specs/2026-11-20-side-docks-redesign-design.md`. Main changes: Cards and
-Compact layouts, colour filter dots, quotes wrap with More / Less (a card clamps at 4 lines, a
+the original design spec. Main changes: Cards and
+Compact layouts, color filter dots, quotes wrap with More / Less (a card clamps at 4 lines, a
 compact row at 2) and are never cut with an ellipsis, and the dock works down to 200 px wide.
 Where this section differs from the spec, the spec wins.
 
@@ -136,28 +136,28 @@ Where this section differs from the spec, the spec wins.
   white, working surfaces on `#EEF0F4`, pages white.
 - Accent: teal `#0F766E`; selected tint `#CCEFEA`; selected text `#0B5C55`.
 - Text `#17202E`; secondary text `#4A5568` (4.5:1 or better on the light surfaces).
-- Highlight colours: amber `#F5C542`, teal `#5EEAD4`, pink `#F9A8D4`. Ink/accents: `#B45309`.
+- Highlight colors: amber `#F5C542`, teal `#5EEAD4`, pink `#F9A8D4`. Ink/accents: `#B45309`.
 - Type: Atkinson Hyperlegible for UI; JetBrains Mono for page numbers, file names, ruler.
 - Rows line up across panes: tab strip 40, tabs row 30, toolbar 48, strip 26.
 - Icons: the mockups use text labels as placeholders. Build with one icon set (Lucide) at one
   stroke width. No emoji as icons.
 
-## Rules carried from the owner's global UI rules
+## Rules carried from the author's UI rules
 
 - No native `alert`/`confirm`/`prompt`; use in-app dialogs and toasts.
 - Any async action shows visible loading feedback and blocks double submits.
 - Visible focus rings, 44 px targets where a pointer is not the only input, respect
   reduced motion, full keyboard access.
 
-## Decided against the spec (owner, 2026-11-11)
+## Decided against the spec (author, 2026-11-11)
 
-The owner chose the mockup over the draft spec on these points. **The spec has not been
+The author chose the mockup over the draft spec on these points. **The spec has not been
 amended yet**, so until it is, this file wins where the two disagree.
 
 1. **A notebook holds several textbooks plus notes.** Storage can no longer be one `book.pdf`
    per notebook folder. Highlights, notes and decks are scoped to the notebook.
-2. **Notes are the owner's own sections and pages.** No chapter docs generated from the PDF
-   contents; chapters are a label the owner adds with `@` (see Notes pane). To resolve: the
+2. **Notes are the author's own sections and pages.** No chapter docs generated from the PDF
+   contents; chapters are a label the author adds with `@` (see Notes pane). To resolve: the
    spec's travel tool resolved a PDF page to a chapter note through the table of contents.
    It can now resolve page to chapter to the note text tagged with that chapter. An inserted
    highlight's reverse jump scans a chapter doc, so it needs redefining against pages.
@@ -170,12 +170,12 @@ amended yet**, so until it is, this file wins where the two disagree.
 5. **A chapter tag covers everything below it** on the page until the next tag.
 
 The spec was amended to match on 2026-11-11 (items marked amended). The Phase 1 plan
-(`docs/superpowers/plans/2026-11-11-spike-phase-1.md`) and the `feat/spike-phase-1` branch were
+the original design spec and the `feat/spike-phase-1` branch were
 built to the old spec and have not been revisited.
 
 ## Still open
 
-Mismatches between the mockup and the spec that the owner has not decided yet. Numbering
+Mismatches between the mockup and the spec that the author has not decided yet. Numbering
 continues from the list above.
 
 - **Keyboard insert for highlights.** With `@` gone, a shortcut such as "insert the selected
@@ -184,14 +184,14 @@ continues from the list above.
 5. **Ribbon.** The spec does not mention a ribbon. The tab-stop ruler is Phase 2 in the spec;
    the mockup shows it from the start.
 6. **Highlight library position.** Spec lists the three panes as Highlights library, PDF,
-   Chapter notes (library first). Mockup puts it on the right, by the owner's choice this
+   Chapter notes (library first). Mockup puts it on the right, by the author's choice this
    session.
 7. **Sticky notes** appear in the library in the spec. Not drawn yet.
 8. **Travel tool** (click the PDF, jump to the matching notes) is a toolbar toggle in the
    spec. Not drawn yet; its logic is described under decided point 2.
 9. **Page numbers.** The spec uses printed page numbers everywhere. The mockup shows `4 / 18`
    style positions and contents page numbers; they must be printed numbers.
-10. **Highlight colours.** Mockup shows three; the spec's spike has one colour, and the plugin
+10. **Highlight colors.** Mockup shows three; the spec's spike has one color, and the plugin
    had six.
 11. **Reverse jump.** The spec has a jump from a highlight to its place in the notes. The
     cards have Go to page and Add to note but no jump-to-notes control.

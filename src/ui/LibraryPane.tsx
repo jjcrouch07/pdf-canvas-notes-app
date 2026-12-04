@@ -70,7 +70,7 @@ export function LibraryPane(p: Props) {
           {quoted ? "Add again" : "Add to note"}
         </button>
         <button type="button" className="dk-ib dk-ib--bd" aria-label={`Go to page ${label}`} title={`Go to page ${label}`} onClick={() => p.onGoToPage(h)}><ArrowUpRight size={14} /></button>
-        <button type="button" className="dk-ib dk-ib--bd" aria-label="More actions" title="Copy, recolour, delete" aria-haspopup="menu" onClick={(e) => setMenu({ h, anchor: rectOf(e.currentTarget) })}><MoreHorizontal size={14} /></button>
+        <button type="button" className="dk-ib dk-ib--bd" aria-label="More actions" title="Copy, recolor, delete" aria-haspopup="menu" onClick={(e) => setMenu({ h, anchor: rectOf(e.currentTarget) })}><MoreHorizontal size={14} /></button>
       </div>
     );
   };
@@ -163,7 +163,7 @@ export function LibraryPane(p: Props) {
               onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setQuery(""); } else if (e.key === "Enter") e.stopPropagation(); }}
             />
           </div>
-          <div className="dk-dots" role="group" aria-label="Filter by colour">
+          <div className="dk-dots" role="group" aria-label="Filter by color">
             {HL_COLORS.map((c) => (
               <button key={c} type="button" className="dk-dotf" style={{ "--dk-c": colorVar(c) } as CSSProperties} aria-pressed={color === c} aria-label={`${cap(c)} only`} title={`${cap(c)} only`} onClick={() => setColor(color === c ? null : c)} />
             ))}
@@ -197,7 +197,7 @@ export function LibraryPane(p: Props) {
           onClose={() => setMenu(null)}
           items={[
             { label: "Copy quote", onSelect: () => p.onCopyQuote(menu.h) },
-            { label: "Change colour", onSelect: () => p.onChangeColor(menu.h) },
+            { label: "Change color", onSelect: () => p.onChangeColor(menu.h) },
             "separator",
             { label: "Delete highlight…", danger: true, onSelect: () => p.onDelete(menu.h.id) },
           ]}

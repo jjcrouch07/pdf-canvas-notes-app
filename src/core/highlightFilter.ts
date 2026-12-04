@@ -27,7 +27,7 @@ export function filterHighlights(all: Highlight[], f: HlFilter): Highlight[] {
     .sort((a, b) => a.page - b.page || a.created - b.created);
 }
 
-/** Tab badges; search and colour do not change them. */
+/** Tab badges; search and color do not change them. */
 export function tabCounts(all: Highlight[], f: CountScope): { all: number; page: number; unused: number } {
   return {
     all: all.length,
