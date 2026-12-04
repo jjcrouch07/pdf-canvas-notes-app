@@ -1,4 +1,4 @@
-import { Editor } from "@tiptap/core";
+import { Editor, type JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import { noteExtensions } from "../../src/editor/extensions";
 import { toolbarState } from "../../src/editor/toolbarState";
@@ -27,5 +27,51 @@ describe("toolbarState", () => {
     e.destroy();
     expect(() => toolbarState(e)).not.toThrow();
     expect(toolbarState(e).words).toBe(0);
+  });
+
+  describe("fontMixed (the picker must not claim one font for a selection that has several)", () => {
+    const styled = (text: string, fontFamily: string): JSONContent => ({ type: "text", text, marks: [{ type: "textStyle", attrs: { fontFamily } }] });
+    const para = (...content: JSONContent[]) => new Editor({ extensions: noteExtensions(), content: { type: "doc", content: [{ type: "paragraph", content }] } });
+    it("is true when the selection spans two fonts", () => {
+      const e = para(styled("aa ", "Georgia"), styled("bb", "Arial"));
+      e.commands.selectAll();
+      expect(toolbarState(e).fontMixed).toBe(true);
+      e.destroy();
+    });
+    it("is true when part of the selection has no font set", () => {
+      const e = para(styled("aa ", "Georgia"), { type: "text", text: "bb" });
+      e.commands.selectAll();
+      expect(toolbarState(e).fontMixed).toBe(true);
+      e.destroy();
+    });
+    it("is false for one font, plain text, or a caret", () => {
+      const one = para(styled("aa bb", "Georgia"));
+      one.commands.selectAll();
+      expect(toolbarState(one).fontMixed).toBe(false);
+      one.destroy();
+      const plain = make();
+      plain.commands.selectAll();
+      expect(toolbarState(plain).fontMixed).toBe(false);
+      plain.destroy();
+      const mixed = para(styled("aa ", "Georgia"), styled("bb", "Arial"));
+      mixed.commands.setTextSelection(2);
+      expect(toolbarState(mixed).fontMixed).toBe(false);
+      mixed.destroy();
+    });
+    it("is false for no editor", () => {
+      expect(toolbarState(null).fontMixed).toBe(false);
+    });
+    it("choosing a font for a mixed selection applies it to all of it, then it is no longer mixed", () => {
+      const e = para(styled("aa ", "Georgia"), styled("bb", "Arial"), { type: "text", text: " cc" });
+      e.commands.selectAll();
+      e.chain().setFontFamily("Georgia").run();
+      expect(toolbarState(e).fontMixed).toBe(false);
+      expect(toolbarState(e).fontFamily).toBe("Georgia");
+      e.commands.selectAll();
+      e.chain().unsetFontFamily().run();
+      expect(toolbarState(e).fontMixed).toBe(false);
+      expect(toolbarState(e).fontFamily).toBeNull();
+      e.destroy();
+    });
   });
 });
