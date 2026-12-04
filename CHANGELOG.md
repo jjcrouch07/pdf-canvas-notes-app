@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Releases are tag
 - Fixed: a new list item's marker keeps the font before any text is typed.
 - Fixed: the font and size pickers show "Mixed" when the selection has several, so choosing one changes all of it; the text color menu marks no swatch for a mixed selection.
 - Fixed: the highlight menu shows the highlight color at the caret, and none for a mixed selection.
+- Added: a Content-Security-Policy that limits the app to its own files, so a malicious script in a note or PDF cannot load or run outside code.
 - Changed: "colour" is spelled "color" throughout the app and docs.
 - Repository polish for public release: license, notices, contributing and security policy, CI, issue templates.
 - Download section in the README and `npm run release` to publish a zipped, checksummed app as a GitHub Release.
