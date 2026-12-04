@@ -24,7 +24,7 @@ const typeInto = (ta: HTMLTextAreaElement, text: string) => act(() => {
 const blur = (ta: HTMLElement) => act(() => { ta.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
 
 describe("PdfTextBox", () => {
-  it("shows its text at its place on the page, in its colour", () => {
+  it("shows its text at its place on the page, in its color", () => {
     mount(mk("Remember the epsilon"));
     const el = host.querySelector<HTMLElement>(".tbox")!;
     expect(el.textContent).toContain("Remember the epsilon");

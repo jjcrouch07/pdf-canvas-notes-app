@@ -30,6 +30,8 @@ interface Props {
 const FAMILIES = ["Atkinson Hyperlegible", "Georgia", "Arial", "Courier New"];
 const SIZES = [10, 12, 14, 15, 18, 24];
 const DEFAULT_FAMILY = FAMILIES[0];
+/** Shown, not choosable, when the selection has several fonts or sizes: any real choice then differs from it and fires `change`. */
+const MIXED = "__mixed";
 const DEFAULT_SIZE = 15;
 
 const icon = (n: ReactNode) => n;
@@ -83,12 +85,14 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
 
           <div className="grp"><div className="rows">
             <div className="rrow" style={{ gap: 4 }}>
-              <select className="field" aria-label="Font" style={{ width: 150 }} value={FAMILIES.includes(font) ? font : DEFAULT_FAMILY} disabled={off}
+              <select className="field" aria-label="Font" style={{ width: 150 }} value={state?.fontMixed ? MIXED : FAMILIES.includes(font) ? font : DEFAULT_FAMILY} disabled={off}
                 onChange={(e) => { const v = e.target.value; if (editor) (v === DEFAULT_FAMILY ? editor.chain().focus().unsetFontFamily() : editor.chain().focus().setFontFamily(v)).run(); }}>
+                {state?.fontMixed && <option value={MIXED} disabled>Mixed</option>}
                 {FAMILIES.map((f) => <option key={f}>{f}</option>)}
               </select>
-              <select className="field" aria-label="Font size" style={{ width: 58 }} value={SIZES.includes(size) ? size : DEFAULT_SIZE} disabled={off}
+              <select className="field" aria-label="Font size" style={{ width: 58 }} value={state?.sizeMixed ? MIXED : SIZES.includes(size) ? size : DEFAULT_SIZE} disabled={off}
                 onChange={(e) => { const v = Number(e.target.value); if (editor) (v === DEFAULT_SIZE ? editor.chain().focus().unsetFontSize() : editor.chain().focus().setFontSize(`${v}px`)).run(); }}>
+                {state?.sizeMixed && <option value={MIXED} disabled>Mixed</option>}
                 {SIZES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
@@ -98,9 +102,9 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
               {btn("Underline", ic(Underline), run((c) => c.toggleUnderline().run()), state?.underline)}
               {btn("Strikethrough", ic(Strikethrough), run((c) => c.toggleStrike().run()), state?.strike)}
               <span className="sep" />
-              <ColorMenu label="Highlight colour" colors={MARK_COLORS} current={null} icon={ic(Highlighter)} disabled={off}
+              <ColorMenu label="Highlight color" colors={MARK_COLORS} current={state?.highlightMixed ? null : state?.highlight ?? null} icon={ic(Highlighter)} disabled={off}
                 onPick={(c) => { if (editor) (c ? editor.chain().focus().setHighlight({ color: c }) : editor.chain().focus().unsetHighlight()).run(); }} />
-              <ColorMenu label="Text colour" colors={TEXT_COLORS} current={state?.color ?? null} icon={ic(Baseline)} disabled={off}
+              <ColorMenu label="Text color" colors={TEXT_COLORS} current={state?.colorMixed ? null : state?.color ?? null} icon={ic(Baseline)} disabled={off}
                 onPick={(c) => { if (editor) (c ? editor.chain().focus().setColor(c) : editor.chain().focus().unsetColor()).run(); }} />
             </div>
           </div><div className="gl">Font</div></div>
