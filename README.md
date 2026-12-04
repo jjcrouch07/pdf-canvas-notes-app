@@ -21,7 +21,19 @@ Built with Tauri 2, React 19, TypeScript, PDF.js and TipTap. It started as an Ob
 
 Planned, not built yet: flashcards tied to the book.
 
-## Run it
+## Download
+
+Grab the latest `PDF-Notes-<version>-macos-apple-silicon.zip` from the
+[Releases page](https://github.com/jjcrouch07/pdf-canvas-notes-app/releases/latest).
+
+1. Unzip it and drag **PDF Notes** to your Applications folder.
+2. The first time, right-click the app and choose **Open**, then **Open** again. The app is not code-signed, so macOS
+   asks once. (If macOS says it is "damaged", run `xattr -cr "/Applications/PDF Notes.app"` in Terminal and try again.)
+3. Optional: verify the file with `shasum -a 256 -c PDF-Notes-<version>-macos-apple-silicon.zip.sha256`.
+
+Builds are for Apple Silicon Macs. On an Intel Mac, build from source (below). No accounts, no network access.
+
+## Build from source
 
 Requires macOS, Node 18+ and [Rust](https://www.rust-lang.org/tools/install) (for Tauri).
 
