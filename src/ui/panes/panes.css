@@ -1,4 +1,4 @@
-/* The window of cards (docs/superpowers/specs/2026-11-12-fluid-panes-design.md). */
+/* The window of cards (docs/ui-design.md). */
 .panes { position: relative; height: 100%; display: flex; align-items: stretch; padding: 8px; background: var(--work); overflow: hidden; overflow: clip; min-width: 640px; }
 .pane-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; overflow: clip; }
 .bar-slot { flex: none; cursor: default; }

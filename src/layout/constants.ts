@@ -1,4 +1,4 @@
-/** Sizes and timings for the fluid panes (docs/superpowers/specs/2026-11-12-fluid-panes-design.md). Pixels unless noted. */
+/** Sizes and timings for the fluid panes (docs/ui-design.md). Pixels unless noted. */
 
 /** Width of a collapsed side bar (the strip). */
 export const RAIL = 40;
