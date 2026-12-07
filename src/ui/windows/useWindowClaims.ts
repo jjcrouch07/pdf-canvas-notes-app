@@ -18,13 +18,20 @@ function tauriBus(self: string): ClaimsBus {
   };
 }
 
-/** Brings another window to the front (used when a notebook is already open there). */
+/**
+ * Brings another window to the front (used when a notebook is already open there).
+ * A plain focus call makes it the key window, but window managers (Stage Manager and similar apps) can leave it behind,
+ * so it is also pinned on top for a moment, which orders it in front of every other window.
+ */
 export async function focusWindow(label: string): Promise<void> {
   const w = await WebviewWindow.getByLabel(label);
   if (!w) return;
   await w.unminimize().catch(() => {});
   await w.show().catch(() => {});
   await w.setFocus().catch(() => {});
+  await w.setAlwaysOnTop(true).catch(() => {});
+  await w.setFocus().catch(() => {});
+  await w.setAlwaysOnTop(false).catch(() => {});
 }
 
 /** Which notebook is open in which window. Re-renders its caller when another window's claim changes. */
