@@ -38,6 +38,16 @@ export const ListItemFont = Extension.create({
     return [
       new Plugin({
         key: new PluginKey("listItemFont"),
+        // ProseMirror drops stored marks on any doc change, so nesting or lifting an empty item (Tab / Shift+Tab)
+        // would lose the font it was about to type in. Carry them over while the caret stays on an empty line.
+        appendTransaction(trs, oldState, newState) {
+          const kept = oldState.storedMarks;
+          if (!kept?.length || newState.storedMarks || !trs.some((t) => t.docChanged)) return null;
+          const { $from, empty } = newState.selection;
+          const wasEmptyLine = oldState.selection.$from.parent.content.size === 0;
+          if (!empty || !wasEmptyLine || !$from.parent.isTextblock || $from.parent.content.size !== 0) return null;
+          return newState.tr.setStoredMarks(kept);
+        },
         props: {
           decorations(state) {
             const out: Decoration[] = [];

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { lineExtent, measureAfterTab } from "../../src/editor/tabMeasure";
+import { lineExtent, measureAfterTab, offsetFromRoot } from "../../src/editor/tabMeasure";
 
 let host: HTMLElement | null = null;
 afterEach(() => { host?.remove(); host = null; });
@@ -48,4 +48,13 @@ describe("lineExtent", () => {
     expect(lineExtent([r(0, 50, 0, 20), r(0, 80, 24, 44)])).toBe(50);
   });
   it("is 0 for no rects", () => { expect(lineExtent([])).toBe(0); });
+});
+
+describe("offsetFromRoot", () => {
+  it("is the distance from the editor's left edge, whatever positioned element the tab sits inside", () => {
+    expect(offsetFromRoot({ left: 140 }, { left: 40 }, 1)).toBe(100);
+  });
+  it("divides out the zoom, because client rects are scaled and tab stops are not", () => {
+    expect(offsetFromRoot({ left: 140 }, { left: 40 }, 2)).toBe(50);
+  });
 });

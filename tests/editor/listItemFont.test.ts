@@ -80,3 +80,21 @@ describe("list marker font", () => {
     expect(lis(e)[2].style.getPropertyValue("--marker-font-family")).toBe("initial");
   });
 });
+
+describe("list marker font after Shift+Tab on an empty item", () => {
+  const press = (e: Editor, key: string, shiftKey = false) =>
+    e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true })));
+  it("an empty nested item keeps its pending font when Shift+Tab moves it out a level", () => {
+    const e = make(item(styled("Hello", { fontFamily: "Georgia", fontSize: "18px" })));
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText) pos = p + n.nodeSize; });
+    e.commands.setTextSelection(pos);
+    press(e, "Enter"); // new empty item, font pending
+    press(e, "Tab"); // nest it
+    expect(lis(e)[1].style.getPropertyValue("--marker-font-family")).toContain("Georgia");
+    press(e, "Tab", true); // back out a level
+    const empty = lis(e).find((li) => li.textContent === "")!;
+    expect(empty.style.getPropertyValue("--marker-font-family")).toContain("Georgia");
+    expect(empty.style.getPropertyValue("--marker-font-size")).toBe("18px");
+  });
+});

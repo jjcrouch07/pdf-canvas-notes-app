@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Releases are tag
 
 ## [Unreleased]
 
+- Added: New Window (Cmd+N, File menu) opens another window; each window shows a different notebook, and one that is open elsewhere is marked "Open in another window" and brought forward instead of opened twice.
 - Fixed: a new list item's marker keeps the font before any text is typed.
 - Fixed: the font and size pickers show "Mixed" when the selection has several, so choosing one changes all of it; the text color menu marks no swatch for a mixed selection.
 - Fixed: the highlight menu shows the highlight color at the caret, and none for a mixed selection.

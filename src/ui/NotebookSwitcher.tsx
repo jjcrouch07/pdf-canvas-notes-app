@@ -14,6 +14,8 @@ interface Props {
   currentFolder: string | null;
   disabled: boolean;
   onPick: (folder: string) => void;
+  /** True for a notebook open in another window (it is marked, and cannot be removed from the list). */
+  openElsewhere?: (folder: string) => boolean;
   onNew: () => void;
   onOpenFolder: () => void;
   notebooksFolder: string | null;
@@ -46,7 +48,7 @@ const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); re
 type Menu = { kind: "edit" | "row"; folder: string; anchor: Rect };
 
 /** The notebook name at the top of the tree, with a panel listing every notebook and a menu per notebook. */
-export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, onNew, onOpenFolder, notebooksFolder, onSetNotebooksFolder, onRename, onRemove, onReveal, onSetTags }: Props) {
+export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick, openElsewhere, onNew, onOpenFolder, notebooksFolder, onSetNotebooksFolder, onRename, onRemove, onReveal, onSetTags }: Props) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -97,7 +99,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
       { label: find(m.folder)?.fresh ? "Rename (open it once first)" : "Rename", disabled: !!find(m.folder)?.fresh, onSelect: () => setRenaming(m.folder) },
       { label: "Show in Finder", onSelect: () => onReveal(m.folder) },
       "separator",
-      { label: "Remove from list", danger: true, disabled: m.folder === currentFolder, onSelect: () => { close(); onRemove(m.folder); } },
+      { label: "Remove from list", danger: true, disabled: m.folder === currentFolder || !!openElsewhere?.(m.folder), onSelect: () => { close(); onRemove(m.folder); } },
     ];
   };
 
@@ -147,7 +149,7 @@ export function NotebookSwitcher({ name, recent, currentFolder, disabled, onPick
                     <button type="button" className="dk-nb-main" aria-current={current || undefined} onClick={() => { if (!current) { close(); onPick(r.folder); } }}>
                       <span className="dk-nb-nm">
                         <b>{label}</b>
-                        <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}{r.tags?.length ? ` · ${r.tags.join(", ")}` : ""}</span>
+                        <span>{r.fresh ? "Not opened yet" : `${plural(r.books, "textbook")} · ${plural(r.notes, "note")}`}{r.tags?.length ? ` · ${r.tags.join(", ")}` : ""}{openElsewhere?.(r.folder) ? " · Open in another window" : ""}</span>
                       </span>
                       {current && <Check size={14} strokeWidth={2.5} aria-label="Open now" />}
                     </button>
