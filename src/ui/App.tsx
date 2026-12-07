@@ -1013,6 +1013,7 @@ export default function App() {
         openPageIds={openPageIds}
         busy={!!busy}
         onPickNotebook={(f) => void switchNotebook(f)}
+        openElsewhere={(f) => claims.ownerElsewhere(f) !== null}
         onNewNotebook={() => void startNewNotebook()}
         onOpenFolder={() => void openNotebookFolder()}
         notebooksFolder={notebooksFolder}
