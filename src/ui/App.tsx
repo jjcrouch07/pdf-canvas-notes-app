@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { copyFile, exists, mkdir, readDir, readFile } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { focusWindow, useWindowClaims } from "./windows/useWindowClaims";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -80,6 +81,7 @@ export default function App() {
   const [entryFlash, setEntryFlash] = useState<{ tabId: string; entryId: string; nonce: number } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [banner, setBanner] = useState<string[]>([]);
+  const claims = useWindowClaims();
   const [busy, setBusy] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
@@ -274,6 +276,7 @@ export default function App() {
         const s = store();
         const folder = sessionRef.current?.folder;
         if (s && folder) saveWorkspace(s, folder, wsRef.current);
+        claims.releaseFolder();
       })
       .then((f) => { if (cancelled) f(); else off = f; })
       .catch(() => {});
@@ -390,7 +393,26 @@ export default function App() {
     if (!(await flushRef.current())) throw new SaveBlocked("Your latest changes could not be saved, so the notebook was not switched. Fix the problem shown above, then try again.");
   };
 
+  /** One notebook per window: a notebook open in another window is brought to the front instead of opened a second time. */
   const openFolder = async (folder: string) => {
+    await claims.refresh();
+    const holder = claims.ownerElsewhere(folder);
+    if (holder) { await focusWindow(holder); return; }
+    const previous = sessionRef.current?.folder ?? null;
+    if (!(await claims.claimFolder(folder))) {
+      const winner = claims.ownerElsewhere(folder);
+      if (winner) await focusWindow(winner);
+      return;
+    }
+    try { await openFolderHere(folder); }
+    catch (err) {
+      // Still on the old notebook (or none): hold that one again.
+      if (previous) void claims.claimFolder(previous); else claims.releaseFolder();
+      throw err;
+    }
+  };
+
+  const openFolderHere = async (folder: string) => {
     await saveOrStop();
     const fs = tauriFs(folder);
     const loaded = await loadNotebook(fs);
