@@ -32,7 +32,14 @@ export function createClaimsController(opts: ClaimsControllerOptions) {
   const offs: Array<() => void> = [];
 
   const announce = () => { if (mine) bus.emit(CLAIM, { label, folder: mine }); };
-  const refresh = async () => { live = await liveLabels(); };
+  /** Looks up which windows exist; true when that changed since last time. */
+  const refresh = async (): Promise<boolean> => {
+    const next = await liveLabels();
+    const changed = next.length !== live.length || next.some((l) => !live.includes(l));
+    live = next;
+    return changed;
+  };
+  const settle = () => new Promise((r) => setTimeout(r, settleMs));
   const set = (next: Claims) => { peers = next; onChange?.(); };
   const releaseFolder = () => { if (mine === null) return; mine = null; bus.emit(RELEASE, { label }); };
 
@@ -41,7 +48,8 @@ export function createClaimsController(opts: ClaimsControllerOptions) {
       offs.push(
         bus.listen(CLAIM, (p) => { const c = p as { label: string; folder: string }; set(claim(peers, c.folder, c.label)); }),
         bus.listen(RELEASE, (p) => set(release(peers, (p as { label: string }).label))),
-        bus.listen(HELLO, () => announce()),
+        // A window saying hello holds nothing yet (new, or its page reloaded): forget what it held, then say what we hold.
+        bus.listen(HELLO, (p) => { set(release(peers, (p as { label: string }).label)); announce(); }),
       );
       bus.emit(HELLO, { label });
     },
@@ -53,9 +61,14 @@ export function createClaimsController(opts: ClaimsControllerOptions) {
     async claimFolder(folder: string): Promise<boolean> {
       await refresh();
       if (ownerOf(peers, folder, label, live) !== null) return false;
+      // Ask every holder to say again what it holds, so a lost announcement cannot let us open a notebook that is taken.
+      bus.emit(HELLO, { label });
+      await settle();
+      await refresh();
+      if (ownerOf(peers, folder, label, live) !== null) return false;
       mine = folder;
       announce();
-      await new Promise((r) => setTimeout(r, settleMs));
+      await settle();
       await refresh();
       if (contested(peers, folder, label, live) !== null) { releaseFolder(); return false; }
       return true;

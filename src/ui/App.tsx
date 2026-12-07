@@ -277,10 +277,13 @@ export default function App() {
     setWs(next);
   }, []);
 
-  // The app menu (File > New Window, Cmd+N) is app-wide, so the first window sets it; a failure only costs the menu.
+  // The app menu (File > New Window, Cmd+N) is app-wide but its action runs in the window that set it, so every window
+  // sets it when it opens and when it gets focus: the menu always belongs to a window that exists. A failure only costs the menu.
   useEffect(() => {
-    if (getCurrentWindow().label !== "main") return;
-    void installAppMenu(() => void openNewWindow().catch((err) => warn(err instanceof Error ? err.message : String(err)))).catch(() => {});
+    const install = () => void installAppMenu(() => void openNewWindow().catch((err) => warn(err instanceof Error ? err.message : String(err)))).catch(() => {});
+    install();
+    window.addEventListener("focus", install);
+    return () => window.removeEventListener("focus", install);
   }, [warn]);
 
   // Flush when the window closes (it stays open if notes could not be saved).
@@ -415,16 +418,19 @@ export default function App() {
     await claims.refresh();
     const holder = claims.ownerElsewhere(folder);
     if (holder) { await focusWindow(holder); return; }
-    const previous = sessionRef.current?.folder ?? null;
+    // Save the notebook we are leaving first: claiming the new one gives it up, and another window could open it mid-save.
+    await saveOrStop();
     if (!(await claims.claimFolder(folder))) {
       const winner = claims.ownerElsewhere(folder);
       if (winner) await focusWindow(winner);
+      else warn("That notebook is being opened in another window. Try again in a moment.");
       return;
     }
     try { await openFolderHere(folder); }
     catch (err) {
-      // Still on the old notebook (or none): hold that one again.
-      if (previous) void claims.claimFolder(previous); else claims.releaseFolder();
+      // Still on the old notebook (or none): hold what this window shows, and nothing else.
+      const shown = sessionRef.current?.folder ?? null;
+      if (!shown || !(await claims.claimFolder(shown))) claims.releaseFolder();
       throw err;
     }
   };
@@ -758,6 +764,9 @@ export default function App() {
 
   /** Writes the note into the other notebook first, then removes it here, so a failed write never loses it. */
   const confirmMoveNote = (folder: string) => guard("Moving…", async () => {
+    // The other window holds that notebook in memory and would save over the moved note.
+    await claims.refresh();
+    if (claims.ownerElsewhere(folder) !== null) throw new Error("That notebook is open in another window. Close it there first, then move the note.");
     const id = moving?.id;
     if (!id || folder === session?.folder) return;
     commitLive();

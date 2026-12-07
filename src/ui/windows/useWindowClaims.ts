@@ -42,7 +42,7 @@ export function useWindowClaims() {
   useEffect(() => {
     controller.start();
     // Windows closing changes who is alive without any event, so look again now and then and when this window gets focus.
-    const look = () => void controller.refresh().then(() => bump((n) => n + 1)).catch(() => {});
+    const look = () => void controller.refresh().then((changed) => { if (changed) bump((n) => n + 1); }).catch(() => {});
     const timer = window.setInterval(look, 2000);
     window.addEventListener("focus", look);
     look();

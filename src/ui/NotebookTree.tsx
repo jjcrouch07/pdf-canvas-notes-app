@@ -48,9 +48,9 @@ interface Props {
   onSetNoteTags?: (id: string, tags: string[]) => void;
   /** Starts moving a note to another notebook. */
   onMoveNote?: (id: string) => void;
-  /** Replaces the open notebook's tags. */
   /** True for a notebook open in another window. */
   openElsewhere?: (folder: string) => boolean;
+  /** Replaces the open notebook's tags. */
   onSetNotebookTags?: (folder: string, tags: string[]) => void;
   /** Pointer-down on a book or note row: may become a drag into a pane (a plain click still opens it). */
   onDragStart?: (e: PointerEvent<HTMLElement>, item: Item, label: string) => void;
