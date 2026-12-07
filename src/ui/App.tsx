@@ -5,6 +5,8 @@ import { copyFile, exists, mkdir, readDir, readFile } from "@tauri-apps/plugin-f
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { focusWindow, useWindowClaims } from "./windows/useWindowClaims";
 import { useStorageSync } from "./windows/useStorageSync";
+import { installAppMenu } from "./windows/appMenu";
+import { openNewWindow } from "./windows/newWindow";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -274,6 +276,12 @@ export default function App() {
     wsRef.current = next;
     setWs(next);
   }, []);
+
+  // The app menu (File > New Window, Cmd+N) is app-wide, so the first window sets it; a failure only costs the menu.
+  useEffect(() => {
+    if (getCurrentWindow().label !== "main") return;
+    void installAppMenu(() => void openNewWindow().catch((err) => warn(err instanceof Error ? err.message : String(err)))).catch(() => {});
+  }, [warn]);
 
   // Flush when the window closes (it stays open if notes could not be saved).
   useEffect(() => {
