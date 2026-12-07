@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { copyFile, exists, mkdir, readDir, readFile } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { focusWindow, useWindowClaims } from "./windows/useWindowClaims";
+import { useStorageSync } from "./windows/useStorageSync";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,8 +20,8 @@ import {
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { createSection, hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook, type ScannedNotebook } from "../core/notebookFolder";
-import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, updateTags, type OpenState, type RecentNotebook } from "../core/recent";
+import { createSection, HIDDEN, hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook, type ScannedNotebook } from "../core/notebookFolder";
+import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, NB_FOLDER, RECENT, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, updateTags, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, HlColor, HlRect, NotebookData, Textbook } from "../core/types";
@@ -89,6 +90,14 @@ export default function App() {
   const [scanned, setScanned] = useState<ScannedNotebook[]>([]);
   const [hidden, setHidden] = useState<string[]>(() => { const s = store(); return s ? loadHidden(s) : []; });
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
+  // Another window changed the remembered notebooks, the hidden list or the notebooks folder: read them again.
+  useStorageSync([RECENT, HIDDEN, NB_FOLDER], () => {
+    const s = store();
+    if (!s) return;
+    setRecent(loadRecent(s));
+    setHidden(loadHidden(s));
+    setNotebooksFolder(loadNotebooksFolder(s));
+  });
   // Saved widths are range-checked but not fitted to this window: the CSS shrinks the panes when the window is narrow, so the saved preference survives a small window.
   const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
   const changeLayout = useCallback((l: PaneLayout) => { setLayout(l); const s = store(); if (s) saveLayout(s, l); }, []);

@@ -72,7 +72,7 @@ export function listNotebooks(recent: RecentNotebook[], scanned: ScannedNotebook
   return out.sort((a, b) => (b.openedAt - a.openedAt) || a.name.localeCompare(b.name));
 }
 
-const HIDDEN = "pdfnotes.hiddenNotebooks";
+export const HIDDEN = "pdfnotes.hiddenNotebooks";
 
 export function loadHidden(store: KeyValueStore): string[] {
   try {
