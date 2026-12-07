@@ -48,6 +48,8 @@ interface Props {
   onSetNoteTags?: (id: string, tags: string[]) => void;
   /** Starts moving a note to another notebook. */
   onMoveNote?: (id: string) => void;
+  /** True for a notebook open in another window. */
+  openElsewhere?: (folder: string) => boolean;
   /** Replaces the open notebook's tags. */
   onSetNotebookTags?: (folder: string, tags: string[]) => void;
   /** Pointer-down on a book or note row: may become a drag into a pane (a plain click still opens it). */
@@ -166,7 +168,7 @@ export function NotebookTree(p: Props) {
         </button>
       </div>
       <div className="dk-nbblock">
-        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={off} onPick={p.onPickNotebook} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} notebooksFolder={p.notebooksFolder} onSetNotebooksFolder={p.onSetNotebooksFolder} onRename={p.onRenameNotebook} onRemove={p.onRemoveNotebook} onReveal={p.onRevealNotebook} onSetTags={p.onSetNotebookTags} />
+        <NotebookSwitcher name={p.notebookName} recent={p.recent} currentFolder={p.currentFolder} disabled={off} onPick={p.onPickNotebook} openElsewhere={p.openElsewhere} onNew={p.onNewNotebook} onOpenFolder={p.onOpenFolder} notebooksFolder={p.notebooksFolder} onSetNotebooksFolder={p.onSetNotebooksFolder} onRename={p.onRenameNotebook} onRemove={p.onRemoveNotebook} onReveal={p.onRevealNotebook} onSetTags={p.onSetNotebookTags} />
         <input className="field dk-search" placeholder="Search this notebook" aria-label="Search this notebook" value={q} onChange={(e) => setQ(e.target.value)} disabled={!hasNotebook} />
       </div>
       <div className="dk-body">

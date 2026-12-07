@@ -8,9 +8,9 @@ export interface KeyValueStore { getItem(key: string): string | null; setItem(ke
 export interface RecentNotebook { folder: string; name: string; /** Shown instead of name when set; never touches the folder. */ customName?: string; books: number; notes: number; /** Cached copy of the notebook's own tags so the switcher can filter without opening each one. */ tags?: string[]; openedAt: number; /** The semester folder it sits in (from the folder scan; never stored). */ section?: string | null; /** Set only on list entries found in the notebooks folder that were never opened here (no counts yet); never stored. */ fresh?: boolean }
 export interface OpenState { bookId: string | null; pageIds: string[]; activePageId: string | null }
 
-const RECENT = "pdfnotes.recent";
+export const RECENT = "pdfnotes.recent";
 const OPEN = "pdfnotes.open";
-const NB_FOLDER = "pdfnotes.notebooksFolder";
+export const NB_FOLDER = "pdfnotes.notebooksFolder";
 
 function readJson(store: KeyValueStore, key: string): unknown {
   try {

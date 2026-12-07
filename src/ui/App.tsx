@@ -3,6 +3,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { copyFile, exists, mkdir, readDir, readFile } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { focusWindow, useWindowClaims } from "./windows/useWindowClaims";
+import { useStorageSync } from "./windows/useStorageSync";
+import { installAppMenu } from "./windows/appMenu";
+import { openNewWindow } from "./windows/newWindow";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,8 +22,8 @@ import {
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
-import { createSection, hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook, type ScannedNotebook } from "../core/notebookFolder";
-import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, updateTags, type OpenState, type RecentNotebook } from "../core/recent";
+import { createSection, HIDDEN, hideNotebook, listNotebooks, loadHidden, scanNotebooks, unhideNotebook, type ScannedNotebook } from "../core/notebookFolder";
+import { displayName, forgetNotebook, loadNotebooksFolder, loadOpenState, loadRecent, NB_FOLDER, RECENT, renameNotebook, rememberOpenState, saveNotebooksFolder, touchRecent, updateCounts, updateTags, type OpenState, type RecentNotebook } from "../core/recent";
 import { nextSpotIndex, spotsForChain } from "../core/tags";
 import { contentsEntries, entryChain, resolveOutline, type ContentsEntry, type OutlineSource, type TocEntry } from "../core/toc";
 import type { Highlight, HlColor, HlRect, NotebookData, Textbook } from "../core/types";
@@ -80,6 +84,7 @@ export default function App() {
   const [entryFlash, setEntryFlash] = useState<{ tabId: string; entryId: string; nonce: number } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [banner, setBanner] = useState<string[]>([]);
+  const claims = useWindowClaims();
   const [busy, setBusy] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [resetNonce, setResetNonce] = useState(0);
@@ -87,6 +92,14 @@ export default function App() {
   const [scanned, setScanned] = useState<ScannedNotebook[]>([]);
   const [hidden, setHidden] = useState<string[]>(() => { const s = store(); return s ? loadHidden(s) : []; });
   const [recent, setRecent] = useState<RecentNotebook[]>(() => { const s = store(); return s ? loadRecent(s) : []; });
+  // Another window changed the remembered notebooks, the hidden list or the notebooks folder: read them again.
+  useStorageSync([RECENT, HIDDEN, NB_FOLDER], () => {
+    const s = store();
+    if (!s) return;
+    setRecent(loadRecent(s));
+    setHidden(loadHidden(s));
+    setNotebooksFolder(loadNotebooksFolder(s));
+  });
   // Saved widths are range-checked but not fitted to this window: the CSS shrinks the panes when the window is narrow, so the saved preference survives a small window.
   const [layout, setLayout] = useState<PaneLayout>(() => { const s = store(); return clampLayout(s ? loadLayout(s) : DEFAULT_LAYOUT, Number.POSITIVE_INFINITY); });
   const changeLayout = useCallback((l: PaneLayout) => { setLayout(l); const s = store(); if (s) saveLayout(s, l); }, []);
@@ -264,6 +277,15 @@ export default function App() {
     setWs(next);
   }, []);
 
+  // The app menu (File > New Window, Cmd+N) is app-wide but its action runs in the window that set it, so every window
+  // sets it when it opens and when it gets focus: the menu always belongs to a window that exists. A failure only costs the menu.
+  useEffect(() => {
+    const install = () => void installAppMenu(() => void openNewWindow().catch((err) => warn(err instanceof Error ? err.message : String(err)))).catch(() => {});
+    install();
+    window.addEventListener("focus", install);
+    return () => window.removeEventListener("focus", install);
+  }, [warn]);
+
   // Flush when the window closes (it stays open if notes could not be saved).
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -274,6 +296,7 @@ export default function App() {
         const s = store();
         const folder = sessionRef.current?.folder;
         if (s && folder) saveWorkspace(s, folder, wsRef.current);
+        claims.releaseFolder();
       })
       .then((f) => { if (cancelled) f(); else off = f; })
       .catch(() => {});
@@ -390,7 +413,29 @@ export default function App() {
     if (!(await flushRef.current())) throw new SaveBlocked("Your latest changes could not be saved, so the notebook was not switched. Fix the problem shown above, then try again.");
   };
 
+  /** One notebook per window: a notebook open in another window is brought to the front instead of opened a second time. */
   const openFolder = async (folder: string) => {
+    await claims.refresh();
+    const holder = claims.ownerElsewhere(folder);
+    if (holder) { await focusWindow(holder); return; }
+    // Save the notebook we are leaving first: claiming the new one gives it up, and another window could open it mid-save.
+    await saveOrStop();
+    if (!(await claims.claimFolder(folder))) {
+      const winner = claims.ownerElsewhere(folder);
+      if (winner) await focusWindow(winner);
+      else warn("That notebook is being opened in another window. Try again in a moment.");
+      return;
+    }
+    try { await openFolderHere(folder); }
+    catch (err) {
+      // Still on the old notebook (or none): hold what this window shows, and nothing else.
+      const shown = sessionRef.current?.folder ?? null;
+      if (!shown || !(await claims.claimFolder(shown))) claims.releaseFolder();
+      throw err;
+    }
+  };
+
+  const openFolderHere = async (folder: string) => {
     await saveOrStop();
     const fs = tauriFs(folder);
     const loaded = await loadNotebook(fs);
@@ -719,6 +764,9 @@ export default function App() {
 
   /** Writes the note into the other notebook first, then removes it here, so a failed write never loses it. */
   const confirmMoveNote = (folder: string) => guard("Moving…", async () => {
+    // The other window holds that notebook in memory and would save over the moved note.
+    await claims.refresh();
+    if (claims.ownerElsewhere(folder) !== null) throw new Error("That notebook is open in another window. Close it there first, then move the note.");
     const id = moving?.id;
     if (!id || folder === session?.folder) return;
     commitLive();
@@ -991,6 +1039,7 @@ export default function App() {
         openPageIds={openPageIds}
         busy={!!busy}
         onPickNotebook={(f) => void switchNotebook(f)}
+        openElsewhere={(f) => claims.ownerElsewhere(f) !== null}
         onNewNotebook={() => void startNewNotebook()}
         onOpenFolder={() => void openNotebookFolder()}
         notebooksFolder={notebooksFolder}

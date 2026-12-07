@@ -17,12 +17,12 @@ const recent: RecentNotebook[] = [
   { folder: "/x/Long", name: LONG, books: 1, notes: 0, openedAt: 100 },
 ];
 
-function mount(disabled = false, notebooksFolder: string | null = null) {
+function mount(disabled = false, notebooksFolder: string | null = null, openElsewhere?: (folder: string) => boolean) {
   const fns = { onPick: vi.fn(), onNew: vi.fn(), onOpenFolder: vi.fn(), onSetNotebooksFolder: vi.fn(), onRename: vi.fn(), onRemove: vi.fn(), onReveal: vi.fn() };
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
-  act(() => root.render(h(NotebookSwitcher, { name: "Sample Notebook", recent, currentFolder: "/x/Sample Notebook", disabled, notebooksFolder, ...fns })));
+  act(() => root.render(h(NotebookSwitcher, { name: "Sample Notebook", recent, currentFolder: "/x/Sample Notebook", disabled, notebooksFolder, openElsewhere, ...fns })));
   const q = (sel: string) => document.querySelector<HTMLElement>(sel);
   const byText = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === text);
   const click = (b: Element | null | undefined) => act(() => { (b as HTMLElement).click(); });
@@ -261,5 +261,27 @@ describe("tag filter that no longer matches anything", () => {
     expect(document.querySelectorAll(".dk-nb-row")).toHaveLength(2);
     act(() => root.unmount());
     el.remove();
+  });
+});
+
+describe("NotebookSwitcher notebooks open in another window", () => {
+  const elsewhere = (f: string) => f === "/x/Other Sample";
+  it("marks the notebook and still lets it be picked (the app then brings that window forward)", () => {
+    const a = mount(false, null, elsewhere);
+    a.open();
+    const row = a.q('[data-folder="/x/Other Sample"]')!;
+    expect(row.textContent).toContain("Open in another window");
+    expect(a.q('[data-folder="/x/Long"]')!.textContent).not.toContain("Open in another window");
+    a.click(row.querySelector(".dk-nb-main"));
+    expect(a.fns.onPick).toHaveBeenCalledWith("/x/Other Sample");
+    a.unmount();
+  });
+  it("cannot be removed from the list while it is open in another window", () => {
+    const a = mount(false, null, elsewhere);
+    a.open();
+    a.rowMenu("Shown Name");
+    const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === "Remove from list")!;
+    expect(remove.hasAttribute("disabled") || remove.getAttribute("aria-disabled") === "true").toBe(true);
+    a.unmount();
   });
 });
