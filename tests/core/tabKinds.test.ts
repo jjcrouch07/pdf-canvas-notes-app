@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindAt, MIN_TAB_PX, nextTabKind, parseTabKinds, pruneKinds, tabWidth, withKind } from "../../src/core/tabKinds";
+import { exactStop, kindAt, kindLetter, MIN_TAB_PX, nextTabKind, parseTabKinds, pruneKinds, tabWidth, withKind } from "../../src/core/tabKinds";
 
 describe("tab kinds", () => {
   it("cycles left, center, right, decimal, then back to left", () => {
@@ -55,5 +55,22 @@ describe("tab kinds", () => {
     expect(kindAt(undefined, 96)).toBe("left");
     expect(kindAt({ "96": "center" }, 96)).toBe("center");
     expect(kindAt({ "96": "center" }, 144)).toBe("left");
+  });
+
+  it("rounds an exact stop to a whole px", () => {
+    expect(exactStop(130.4, 624)).toBe(130);
+    expect(exactStop(130.6, 624)).toBe(131);
+  });
+
+  it("rejects exact stops out of range", () => {
+    for (const px of [0, -5, 625, NaN, Infinity]) expect(exactStop(px, 624)).toBeNull();
+    expect(exactStop(624, 624)).toBe(624);
+  });
+
+  it("gives every kind one letter", () => {
+    expect(kindLetter("left")).toBe("L");
+    expect(kindLetter("center")).toBe("C");
+    expect(kindLetter("right")).toBe("R");
+    expect(kindLetter("decimal")).toBe("D");
   });
 });

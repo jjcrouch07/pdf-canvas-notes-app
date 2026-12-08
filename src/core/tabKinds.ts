@@ -14,6 +14,16 @@ export const MIN_TAB_PX = 4;
 
 export const nextTabKind = (k: TabKind): TabKind => TAB_KINDS[(TAB_KINDS.indexOf(k) + 1) % TAB_KINDS.length];
 
+/** The one letter that marks a kind on the ruler and rails. */
+export const kindLetter = (k: TabKind): "L" | "C" | "R" | "D" => ({ left: "L", center: "C", right: "R", decimal: "D" } as const)[k];
+
+/** A stop at exactly `px` (whole px, no grid), or null when it is not a number or falls outside 1..`max`. */
+export function exactStop(px: number, max: number): number | null {
+  if (!Number.isFinite(px)) return null;
+  const r = Math.round(px);
+  return r >= 1 && r <= max ? r : null;
+}
+
 export const kindAt = (kinds: TabKinds | undefined, stop: number): TabKind => kinds?.[String(stop)] ?? "left";
 
 const isStored = (v: unknown): v is Exclude<TabKind, "left"> => v === "center" || v === "right" || v === "decimal";
