@@ -26,6 +26,11 @@ describe("tab kinds", () => {
     expect(tabWidth("left", 120, 100, { width: 5, beforeDecimal: null })).toBe(MIN_TAB_PX);
   });
 
+  it("a left tab ends exactly on its stop, even when the text stops a hair short of it", () => {
+    expect(tabWidth("left", 97.5, 100, { width: 5, beforeDecimal: null })).toBe(2.5);
+    expect(tabWidth("left", 99.9, 100, { width: 5, beforeDecimal: null })).toBeCloseTo(0.1, 5);
+  });
+
   it("returns the minimum width for non-finite input", () => {
     expect(tabWidth("right", Number.NaN, 100, { width: 30, beforeDecimal: null })).toBe(MIN_TAB_PX);
     expect(tabWidth("decimal", 0, 100, { width: Infinity, beforeDecimal: null })).toBe(MIN_TAB_PX);

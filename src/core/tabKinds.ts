@@ -58,5 +58,9 @@ export function pruneKinds(kinds: TabKinds, stops: readonly number[]): TabKinds 
 export function tabWidth(kind: TabKind, x: number, stop: number, after: { width: number; beforeDecimal: number | null }): number {
   const offset = kind === "center" ? after.width / 2 : kind === "right" ? after.width : kind === "decimal" ? (after.beforeDecimal ?? after.width) : 0;
   const w = stop - x - offset;
-  return Number.isFinite(w) ? Math.max(MIN_TAB_PX, w) : MIN_TAB_PX;
+  if (!Number.isFinite(w)) return MIN_TAB_PX;
+  // A left tab that still has room must end exactly on its stop, else the text after it sits past the stop. The floor
+  // is only for a tab with no room (text already at or past the stop) and for centre/right/decimal text that does not fit.
+  if (kind === "left" && w > 0) return w;
+  return Math.max(MIN_TAB_PX, w);
 }
