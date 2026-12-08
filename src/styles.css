@@ -150,6 +150,7 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-rail::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; border-left: 2px dotted var(--accent); opacity: 0.75; }
 .tab-rail.on::before { opacity: 1; border-left-style: solid; }
 .tab-rail .h { position: absolute; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: ns-resize; touch-action: none; pointer-events: auto; }
+.tab-rail .h { box-sizing: content-box; display: flex; align-items: center; justify-content: center; color: var(--surface); font: 700 8px/1 var(--font-mono, ui-monospace, monospace); }
 .tab-rail .h.t { top: 0; } .tab-rail .h.b { bottom: 0; }
 .tab-rail .tag { position: absolute; left: 16px; top: 0; padding: 0 4px; font: 500 10px var(--font-mono); color: var(--accent-ink); background: var(--surface); white-space: nowrap; opacity: 0; pointer-events: none; }
 .tab-rail.on .tag, .tab-rail.ghost .tag { opacity: 1; }
