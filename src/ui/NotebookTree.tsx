@@ -120,12 +120,16 @@ export function NotebookTree(p: Props) {
           { label: "Delete note…", danger: true, onSelect: () => p.onDeleteNote(m.id) },
         ];
 
+  // In group-by-tag mode a note can appear under several tags; only its first row gets the open panel.
+  let panelShown = false;
   const row = (kind: Kind, id: string, rawTitle: string, keySuffix = "") => {
     const title = rawTitle.trim() || "Untitled";
     const on = (kind === "book" ? p.openBookIds : p.openPageIds).has(id);
     const item: Item = kind === "book" ? { kind: "book", bookId: id } : { kind: "note", pageId: id };
     const Icon = kind === "book" ? BookOpen : FileText;
     const noteTags = kind === "note" ? p.data.pages[id]?.tags ?? [] : [];
+    const showPanel = kind === "note" && tagPanel === id && !panelShown;
+    if (showPanel) panelShown = true;
     return (
       <Fragment key={id + keySuffix}>
       <div
@@ -178,7 +182,7 @@ export function NotebookTree(p: Props) {
           </>
         )}
       </div>
-      {tagPanel === id && kind === "note" && (
+      {showPanel && (
         <div className="dk-tagpanel" role="group" aria-label={"Tags for " + title}>
           {tagList.length === 0 ? (
             <p className="dk-empty">Add tags in the Tags section first.</p>

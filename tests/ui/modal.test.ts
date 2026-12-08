@@ -20,8 +20,8 @@ describe("Modal focus", () => {
       }),
     ));
     render();
-    const section = el.querySelector<HTMLInputElement>('input[aria-label="Section"]')!;
-    expect(document.activeElement).toBe(el.querySelector('input[aria-label="Name"]')); // starts on the name field
+    const section = document.querySelector<HTMLInputElement>('input[aria-label="Section"]')!;
+    expect(document.activeElement).toBe(document.querySelector('input[aria-label="Name"]')); // starts on the name field
     act(() => section.focus());
     render(); // a keystroke in the section field re-renders the app
     render();
@@ -30,3 +30,18 @@ describe("Modal focus", () => {
     el.remove();
   });
 });
+
+describe("Modal placement", () => {
+  it("draws into document.body, not inside a clipped or transformed parent such as the sidebar", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    act(() => root.render(h(Modal, { title: "Delete tag", confirmLabel: "Delete", onConfirm: vi.fn(), onCancel: vi.fn() })));
+    const backdrop = document.querySelector(".backdrop")!;
+    expect(backdrop.parentElement).toBe(document.body);
+    expect(el.querySelector(".backdrop")).toBeNull();
+    act(() => root.unmount());
+    el.remove();
+  });
+});
+

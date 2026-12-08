@@ -1,6 +1,7 @@
 import { newId } from "./highlight";
 import { migrateSectionsToNotes } from "./migrate";
 import { normalizeNotes } from "./noteTree";
+import { noteTagList } from "./noteTags";
 import type { Highlight, NotebookData, NotePage, Textbook } from "./types";
 
 /**
@@ -150,6 +151,9 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
     }
   }
 
+  // Tags only used on notes join the list now, so they stay when their last note goes.
+  const list = noteTagList(data);
+  if (list.length > 0) data.noteTags = list;
   return { data, warnings, migrated };
 }
 

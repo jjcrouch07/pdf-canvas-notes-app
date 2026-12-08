@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 interface Props {
   title: string;
@@ -32,7 +33,8 @@ export function Modal({ title, body, confirmLabel, danger, busy, input, extra, b
   }, []);
   const ok = (!input || value.trim() !== "") && !blocked;
   const submit = () => { if (ok && !busy) onConfirm(value.trim()); };
-  return (
+  // Drawn into document.body: inside the sidebar, its transformed, clipped panel would shrink and cut the dialog.
+  return createPortal(
     <div className="backdrop" role="presentation">
       <form className="modal" role="dialog" aria-modal="true" aria-label={title} onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <h3>{title}</h3>
@@ -49,6 +51,7 @@ export function Modal({ title, body, confirmLabel, danger, busy, input, extra, b
           <button type="submit" className={"btn " + (danger ? "danger" : "pri")} disabled={busy || !ok}>{busy ? <><span className="spinner" aria-hidden />Working…</> : confirmLabel}</button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

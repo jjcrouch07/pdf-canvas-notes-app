@@ -55,6 +55,11 @@ describe("note tag styles", () => {
     expect(body(".dk-row-acts")).toContain("opacity: 0");
     expect(body(".dk-addtag")).toContain("white-space: nowrap");
   });
+  it("the hidden + tag button takes no width, so titles keep their room until hover, focus, selection or an open panel", () => {
+    expect(body(".dk-addtag")).toContain("display: none");
+    const shown = rules(docks).filter(([s, b]) => s.includes(".dk-addtag") && b.includes("display: inline-block")).map(([s]) => s).join(",");
+    for (const part of [".dk-row:hover .dk-addtag", ".dk-row:focus-within .dk-addtag", ".dk-row--on .dk-addtag", '.dk-addtag[aria-expanded="true"]']) expect(shown, part).toContain(part);
+  });
   it("the row text column can shrink below its content", () => expect(body(".dk-row-main")).toContain("min-width: 0"));
 });
 

@@ -8,7 +8,7 @@ beforeAll(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-afterEach(() => { document.body.innerHTML = ""; });
+afterEach(() => { document.body.innerHTML = ""; window.localStorage.clear(); }); // Group by tag is remembered in localStorage
 
 const LONG = "W".repeat(300);
 const page = (id: string, title: string): NotePage => ({ id, title, created: 1, doc: { type: "doc", content: [] } });
@@ -258,6 +258,7 @@ describe("NotebookTree tags", () => {
     m.unmount();
   });
   const listed: NotebookData = { ...tagged, noteTags: ["Test 1", "Final"] };
+  const addTagBtns = (title: string) => [...document.querySelectorAll<HTMLButtonElement>(`button[aria-label="Tag ${title}"]`)];
   const addTagBtn = (title: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="Tag ${title}"]`);
   it("shows a note's tags as chips in its row", () => {
     const m = mount({ data: listed });
@@ -309,6 +310,13 @@ describe("NotebookTree tags", () => {
     m.setValue(input, "Quiz");
     m.key(input, "Enter");
     expect(m.fns.onCreateNoteTag).toHaveBeenCalledWith("Quiz");
+    m.unmount();
+  });
+  it("in group-by-tag mode a note listed under two tags opens one panel, not two", () => {
+    const m = mount({ data: listed });
+    m.click(m.q('button[aria-label="Group notes by tag"]'));
+    m.click(addTagBtns("Epsilon delta")[0]);
+    expect(document.querySelectorAll('[role="group"][aria-label="Tags for Epsilon delta"]').length).toBe(1);
     m.unmount();
   });
   it("disables + tag while busy", () => {

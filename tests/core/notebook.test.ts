@@ -287,6 +287,13 @@ describe("noteTags", () => {
     files.set("notes.json", files.get("notes.json")!.replace('"removedFiles"', '"noteTags": [1, 2], "removedFiles"'));
     expect((await loadNotebook(fs)).data.noteTags).toBeUndefined();
   });
+  it("an old file with tagged notes and no list loads with the tags in the list, so they outlive their notes", async () => {
+    const { fs } = memFs();
+    const data = sample();
+    data.pages.p1 = page("p1", { tags: ["Final"] });
+    await saveNotes(fs, data);
+    expect((await loadNotebook(fs)).data.noteTags).toEqual(["Final"]);
+  });
   it("does not write an empty list", async () => {
     const { fs, files } = memFs();
     const data = sample();
