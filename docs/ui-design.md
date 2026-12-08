@@ -87,8 +87,18 @@ Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one t
 with tab stops; the page; a status bar.
 
 **Tab stop kinds.** Each tab stop is left, center, right or decimal (decimal puts the first "." of the text after
-the tab on the stop, or ends the text there when it has none). Clicking a marker on the ruler cycles the kind; the
-marker's shape shows it. Notes saved before kinds existed load with every stop left.
+the tab on the stop, or ends the text there when it has none). Each ruler marker is a small chip with its
+kind letter (L, C, R, D); clicking one opens a menu to choose the kind or remove the stop, and dragging moves it. The
+dotted rails in the note show the letter on their end handles for non-left stops. Notes saved before kinds existed load
+with every stop left.
+
+**Exact stops.** Option-click a character in the note to put a stop at that character's left edge on the selected
+lines (whole px, no eighth-inch snap, within the text column). Option-click a rail to remove its stop. Ruler clicks
+and dragging still snap to the eighth-inch grid.
+
+**Pasting tab stops.** A pasted first line brings its stops when the line it lands in has none; a line that already has
+stops keeps them. Whole lines pasted after the first keep their own stops. Tab characters in pasted plain text become
+tabs.
 
 **Lists.** Typing `1.`, `1)`, `a.`, `A.`, `i.` or `I.` (then a space) starts a numbered list; `)` markers show a `)`.
 A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
