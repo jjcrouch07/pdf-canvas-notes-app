@@ -159,4 +159,39 @@ describe("tab stop kinds", () => {
     e.commands.resizeTabStop({ stop: 96, oldA: 0, oldB: 2, a: 0, b: 1, kind: "decimal" });
     expect(tabBlocks(e.state.doc).map((b) => b.stops)).toEqual([[96], [96], []]);
   });
+
+  describe("addTabStopExact", () => {
+    it("adds the stop at the exact px, with no grid snap", () => {
+      const e = make({ type: "doc", content: [para("hello")] });
+      e.commands.setTextSelection(2);
+      e.commands.addTabStopExact(131, 624);
+      expect(stops(e)).toEqual([131]);
+    });
+    it("applies to every selected line", () => {
+      const e = make({ type: "doc", content: [para("one"), para("two")] });
+      e.commands.setTextSelection({ from: 2, to: 8 });
+      e.commands.addTabStopExact(131, 624);
+      expect(tabBlocks(e.state.doc).map((b) => b.stops)).toEqual([[131], [131]]);
+    });
+    it("twice at one px keeps one stop and its kind", () => {
+      const e = make({ type: "doc", content: [para("hello")] });
+      e.commands.setTextSelection(2);
+      e.commands.addTabStopExact(131, 624, "center");
+      e.commands.addTabStopExact(131, 624);
+      expect(stops(e)).toEqual([131]);
+      expect(tabBlocks(e.state.doc)[0].kinds).toEqual({ "131": "center" });
+    });
+    it("does nothing out of range", () => {
+      const e = make({ type: "doc", content: [para("hello")] });
+      e.commands.setTextSelection(2);
+      expect(e.commands.addTabStopExact(700, 624)).toBe(false);
+      expect(stops(e)).toEqual([]);
+    });
+    it("keeps stops sorted", () => {
+      const e = make({ type: "doc", content: [para("hello", { tabStops: [36] })] });
+      e.commands.setTextSelection(2);
+      e.commands.addTabStopExact(131, 624);
+      expect(stops(e)).toEqual([36, 131]);
+    });
+  });
 });
