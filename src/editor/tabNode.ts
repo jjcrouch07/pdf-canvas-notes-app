@@ -1,6 +1,6 @@
 import { Node, type CommandProps } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
-import { kindAt, parseTabKinds, tabWidth, type TabKinds } from "../core/tabKinds";
+import { kindAt, parseTabKinds, splitLead, tabWidth, type TabKinds } from "../core/tabKinds";
 import { measureAfterTab, offsetFromRoot, rangeWidth } from "./tabMeasure";
 
 /** Where tabs land when a paragraph has no stops (or the text is past its last one): every half inch at 96 dpi. */
@@ -59,7 +59,13 @@ export const Tab = Node.create({
             // Left to right, one at a time: a tab's position depends on the tabs before it.
             // CSS zoom scales client rects but not offsetLeft, so measured text is divided by the live scale.
             const scale = view.dom.offsetWidth ? view.dom.getBoundingClientRect().width / view.dom.offsetWidth : 1;
-            for (const el of Array.from(view.dom.querySelectorAll<HTMLElement>(".tab-char"))) {
+            // A `.tab-lead` spacer starts each segment of a line with a split stop; it stays 0 unless the tab that ends
+            // its segment lands on a split stop, when it moves the label so the label ends on the stop.
+            let pendingLead: HTMLElement | null = null;
+            for (const el of Array.from(view.dom.querySelectorAll<HTMLElement>(".tab-lead, .tab-char"))) {
+              if (el.classList.contains("tab-lead")) { el.style.width = "0px"; pendingLead = el; continue; }
+              const lead = pendingLead;
+              pendingLead = null;
               let stops: number[] = [];
               let kinds: TabKinds = {};
               try {
@@ -72,7 +78,9 @@ export const Tab = Node.create({
               const x = offsetFromRoot(el.getBoundingClientRect(), view.dom.getBoundingClientRect(), scale);
               const stop = nextTabStop(x, stops);
               const kind = stops.includes(stop) ? kindAt(kinds, stop) : "left";
-              const width = tabWidth(kind, x, stop, kind === "left" ? { width: 0, beforeDecimal: null } : measureAfterTab(el, (r) => rangeWidth(r, scale)));
+              if (kind === "split" && lead) lead.style.width = `${splitLead(x, stop)}px`;
+              const plain = kind === "left" || kind === "split";
+              const width = tabWidth(kind, x, stop, plain ? { width: 0, beforeDecimal: null } : measureAfterTab(el, (r) => rangeWidth(r, scale)));
               el.style.width = `${width}px`;
             }
           };
