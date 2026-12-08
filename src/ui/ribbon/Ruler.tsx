@@ -27,7 +27,7 @@ interface Props {
   onPullDrop?: (px: number, clientY: number) => void;
 }
 
-const KIND_NAMES: Record<TabKind, string> = { left: "Left", center: "Center", right: "Right", decimal: "Decimal" };
+const KIND_NAMES: Record<TabKind, string> = { left: "Left", center: "Center", right: "Right", decimal: "Decimal", split: "Split" };
 /** Screen px a marker may move between press and release and still count as a click. */
 const CLICK_SLOP = 4;
 
