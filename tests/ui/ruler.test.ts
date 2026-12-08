@@ -31,6 +31,11 @@ describe("Ruler", () => {
     expect(marks[1].classList.contains("k-left")).toBe(true);
   });
 
+  it("shows each stop's kind as a letter on its marker", () => {
+    act(() => root.render(createElement(Ruler, { ...base, tabStops: [36, 72, 120], tabKinds: { "72": "center", "120": "decimal" }, onAddTab: () => {}, onRemoveTab: () => {} })));
+    expect(Array.from(host.querySelectorAll(".mk .mk-l"), (n) => n.textContent)).toEqual(["L", "C", "D"]);
+  });
+
   it("a click on a marker changes its kind to the next one and does not remove or move it", () => {
     const kinds: [number, string][] = [];
     const calls: string[] = [];

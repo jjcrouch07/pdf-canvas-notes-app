@@ -30,13 +30,11 @@
 .ruler .ind { position: absolute; width: 0; height: 0; margin-left: -5px; border-inline: 5px solid transparent; cursor: ew-resize; touch-action: none; }
 .ruler .ind.top { top: 0; border-top: 7px solid var(--accent); }
 .ruler .ind.bot { bottom: 0; border-bottom: 7px solid var(--accent); }
-.ruler .mk { position: absolute; bottom: 0; width: 10px; height: 11px; margin-left: -5px; cursor: grab; touch-action: none; }
-.ruler .mk::before { content: ""; position: absolute; left: 4px; bottom: 0; width: 2px; height: 10px; background: var(--accent); }
-.ruler .mk::after { content: ""; position: absolute; left: 4px; bottom: 0; width: 6px; height: 2px; background: var(--accent); }
-.ruler .mk.k-center::after { left: 0; width: 10px; }
-.ruler .mk.k-right::after { left: 0; width: 6px; }
-.ruler .mk.k-decimal::after { left: 0; width: 10px; }
-.ruler .mk.k-decimal { background: radial-gradient(circle at 8.5px 4px, var(--accent) 1.6px, transparent 2px); }
+/* A stop marker: a small chip carrying the kind letter (L, C, R, D), with a stem down to the baseline. */
+.ruler .mk { position: absolute; bottom: 0; width: 15px; height: 17px; margin-left: -7px; cursor: grab; touch-action: none; }
+.ruler .mk::before { content: ""; position: absolute; left: 6px; bottom: 0; width: 2px; height: 5px; background: var(--accent); }
+.ruler .mk .mk-l { position: absolute; left: 0; top: 0; width: 15px; height: 13px; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 3px 3px 0 0; background: var(--surface); color: var(--accent); font: 700 9px/10px var(--font-mono, ui-monospace, monospace); text-align: center; pointer-events: none; }
+.ruler .mk:not(.k-left) .mk-l { background: var(--accent); color: var(--surface); }
 
 .clip-chip { align-self: center; margin: 0 0 4px auto; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 10px; font: inherit; font-size: 11px; font-weight: 700; border: 1px solid var(--note-line); background: var(--note-tint); color: #8a5a00; }
 .clip-chip .dotc { width: 7px; height: 7px; border-radius: 50%; background: var(--hl); }

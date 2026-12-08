@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { kindAt, nextTabKind, type TabKind, type TabKinds } from "../../core/tabKinds";
+import { kindAt, kindLetter, nextTabKind, type TabKind, type TabKinds } from "../../core/tabKinds";
 import { INDENT_PX } from "../../editor/indent";
 import { inchTicks, indentToX, rulerLayout, snapTabStop, xToIndent } from "./rulerGeometry";
 
@@ -104,7 +104,9 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
         <span className="ind bot" style={{ left: indentToX(indent, zoom) }} onPointerDown={dragIndent} aria-hidden />
         {tabStops.map((s) => (
           <span key={s} className={`mk k-${kindAt(tabKinds, s)}`} style={{ left: s * zoom }} role="button" aria-label={`${kindAt(tabKinds, s)} tab stop at ${inches(s)} inches. Click to change the kind, double-click to remove`} title={`${kindAt(tabKinds, s)} tab stop (click to change, double-click to remove)`}
-            onPointerDown={(e) => dragTab(e, s)} onDoubleClick={() => onRemoveTab(s)} />
+            onPointerDown={(e) => dragTab(e, s)} onDoubleClick={() => onRemoveTab(s)}>
+            <span className="mk-l" aria-hidden>{kindLetter(kindAt(tabKinds, s))}</span>
+          </span>
         ))}
       </div>
     </div>
