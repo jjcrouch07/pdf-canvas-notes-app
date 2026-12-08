@@ -187,6 +187,13 @@ describe("tab stop kinds", () => {
       expect(e.commands.addTabStopExact(700, 624)).toBe(false);
       expect(stops(e)).toEqual([]);
     });
+    it("skips paragraphs inside table cells when the selection runs into a table", () => {
+      const cell: JSONContent = { type: "tableCell", content: [para("cell")] };
+      const e = make({ type: "doc", content: [para("above"), { type: "table", content: [{ type: "tableRow", content: [cell] }] }] });
+      e.commands.setTextSelection({ from: 2, to: e.state.doc.content.size - 3 });
+      e.commands.addTabStopExact(131, 624);
+      expect(tabBlocks(e.state.doc).slice(0, 2).map((b) => [b.inTable, b.stops])).toEqual([[false, [131]], [true, []]]);
+    });
     it("keeps stops sorted", () => {
       const e = make({ type: "doc", content: [para("hello", { tabStops: [36] })] });
       e.commands.setTextSelection(2);

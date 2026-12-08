@@ -92,6 +92,14 @@ describe("Ruler", () => {
     expect(document.activeElement).toBe(items()[0]);
   });
 
+  it("a click on an off-grid marker opens the menu and does not move the stop to the grid", () => {
+    const calls: string[] = [];
+    renderWith({ tabStops: [131], onAddTab: () => calls.push("add"), onRemoveTab: () => calls.push("remove") });
+    clickMarker();
+    expect(menu()).not.toBeNull();
+    expect(calls).toEqual([]);
+  });
+
   it("dragging a marker does not open the menu", () => {
     renderWith({});
     fire(host.querySelector(".mk")!, "pointerdown", 0, 10);

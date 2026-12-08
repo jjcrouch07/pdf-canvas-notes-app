@@ -10,11 +10,16 @@ afterEach(() => { editor?.destroy(); editor = null; });
 const para = (t: string): JSONContent => ({ type: "paragraph", content: [{ type: "text", text: t }] });
 const make = (content: JSONContent): Editor => (editor = new Editor({ element: document.createElement("div"), extensions: noteExtensions(), content }));
 
-/** A view with no layout: the click lands at `pos`, whose left edge is `left`; the editor box starts at `rootLeft`, `shown` px wide for `layout` px of layout (zoom = shown / layout). */
-const fakeView = (o: { pos: number | null; left: number; rootLeft: number; shown?: number; layout?: number }): EditorView =>
+/**
+ * A view with no layout: the click lands nearest the gap at `pos`; `gaps` gives each gap's left edge (`left` for any other);
+ * the editor box starts at `rootLeft`, `shown` px wide for `layout` px of layout (zoom = shown / layout). `offset` is the
+ * gap's offset in its line and `size` the line's length.
+ */
+const fakeView = (o: { pos: number | null; left: number; rootLeft: number; shown?: number; layout?: number; gaps?: Record<number, number>; offset?: number; size?: number }): EditorView =>
   ({
     posAtCoords: () => (o.pos === null ? null : { pos: o.pos, inside: -1 }),
-    coordsAtPos: () => ({ left: o.left, right: o.left, top: 0, bottom: 10 }),
+    coordsAtPos: (p: number) => ({ left: o.gaps?.[p] ?? o.left, right: o.left, top: 0, bottom: 10 }),
+    state: { doc: { resolve: () => ({ parentOffset: o.offset ?? 1, parent: { content: { size: o.size ?? 10 } } }) } },
     dom: { getBoundingClientRect: () => ({ left: o.rootLeft, width: o.shown ?? 600 }), offsetWidth: o.layout ?? 600 },
   }) as unknown as EditorView;
 
@@ -31,10 +36,23 @@ function mousedown(e: Editor, init: MouseEventInit, left = 230): MouseEvent {
 
 describe("stopFromClick", () => {
   it("returns the left edge of the nearest character", () => {
-    expect(stopFromClick(fakeView({ pos: 3, left: 230, rootLeft: 100 }), 0, 0, 624)).toBe(130);
+    expect(stopFromClick(fakeView({ pos: 3, left: 230, rootLeft: 100 }), 235, 0, 624)).toBe(130);
   });
   it("divides out zoom", () => {
-    expect(stopFromClick(fakeView({ pos: 3, left: 360, rootLeft: 100, shown: 1200, layout: 600 }), 0, 0, 624)).toBe(130);
+    expect(stopFromClick(fakeView({ pos: 3, left: 360, rootLeft: 100, shown: 1200, layout: 600 }), 365, 0, 624)).toBe(130);
+  });
+  it("uses the left edge of the character under the pointer, even on its right half", () => {
+    // The nearest gap is 3 (left 230), but the pointer (225) is over the character between gaps 2 (left 210) and 3.
+    expect(stopFromClick(fakeView({ pos: 3, left: 230, gaps: { 2: 210, 3: 230 }, rootLeft: 100 }), 225, 0, 624)).toBe(110);
+  });
+  it("uses the gap itself when the pointer is at or right of it", () => {
+    expect(stopFromClick(fakeView({ pos: 2, left: 210, gaps: { 2: 210, 3: 230 }, rootLeft: 100 }), 214, 0, 624)).toBe(110);
+  });
+  it("uses the first gap for a click left of the first character of a line", () => {
+    expect(stopFromClick(fakeView({ pos: 3, left: 230, gaps: { 2: 210, 3: 230 }, rootLeft: 100, offset: 0 }), 225, 0, 624)).toBe(130);
+  });
+  it("returns null for a click in empty space beyond the end of the line", () => {
+    expect(stopFromClick(fakeView({ pos: 3, left: 230, rootLeft: 100, offset: 4, size: 4 }), 400, 0, 624)).toBeNull();
   });
   it("returns null when the click is outside the text", () => {
     expect(stopFromClick(fakeView({ pos: 3, left: 800, rootLeft: 100 }), 0, 0, 624)).toBeNull();

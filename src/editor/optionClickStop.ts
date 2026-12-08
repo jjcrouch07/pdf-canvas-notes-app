@@ -4,9 +4,14 @@ import type { EditorView } from "@tiptap/pm/view";
 import { exactStop } from "../core/tabKinds";
 import { offsetFromRoot } from "./tabMeasure";
 
+/** A click this far (px) right of the last character of a line is in empty space, not on text. */
+const END_SLACK = 4;
+
 /**
- * Where a click puts a tab stop: the left edge of the character edge nearest the click, in unzoomed px from the text's
- * left edge (the same origin tabs are measured from). Null when the click is not on text or lands outside 1..`maxPx`.
+ * Where a click puts a tab stop: the left edge of the character under the pointer, in unzoomed px from the text's left
+ * edge (the same origin tabs are measured from). `posAtCoords` gives the nearest gap between characters, so a click on a
+ * character's right half is moved back one. Null when the click is not on text (including empty space after the end of
+ * a line) or lands outside 1..`maxPx`.
  */
 export function stopFromClick(view: EditorView, clientX: number, clientY: number, maxPx: number): number | null {
   const hit = view.posAtCoords({ left: clientX, top: clientY });
@@ -14,7 +19,13 @@ export function stopFromClick(view: EditorView, clientX: number, clientY: number
   const root = view.dom.getBoundingClientRect();
   const scale = view.dom.offsetWidth ? root.width / view.dom.offsetWidth : 1;
   if (!scale) return null;
-  return exactStop(offsetFromRoot(view.coordsAtPos(hit.pos), root, scale), maxPx);
+  const gap = view.coordsAtPos(hit.pos).left;
+  const $pos = view.state.doc.resolve(hit.pos);
+  let pos = hit.pos;
+  if (clientX < gap && $pos.parentOffset > 0) pos = hit.pos - 1;
+  else if (clientX >= gap && $pos.parentOffset >= $pos.parent.content.size && clientX - gap > END_SLACK) return null;
+  const left = pos === hit.pos ? gap : view.coordsAtPos(pos).left;
+  return exactStop(offsetFromRoot({ left }, root, scale), maxPx);
 }
 
 /** Option-click a character to add a tab stop at its left edge on the selected lines. The selection does not move. */

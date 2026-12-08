@@ -73,8 +73,9 @@ export const TabStops = Extension.create({
     ];
   },
   addCommands() {
-    const edit = (change: (s: Stops) => Stops) => ({ state, tr, dispatch }: CommandProps) => {
+    const edit = (change: (s: Stops) => Stops, skipTables = false) => ({ state, tr, dispatch }: CommandProps) => {
       state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+        if (skipTables && (node.type.name === "table" || node.type.name === "tableCell" || node.type.name === "tableHeader")) return false;
         if (node.type.name !== "paragraph" && node.type.name !== "heading") return;
         const before = read(node.attrs);
         const after = change(before);
@@ -119,7 +120,7 @@ export const TabStops = Extension.create({
       },
       addTabStopExact: (px: number, max: number, kind?: TabKind) => {
         const g = exactStop(px, max);
-        return g === null ? () => false : edit((s) => add(s, g, kind));
+        return g === null ? () => false : edit((s) => add(s, g, kind), true);
       },
       removeTabStop: (px: number) => edit((s) => drop(s, px)),
       setTabStopKind: ({ stop, kind }) => edit((s) => (s.stops.includes(stop) ? { stops: s.stops, kinds: withKind(s.kinds, stop, kind) } : s)),

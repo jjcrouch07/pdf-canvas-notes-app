@@ -83,9 +83,10 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointerup", up);
       if (Math.abs(ev.clientY - sy) > 20) return onRemoveTab(stop);
+      // A click (the pointer barely moved) opens the menu. Checked first so an exact, off-grid stop is not snapped by a click.
+      if (Math.abs(ev.clientX - sx) <= CLICK_SLOP) { setMenu({ stop, left: box.left, top: box.bottom + 4 }); return; }
       const to = snapTabStop(stop + (ev.clientX - sx) / zoom, contentPx);
       if (to !== null && to !== stop) { onRemoveTab(stop); onAddTab(to, kindAt(tabKinds, stop)); }
-      else if (Math.abs(ev.clientX - sx) <= CLICK_SLOP) setMenu({ stop, left: box.left, top: box.bottom + 4 });
     };
     window.addEventListener("pointerup", up);
   };
