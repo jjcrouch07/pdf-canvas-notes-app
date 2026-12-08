@@ -1,6 +1,7 @@
 import { newId } from "./highlight";
 import { migrateSectionsToNotes } from "./migrate";
 import { normalizeNotes } from "./noteTree";
+import { noteTagList } from "./noteTags";
 import type { Highlight, NotebookData, NotePage, Textbook } from "./types";
 
 /**
@@ -104,6 +105,8 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
       data.removedFiles = Array.isArray(removed) && removed.every((x) => typeof x === "string") ? (removed as string[]) : [];
       const tags = notes.value.tags;
       if (Array.isArray(tags) && tags.length > 0 && tags.every((x) => typeof x === "string")) data.tags = tags as string[];
+      const noteTags = notes.value.noteTags;
+      if (Array.isArray(noteTags) && noteTags.length > 0 && noteTags.every((x) => typeof x === "string")) data.noteTags = noteTags as string[];
       let noDoc = 0;
       let loadedPages = Object.fromEntries(
         Object.entries(pages as Record<string, NotePage>).map(([id, page]) => {
@@ -148,6 +151,9 @@ export async function loadNotebook(fs: NotebookFs): Promise<{ data: NotebookData
     }
   }
 
+  // Tags only used on notes join the list now, so they stay when their last note goes.
+  const list = noteTagList(data);
+  if (list.length > 0) data.noteTags = list;
   return { data, warnings, migrated };
 }
 
@@ -159,7 +165,7 @@ async function atomicSave(fs: NotebookFs, name: string, version: number, payload
 }
 
 export const saveNotes = (fs: NotebookFs, data: NotebookData): Promise<void> =>
-  atomicSave(fs, NOTES, NOTES_VERSION, { version: NOTES_VERSION, books: data.books, order: data.order, pages: data.pages, removedFiles: data.removedFiles, ...(data.tags?.length ? { tags: data.tags } : {}) });
+  atomicSave(fs, NOTES, NOTES_VERSION, { version: NOTES_VERSION, books: data.books, order: data.order, pages: data.pages, removedFiles: data.removedFiles, ...(data.tags?.length ? { tags: data.tags } : {}), ...(data.noteTags?.length ? { noteTags: data.noteTags } : {}) });
 
 export const saveAnnotations = (fs: NotebookFs, data: NotebookData): Promise<void> =>
   atomicSave(fs, ANNOTATIONS, ANNOTATIONS_VERSION, { version: ANNOTATIONS_VERSION, highlights: data.highlights });

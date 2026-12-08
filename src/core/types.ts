@@ -42,6 +42,8 @@ export interface NotebookData {
   highlights: Highlight[];
   /** Textbook files the user removed from the notebook, so a rescan does not bring them back. */
   removedFiles: string[];
+  /** The notebook's list of tags notes may use (for example Test 1). Absent when none. */
+  noteTags?: string[];
   /** Free-form tags on the notebook (for example Gen-Ed, Major). Absent when none. */
   tags?: string[];
 }
