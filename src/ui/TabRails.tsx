@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { kindLetter } from "../core/tabKinds";
 import { snapTabStop } from "./ribbon/rulerGeometry";
 import { appendBlankLines, dropTrailingBlankLines, linesBelowLast } from "../editor/placeCaret";
 import { pullTarget, tabBlocks, tabRuns, type TabRun } from "../editor/tabRuns";
@@ -102,6 +103,7 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
   const dragSideways = (run: TabRun) => (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editor || e.button || e.target !== e.currentTarget) return;
     e.preventDefault(); e.stopPropagation();
+    if (e.altKey) { setHover(null); editor.commands.removeTabStopFromBlocks({ stop: run.stop, a: run.a, b: run.b }); return; }
     let stop = run.stop;
     const move = (ev: PointerEvent) => {
       const left = box.current?.getBoundingClientRect().left ?? 0;
@@ -133,9 +135,9 @@ export function TabRails({ editor, zoom, ghost, contentPx }: Props) {
         return (
           <div key={`${r.stop}-${r.a}`} className={"tab-rail" + (on ? " on" : "")} style={{ left: originX + r.stop, top: r.top - PAD, height: r.height + 2 * PAD }}
             onPointerEnter={() => setHover(r)} onPointerLeave={() => setHover(null)}>
-            <span className="grab" title="Drag sideways to move this stop" onPointerDown={dragSideways(r)} />
-            <span className="h t" onPointerDown={dragEnd(r, true)} />
-            <span className="h b" onPointerDown={dragEnd(r, false)} />
+            <span className="grab" title="Drag sideways to move this stop. Option-click removes it." onPointerDown={dragSideways(r)} />
+            <span className="h t" onPointerDown={dragEnd(r, true)}>{r.kind === "left" ? null : kindLetter(r.kind)}</span>
+            <span className="h b" onPointerDown={dragEnd(r, false)}>{r.kind === "left" ? null : kindLetter(r.kind)}</span>
             <span className="tag">
               {`${inches(r.stop)}″ · ${r.kind === "left" ? "" : `${r.kind} · `}${lines(r.b - r.a + 1)}`}
               <button type="button" className="x" aria-label={`Remove the ${inches(r.stop)} inch stop from ${lines(r.b - r.a + 1)}`} title="Remove this stop"

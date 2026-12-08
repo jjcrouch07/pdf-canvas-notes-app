@@ -1,5 +1,5 @@
 import { Extension, type CommandProps } from "@tiptap/core";
-import { kindAt, parseTabKinds, pruneKinds, withKind, type TabKind, type TabKinds } from "../core/tabKinds";
+import { exactStop, kindAt, parseTabKinds, pruneKinds, withKind, type TabKind, type TabKinds } from "../core/tabKinds";
 import { tabBlocks } from "./tabRuns";
 
 /** Tab stops sit on an eighth-inch grid (12 px at 96 dpi). */
@@ -11,6 +11,8 @@ declare module "@tiptap/core" {
       /** Add a stop to the selected lines; `kind` sets how text lines up on it (a stop the line already has keeps its kind when none is given). */
       addTabStop: (px: number, kind?: TabKind) => ReturnType;
       removeTabStop: (px: number) => ReturnType;
+      /** Add a stop at exactly `px` (whole px, no grid snap, at most `max`) to the selected lines. */
+      addTabStopExact: (px: number, max: number, kind?: TabKind) => ReturnType;
       /** Change the kind of `stop` on the selected lines that have it. */
       setTabStopKind: (o: { stop: number; kind: TabKind }) => ReturnType;
       /** Add `stop` to lines a..b (indexes into `tabBlocks`). */
@@ -71,8 +73,9 @@ export const TabStops = Extension.create({
     ];
   },
   addCommands() {
-    const edit = (change: (s: Stops) => Stops) => ({ state, tr, dispatch }: CommandProps) => {
+    const edit = (change: (s: Stops) => Stops, skipTables = false) => ({ state, tr, dispatch }: CommandProps) => {
       state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+        if (skipTables && (node.type.name === "table" || node.type.name === "tableCell" || node.type.name === "tableHeader")) return false;
         if (node.type.name !== "paragraph" && node.type.name !== "heading") return;
         const before = read(node.attrs);
         const after = change(before);
@@ -114,6 +117,10 @@ export const TabStops = Extension.create({
       addTabStop: (px: number, kind?: TabKind) => {
         const g = onGrid(px);
         return g === null ? () => false : edit((s) => add(s, g, kind));
+      },
+      addTabStopExact: (px: number, max: number, kind?: TabKind) => {
+        const g = exactStop(px, max);
+        return g === null ? () => false : edit((s) => add(s, g, kind), true);
       },
       removeTabStop: (px: number) => edit((s) => drop(s, px)),
       setTabStopKind: ({ stop, kind }) => edit((s) => (s.stops.includes(stop) ? { stops: s.stops, kinds: withKind(s.kinds, stop, kind) } : s)),

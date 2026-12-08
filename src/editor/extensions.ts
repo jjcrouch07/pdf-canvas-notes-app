@@ -14,6 +14,9 @@ import { ListExit } from "./listExit";
 import { ListItemFont } from "./listItemFont";
 import { Tab } from "./tabNode";
 import { TabStops } from "./tabStops";
+import { PasteTabStops } from "./pasteTabStops";
+import { OptionClickStop } from "./optionClickStop";
+import { TEXT_W_PX } from "../ui/ribbon/rulerGeometry";
 import { HighlightQuote, type HighlightQuoteOptions } from "./highlightQuote";
 import { StyledOrderedList } from "./orderedListStyle";
 
@@ -28,7 +31,7 @@ export function noteExtensions(
     TextStyle, Color, FontFamily, FontSize,
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
-    Indent, TabStops, Tab, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
+    Indent, TabStops, OptionClickStop.configure({ maxPx: TEXT_W_PX }), PasteTabStops, Tab, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
     StyledOrderedList,
     HighlightQuote.configure(quote ?? {}),
