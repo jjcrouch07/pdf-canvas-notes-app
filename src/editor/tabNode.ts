@@ -72,7 +72,7 @@ export const Tab = Node.create({
               const x = offsetFromRoot(el.getBoundingClientRect(), view.dom.getBoundingClientRect(), scale);
               const stop = nextTabStop(x, stops);
               const kind = stops.includes(stop) ? kindAt(kinds, stop) : "left";
-              const width = kind === "left" ? Math.max(4, stop - x) : tabWidth(kind, x, stop, measureAfterTab(el, (r) => rangeWidth(r, scale)));
+              const width = tabWidth(kind, x, stop, kind === "left" ? { width: 0, beforeDecimal: null } : measureAfterTab(el, (r) => rangeWidth(r, scale)));
               el.style.width = `${width}px`;
             }
           };

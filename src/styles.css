@@ -159,7 +159,7 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-rail .tag .x:hover { background: var(--accent-tint); }
 .tab-rail .tag .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tab-rail.ghost { pointer-events: none; opacity: 0.8; }
-.tab-char { display: inline-block; min-width: 4px; height: 1em; vertical-align: baseline; }
+.tab-char { display: inline-block; height: 1em; vertical-align: baseline; }
 .notes-editor p { margin: 0 0 6px; }
 .notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
 .notes-editor li::marker { font-family: var(--marker-font-family, inherit); font-size: var(--marker-font-size, inherit); color: var(--marker-color, inherit); }
