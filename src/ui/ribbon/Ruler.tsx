@@ -1,5 +1,6 @@
-import { useMemo, useRef } from "react";
-import { kindAt, kindLetter, nextTabKind, type TabKind, type TabKinds } from "../../core/tabKinds";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { kindAt, kindLetter, TAB_KINDS, type TabKind, type TabKinds } from "../../core/tabKinds";
 import { INDENT_PX } from "../../editor/indent";
 import { inchTicks, indentToX, rulerLayout, snapTabStop, xToIndent } from "./rulerGeometry";
 
@@ -26,6 +27,10 @@ interface Props {
   onPullDrop?: (px: number, clientY: number) => void;
 }
 
+const KIND_NAMES: Record<TabKind, string> = { left: "Left", center: "Center", right: "Right", decimal: "Decimal" };
+/** Screen px a marker may move between press and release and still count as a click. */
+const CLICK_SLOP = 4;
+
 const inches = (px: number): string => (px / 96).toFixed(2).replace(/\.?0+$/, "");
 
 /** The strip under the ribbon: inch ticks, the paragraph's indent marker, and its tab stops. */
@@ -33,6 +38,8 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
   const { left, widthPx, contentPx } = rulerLayout(viewPx, zoom, scrollLeft);
   const track = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ stop: number; left: number; top: number } | null>(null);
+  const menuEl = useRef<HTMLDivElement>(null);
   const ticks = useMemo(() => inchTicks(widthPx, 96 * zoom), [widthPx, zoom]);
   
   const dragIndent = (e: React.PointerEvent<HTMLSpanElement>) => {
@@ -49,8 +56,27 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
     window.addEventListener("pointerup", up);
   };
 
+  // An open kind menu takes focus on its current kind and closes on a press outside it.
+  useEffect(() => {
+    if (!menu) return;
+    const items = Array.from(menuEl.current?.querySelectorAll<HTMLElement>("button") ?? []);
+    (items.find((b) => b.getAttribute("aria-checked") === "true") ?? items[0])?.focus();
+    const outside = (ev: PointerEvent) => { if (!menuEl.current?.contains(ev.target as Node)) setMenu(null); };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [menu]);
+  const menuKeys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") { e.preventDefault(); setMenu(null); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = Array.from(menuEl.current?.querySelectorAll<HTMLElement>("button") ?? []);
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
+
   const dragTab = (e: React.PointerEvent<HTMLSpanElement>, stop: number) => {
     if (disabled) return;
+    const box = e.currentTarget.getBoundingClientRect();
     e.preventDefault();
     e.stopPropagation();
     const sx = e.clientX, sy = e.clientY;
@@ -59,7 +85,7 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
       if (Math.abs(ev.clientY - sy) > 20) return onRemoveTab(stop);
       const to = snapTabStop(stop + (ev.clientX - sx) / zoom, contentPx);
       if (to !== null && to !== stop) { onRemoveTab(stop); onAddTab(to, kindAt(tabKinds, stop)); }
-      else onKind?.(stop, nextTabKind(kindAt(tabKinds, stop)));
+      else if (Math.abs(ev.clientX - sx) <= CLICK_SLOP) setMenu({ stop, left: box.left, top: box.bottom + 4 });
     };
     window.addEventListener("pointerup", up);
   };
@@ -109,6 +135,16 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
           </span>
         ))}
       </div>
+      {menu && createPortal(
+        <div className="mk-menu" role="menu" aria-label={`Tab stop at ${inches(menu.stop)} inches`} ref={menuEl} style={{ left: menu.left, top: menu.top }} onKeyDown={menuKeys}>
+          {TAB_KINDS.map((k) => (
+            <button key={k} type="button" role="menuitemradio" aria-checked={kindAt(tabKinds, menu.stop) === k}
+              onClick={() => { onKind?.(menu.stop, k); setMenu(null); }}>{KIND_NAMES[k]}</button>
+          ))}
+          <button type="button" role="menuitem" className="rm" onClick={() => { onRemoveTab(menu.stop); setMenu(null); }}>Remove stop</button>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

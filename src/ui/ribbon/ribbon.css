@@ -41,3 +41,10 @@
 button.clip-chip { cursor: pointer; transition: transform 120ms ease; }
 button.clip-chip.off { background: transparent; border-style: dashed; color: var(--ink-2); border-color: var(--line-strong); font-weight: 400; }
 button.clip-chip:active { transform: scale(0.97); }
+/* The kind menu opened from a ruler marker (portalled to the body so the 24px ruler cannot clip it). */
+.mk-menu { position: fixed; z-index: 60; min-width: 150px; padding: 5px; display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+.mk-menu button { text-align: left; padding: 6px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.mk-menu button:hover, .mk-menu button:focus-visible { background: var(--chrome); outline: none; }
+.mk-menu button[aria-checked="true"] { font-weight: 600; color: var(--accent); }
+.mk-menu button[aria-checked="true"]::after { content: " ✓"; }
+.mk-menu .rm { margin-top: 2px; border-top: 1px solid var(--line); border-radius: 0 0 5px 5px; color: #8a2b2b; }
