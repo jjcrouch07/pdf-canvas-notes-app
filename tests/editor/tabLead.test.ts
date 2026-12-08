@@ -14,6 +14,7 @@ const tokens = (e: Editor): string[] =>
     const el = n as HTMLElement;
     if (el.classList?.contains("tab-lead")) return "lead";
     if (el.classList?.contains("tab-char")) return "tab";
+    if (el.tagName === "BR") return "br";
     return n.textContent ?? "";
   });
 
@@ -21,6 +22,12 @@ describe("TabLead", () => {
   it("puts a spacer at the start of every segment of a line that has a split stop", () => {
     const e = make({ tabStops: [36, 72], tabKinds: { "36": "split" } }, [t("C"), TAB, t("1"), TAB, t("4")]);
     expect(tokens(e)).toEqual(["lead", "C", "tab", "lead", "1", "tab", "lead", "4"]);
+  });
+
+  it("also starts a segment after a line break (Shift+Enter), so its tabs get their own spacer", () => {
+    const e = make({ tabStops: [36], tabKinds: { "36": "split" } }, [t("C"), TAB, t("1"), { type: "hardBreak" }, t("O"), TAB, t("2")]);
+    expect(tokens(e).filter((x) => x !== "br").join(",")).toBe("lead,C,tab,lead,1,lead,O,tab,lead,2");
+    expect(tokens(e).indexOf("br") + 1).toBe(tokens(e).indexOf("lead", tokens(e).indexOf("br")));
   });
 
   it("adds no spacers when the line has no split stop", () => {

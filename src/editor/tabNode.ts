@@ -61,9 +61,12 @@ export const Tab = Node.create({
             const scale = view.dom.offsetWidth ? view.dom.getBoundingClientRect().width / view.dom.offsetWidth : 1;
             // A `.tab-lead` spacer starts each segment of a line with a split stop; it stays 0 unless the tab that ends
             // its segment lands on a split stop, when it moves the label so the label ends on the stop.
+            // Every spacer is reset first: a center/right/decimal tab measures the text up to the next tab, which includes
+            // any spacer in it, so a stale width would skew it.
+            for (const sp of Array.from(view.dom.querySelectorAll<HTMLElement>(".tab-lead"))) sp.style.width = "0px";
             let pendingLead: HTMLElement | null = null;
             for (const el of Array.from(view.dom.querySelectorAll<HTMLElement>(".tab-lead, .tab-char"))) {
-              if (el.classList.contains("tab-lead")) { el.style.width = "0px"; pendingLead = el; continue; }
+              if (el.classList.contains("tab-lead")) { pendingLead = el; continue; }
               const lead = pendingLead;
               pendingLead = null;
               let stops: number[] = [];
@@ -78,7 +81,11 @@ export const Tab = Node.create({
               const x = offsetFromRoot(el.getBoundingClientRect(), view.dom.getBoundingClientRect(), scale);
               const stop = nextTabStop(x, stops);
               const kind = stops.includes(stop) ? kindAt(kinds, stop) : "left";
-              if (kind === "split" && lead) lead.style.width = `${splitLead(x, stop)}px`;
+              // Only when the label sits on one visual line with its tab; a label that wraps is left alone.
+              const tr = el.getBoundingClientRect();
+              const lr = lead?.getBoundingClientRect();
+              const sameLine = !!lr && tr.top < lr.bottom && tr.bottom > lr.top;
+              if (kind === "split" && lead && sameLine) lead.style.width = `${splitLead(x, stop)}px`;
               const plain = kind === "left" || kind === "split";
               const width = tabWidth(kind, x, stop, plain ? { width: 0, beforeDecimal: null } : measureAfterTab(el, (r) => rangeWidth(r, scale)));
               el.style.width = `${width}px`;
