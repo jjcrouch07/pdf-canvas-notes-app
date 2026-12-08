@@ -86,9 +86,12 @@ Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one t
 (style, size, bold, italic, underline, bullets, numbering, select, text box, pen); the ruler
 with tab stops; the page; a status bar.
 
-**Tab stop kinds.** Each tab stop is left, center, right or decimal (decimal puts the first "." of the text after
-the tab on the stop, or ends the text there when it has none). Each ruler marker is a small chip with its
-kind letter (L, C, R, D); clicking one opens a menu to choose the kind or remove the stop, and dragging moves it. The
+**Tab stop kinds.** Each tab stop is left, center, right, decimal or split (decimal puts the first "." of the text after
+the tab on the stop, or ends the text there when it has none). Split is for a label with a column of text after it: type
+the label, press Tab, type the text, and the label ends exactly on the stop while the text starts exactly on it, with no
+Tab needed before the label. It works by a zero-width spacer (a decoration, never saved) at the start of the label; spaces
+typed before the Tab count as part of the label. A label already past the stop skips it like any tab. Each ruler marker is
+a small chip with its kind letter (L, C, R, D, S); clicking one opens a menu to choose the kind or remove the stop, and dragging moves it. The
 dotted rails in the note show the letter on their end handles for non-left stops. Notes saved before kinds existed load
 with every stop left.
 

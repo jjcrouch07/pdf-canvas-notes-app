@@ -1,12 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { exactStop, kindAt, kindLetter, MIN_TAB_PX, nextTabKind, parseTabKinds, pruneKinds, tabWidth, withKind } from "../../src/core/tabKinds";
+import { exactStop, kindAt, kindLetter, MIN_TAB_PX, nextTabKind, parseTabKinds, pruneKinds, splitLead, tabWidth, withKind } from "../../src/core/tabKinds";
 
 describe("tab kinds", () => {
-  it("cycles left, center, right, decimal, then back to left", () => {
+  it("cycles left, center, right, decimal, split, then back to left", () => {
     expect(nextTabKind("left")).toBe("center");
     expect(nextTabKind("center")).toBe("right");
     expect(nextTabKind("right")).toBe("decimal");
-    expect(nextTabKind("decimal")).toBe("left");
+    expect(nextTabKind("decimal")).toBe("split");
+    expect(nextTabKind("split")).toBe("left");
+  });
+
+  it("stores and labels the split kind", () => {
+    expect(kindLetter("split")).toBe("S");
+    expect(parseTabKinds({ "36": "split" })).toEqual({ "36": "split" });
+    expect(withKind({}, 36, "split")).toEqual({ "36": "split" });
+  });
+
+  it("a split tab has no width of its own; the label's spacer does the work", () => {
+    expect(tabWidth("split", 50, 100, { width: 20, beforeDecimal: null })).toBe(0);
+  });
+
+  it("splitLead is how far the label must move to end on the stop", () => {
+    expect(splitLead(60, 100)).toBe(40);
+    expect(splitLead(120, 100)).toBe(0);
+    expect(splitLead(Number.NaN, 100)).toBe(0);
   });
 
   it("sizes a tab so the text lands on the stop by kind", () => {
