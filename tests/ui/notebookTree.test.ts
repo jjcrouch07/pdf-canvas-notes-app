@@ -28,6 +28,7 @@ function mount(over: Record<string, unknown> = {}) {
     onPickNotebook: vi.fn(), onNewNotebook: vi.fn(), onOpenFolder: vi.fn(), onRenameNotebook: vi.fn(), onRemoveNotebook: vi.fn(), onRevealNotebook: vi.fn(),
     onOpenBook: vi.fn(), onOpenPage: vi.fn(), onNewNote: vi.fn(), onAddTextbook: vi.fn(), onRenameNote: vi.fn(), onRenameBook: vi.fn(),
     onDuplicateNote: vi.fn(), onDeleteNote: vi.fn(), onRevealBook: vi.fn(), onRemoveBook: vi.fn(), onDragStart: vi.fn(),
+    onCreateNoteTag: vi.fn(), onRenameNoteTag: vi.fn(), onDeleteNoteTag: vi.fn(), onToggleNoteTag: vi.fn(),
   };
   const el = document.createElement("div");
   document.body.appendChild(el);
@@ -256,29 +257,63 @@ describe("NotebookTree tags", () => {
     expect(heads).toEqual(["Final", "Test 1", "No tag"]);
     m.unmount();
   });
-  it("the Tags… entry on a note passes the new tags through onSetNoteTags", () => {
-    const onSetNoteTags = vi.fn();
-    const m = mount({ data: tagged, onSetNoteTags });
-    m.click(m.actions("Limits"));
-    m.click([...document.querySelectorAll<HTMLElement>(".dk-menu [role=menuitem]")].find((b) => b.textContent === "Tags…"));
-    const input = document.querySelector<HTMLInputElement>('input[aria-label="Tags"]')!;
-    m.setValue(input, "Final");
-    m.key(input, "Enter");
-    m.click([...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Save"));
-    expect(onSetNoteTags).toHaveBeenCalledWith("p1", ["Test 1", "Final"]);
+  const listed: NotebookData = { ...tagged, noteTags: ["Test 1", "Final"] };
+  const addTagBtn = (title: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="Tag ${title}"]`);
+  it("shows a note's tags as chips in its row", () => {
+    const m = mount({ data: listed });
+    const row = m.titleBtn("Limits").closest(".dk-row")!;
+    expect([...row.querySelectorAll(".dk-tagchip")].map((c) => c.textContent)).toEqual(["Test 1"]);
     m.unmount();
   });
-});
-
-describe("NotebookTree tags: text typed but not confirmed", () => {
-  it("Save keeps a tag that was typed without pressing Enter", () => {
-    const onSetNoteTags = vi.fn();
-    const m = mount({ onSetNoteTags });
+  it("+ tag opens a panel of the notebook's tags; a chip toggles it for that note", () => {
+    const m = mount({ data: listed });
+    m.click(addTagBtn("Limits"));
+    const panel = m.q('[role="group"][aria-label="Tags for Limits"]')!;
+    const chips = [...panel.querySelectorAll<HTMLButtonElement>("button")];
+    expect(chips.map((c) => [c.textContent, c.getAttribute("aria-pressed")])).toEqual([["Test 1", "true"], ["Final", "false"]]);
+    m.click(chips[1]);
+    expect(m.fns.onToggleNoteTag).toHaveBeenCalledWith("p1", "Final");
+    m.unmount();
+  });
+  it("tells you to add tags first when the notebook has none", () => {
+    const m = mount();
+    m.click(addTagBtn("Limits"));
+    expect(m.q('[role="group"][aria-label="Tags for Limits"]')!.textContent).toContain("Add tags in the Tags section first.");
+    m.unmount();
+  });
+  it("Escape and a click elsewhere close the panel", () => {
+    const m = mount({ data: listed });
+    m.click(addTagBtn("Limits"));
+    m.key(document.body, "Escape");
+    expect(m.q('[role="group"][aria-label="Tags for Limits"]')).toBeNull();
+    m.click(addTagBtn("Limits"));
+    act(() => { document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); });
+    expect(m.q('[role="group"][aria-label="Tags for Limits"]')).toBeNull();
+    m.unmount();
+  });
+  it("the note menu no longer has a Tags… entry", () => {
+    const m = mount({ data: listed });
     m.click(m.actions("Limits"));
-    m.click([...document.querySelectorAll<HTMLElement>(".dk-menu [role=menuitem]")].find((b) => b.textContent === "Tags…"));
-    m.setValue(document.querySelector<HTMLInputElement>('input[aria-label="Tags"]')!, "Test 1");
-    m.click([...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Save"));
-    expect(onSetNoteTags).toHaveBeenCalledWith("p1", ["Test 1"]);
+    expect(m.menuLabels()).not.toContain("Tags…");
+    m.unmount();
+  });
+  it("the Tags section sits between Textbooks and Notes and manages the list", () => {
+    const m = mount({ data: listed });
+    const sec = m.q(".dk-notetags")!;
+    const book = m.titleBtn("Calculus");
+    const note = m.titleBtn("Limits");
+    expect(book.compareDocumentPosition(sec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sec.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    m.click(sec.querySelector('button[aria-label="New tag"]'));
+    const input = sec.querySelector<HTMLInputElement>('input[aria-label="New tag name"]')!;
+    m.setValue(input, "Quiz");
+    m.key(input, "Enter");
+    expect(m.fns.onCreateNoteTag).toHaveBeenCalledWith("Quiz");
+    m.unmount();
+  });
+  it("disables + tag while busy", () => {
+    const m = mount({ data: listed, busy: true });
+    expect(addTagBtn("Limits")!.disabled).toBe(true);
     m.unmount();
   });
 });

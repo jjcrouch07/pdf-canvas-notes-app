@@ -45,3 +45,16 @@ describe("docks stylesheet", () => {
     expect(swatch[0][1]).toContain("var(--dk-c)");
   });
 });
+
+describe("note tag styles", () => {
+  const body = (sel: string) => rules(docks).filter(([s]) => s.split(",").some((x) => x.trim() === sel)).map(([, b]) => b).join(";");
+  it("long tag names wrap instead of widening the sidebar", () => {
+    for (const sel of [".dk-tagchip", ".dk-tagname", ".dk-tagpanel"]) expect(body(sel), sel).toContain("overflow-wrap: anywhere");
+  });
+  it("the + tag button lives in the row actions, which stay hidden until hover, focus or selection", () => {
+    expect(body(".dk-row-acts")).toContain("opacity: 0");
+    expect(body(".dk-addtag")).toContain("white-space: nowrap");
+  });
+  it("the row text column can shrink below its content", () => expect(body(".dk-row-main")).toContain("min-width: 0"));
+});
+

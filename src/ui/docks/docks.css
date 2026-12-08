@@ -173,4 +173,30 @@
 .dk-tags { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .dk-tag-h { padding: 8px 10px 2px; font-size: 11px; font-weight: 700; color: var(--dk-ink-3); overflow-wrap: anywhere; }
 .dk-gh-acts { display: inline-flex; align-items: center; gap: 2px; }
+/* Note tag list (sidebar section) and per-note chips */
+.dk-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dk-row-main .dk-row-t { flex: none; }
+.dk-rowtags { padding: 0 0 4px; }
+.dk-addtag { border: 1px dashed var(--line); background: none; border-radius: 999px; padding: 1px 8px; font-size: 11px; line-height: 1.5; color: var(--dk-ink-3); cursor: pointer; white-space: nowrap; }
+.dk-addtag:disabled { opacity: 0.6; cursor: default; }
+.dk-addtag:focus-visible, .dk-tagedit:focus-visible, .dk-tagbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dk-tagpanel { margin: 2px 6px 6px 26px; padding: 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; }
+.dk-tagpanel .dk-empty { margin: 0; padding: 0; }
+.dk-notetags { padding-bottom: 2px; }
+.dk-tagchips { padding: 0 10px 4px; }
+.dk-tagedit { border: 0; background: none; padding: 2px 6px; font-size: 11px; font-weight: 600; color: var(--accent); cursor: pointer; border-radius: 6px; }
+.dk-tagedit:disabled { opacity: 0.6; cursor: default; }
+.dk-tagadd { display: flex; gap: 6px; padding: 2px 8px 6px; }
+.dk-tagadd .field { flex: 1; min-width: 0; }
+.dk-tagerr { margin: 0; padding: 0 10px 4px; font-size: 11px; color: var(--danger, #a33a3a); }
+.dk-tagrows { list-style: none; margin: 0; padding: 0 8px; }
+.dk-tagrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 2px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.dk-tagrow .field { flex: 1; min-width: 0; }
+.dk-tagname { min-width: 0; overflow-wrap: anywhere; }
+.dk-tagcount { margin-left: 6px; font-size: 11px; color: var(--dk-ink-3); }
+.dk-tagacts { display: flex; gap: 6px; flex: none; }
+.dk-tagbtn { border: 0; background: none; padding: 0; font-size: 11.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.dk-tagbtn--danger { color: var(--danger, #a33a3a); }
+.dk-tagbtn:disabled { opacity: 0.6; cursor: default; }
+
 .dk-ib--on { opacity: 1; color: var(--accent); }

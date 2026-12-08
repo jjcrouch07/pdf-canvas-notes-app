@@ -1,11 +1,11 @@
 import { BookOpen, FileText, MoreHorizontal, Pencil, Plus, Tag } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { Item } from "../workspace/model";
 import type { NotebookData } from "../core/types";
 import { pagesInOrder } from "../core/notebookOps";
-import { allTags, groupByTag } from "../core/labels";
-import { Modal } from "./Modal";
-import { TagEditor, withPending } from "./docks/TagEditor";
+import { groupByTag } from "../core/labels";
+import { noteTagCount, noteTagList } from "../core/noteTags";
+import { NoteTagsSection } from "./docks/NoteTagsSection";
 import { NotebookSwitcher } from "./NotebookSwitcher";
 import type { RecentNotebook } from "../core/recent";
 import { InlineRename } from "./docks/InlineRename";
@@ -44,8 +44,14 @@ interface Props {
   onDeleteNote: (id: string) => void;
   onRevealBook: (id: string) => void;
   onRemoveBook: (id: string) => void;
-  /** Replaces a note's tags. */
-  onSetNoteTags?: (id: string, tags: string[]) => void;
+  /** Adds a tag to the notebook's tag list. */
+  onCreateNoteTag: (name: string) => void;
+  /** Renames a tag in the list and on every note. */
+  onRenameNoteTag: (from: string, to: string) => void;
+  /** Deletes a tag from the list and every note. */
+  onDeleteNoteTag: (name: string) => void;
+  /** Adds the tag to the note, or removes it when the note has it. */
+  onToggleNoteTag: (id: string, tag: string) => void;
   /** Starts moving a note to another notebook. */
   onMoveNote?: (id: string) => void;
   /** True for a notebook open in another window. */
@@ -67,8 +73,7 @@ export function NotebookTree(p: Props) {
   const [edit, setEdit] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
-  const [tagging, setTagging] = useState<{ id: string; title: string; draft: string[] } | null>(null);
-  const pendingTag = useRef("");
+  const [tagPanel, setTagPanel] = useState<string | null>(null);
   const [grouped, setGrouped] = useState<boolean>(() => { try { return window.localStorage.getItem("pdfnotes.groupByTag") === "1"; } catch { return false; } });
   const toggleGrouped = () => setGrouped((g) => { const n = !g; try { window.localStorage.setItem("pdfnotes.groupByTag", n ? "1" : "0"); } catch { /* a convenience only */ } return n; });
   const needle = q.trim().toLowerCase();
@@ -77,6 +82,19 @@ export function NotebookTree(p: Props) {
   const notes = useMemo(() => pagesInOrder(p.data).filter((n) => !needle || n.title.toLowerCase().includes(needle)), [p.data, needle]);
   const hasNotebook = p.currentFolder !== null;
   const off = p.busy;
+
+  const tagList = useMemo(() => noteTagList(p.data), [p.data]);
+  const tagCounts = useMemo(() => tagList.map((name) => ({ name, count: noteTagCount(p.data, name) })), [p.data, tagList]);
+
+  // An open tag panel closes on Escape or a press anywhere outside it and its "+ tag" button.
+  useEffect(() => {
+    if (tagPanel === null) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setTagPanel(null); };
+    const onDown = (e: Event) => { if (!(e.target as Element).closest?.(".dk-tagpanel, .dk-addtag")) setTagPanel(null); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); };
+  }, [tagPanel]);
 
   const lastNonce = useRef<number | null>(p.renameRequest?.nonce ?? null);
   useEffect(() => {
@@ -98,7 +116,6 @@ export function NotebookTree(p: Props) {
           { label: "Rename", onSelect: () => setRenaming(m.id) },
           { label: "Duplicate", onSelect: () => p.onDuplicateNote(m.id) },
           ...(p.onMoveNote ? [{ label: "Move to notebook…", onSelect: () => p.onMoveNote?.(m.id) }] : []),
-          ...(p.onSetNoteTags ? [{ label: "Tags…", onSelect: () => setTagging({ id: m.id, title: m.title, draft: p.data.pages[m.id]?.tags ?? [] }) }] : []),
           "separator",
           { label: "Delete note…", danger: true, onSelect: () => p.onDeleteNote(m.id) },
         ];
@@ -108,9 +125,10 @@ export function NotebookTree(p: Props) {
     const on = (kind === "book" ? p.openBookIds : p.openPageIds).has(id);
     const item: Item = kind === "book" ? { kind: "book", bookId: id } : { kind: "note", pageId: id };
     const Icon = kind === "book" ? BookOpen : FileText;
+    const noteTags = kind === "note" ? p.data.pages[id]?.tags ?? [] : [];
     return (
+      <Fragment key={id + keySuffix}>
       <div
-        key={id + keySuffix}
         className={"dk-row" + (on ? " dk-row--on" : "")}
         onPointerDown={(e) => {
           const t = e.target as Element;
@@ -128,17 +146,23 @@ export function NotebookTree(p: Props) {
           />
         ) : (
           <>
-            <button
-              type="button"
-              className="dk-row-t"
-              disabled={off}
-              onClick={() => (kind === "book" ? p.onOpenBook(id) : p.onOpenPage(id))}
-              onDoubleClick={() => setRenaming(id)}
-              onKeyDown={(e) => { if (e.key === "F2") { e.preventDefault(); setRenaming(id); } }}
-            >
-              {title}
-            </button>
+            <div className="dk-row-main">
+              <button
+                type="button"
+                className="dk-row-t"
+                disabled={off}
+                onClick={() => (kind === "book" ? p.onOpenBook(id) : p.onOpenPage(id))}
+                onDoubleClick={() => setRenaming(id)}
+                onKeyDown={(e) => { if (e.key === "F2") { e.preventDefault(); setRenaming(id); } }}
+              >
+                {title}
+              </button>
+              {noteTags.length > 0 && <div className="dk-chips dk-rowtags">{noteTags.map((t) => <span key={t} className="dk-tagchip">{t}</span>)}</div>}
+            </div>
             <span className="dk-row-acts">
+              {kind === "note" && (
+                <button type="button" className="dk-addtag" disabled={off} aria-label={"Tag " + title} aria-expanded={tagPanel === id} onClick={() => setTagPanel((cur) => (cur === id ? null : id))}>+ tag</button>
+              )}
               <button
                 type="button"
                 className="dk-ib"
@@ -154,6 +178,21 @@ export function NotebookTree(p: Props) {
           </>
         )}
       </div>
+      {tagPanel === id && kind === "note" && (
+        <div className="dk-tagpanel" role="group" aria-label={"Tags for " + title}>
+          {tagList.length === 0 ? (
+            <p className="dk-empty">Add tags in the Tags section first.</p>
+          ) : (
+            <div className="dk-chips">
+              {tagList.map((t) => {
+                const has = noteTags.some((x) => x.toLowerCase() === t.toLowerCase());
+                return <button key={t} type="button" className={"dk-tagchip dk-tagchip--btn" + (has ? " on" : "")} aria-pressed={has} disabled={off} onClick={() => p.onToggleNoteTag(id, t)}>{t}</button>;
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      </Fragment>
     );
   };
 
@@ -178,6 +217,7 @@ export function NotebookTree(p: Props) {
         </div>
         {hasNotebook && books.length === 0 && <p className="dk-empty">{needle ? "No match." : "None yet."}</p>}
         {books.map((b) => row("book", b.id, b.title))}
+        <NoteTagsSection tags={tagCounts} disabled={!hasNotebook || off} onCreate={p.onCreateNoteTag} onRename={p.onRenameNoteTag} onDelete={p.onDeleteNoteTag} />
         <div className="dk-gh">
           <span>Notes</span>
           <span className="dk-gh-acts">
@@ -199,15 +239,6 @@ export function NotebookTree(p: Props) {
         <button type="button" className="btn pri" onClick={p.onNewNote} disabled={!hasNotebook || off}>New note</button>
         <button type="button" className="btn" onClick={p.onAddTextbook} disabled={!hasNotebook || off}>Add textbook</button>
       </div>
-      {tagging && p.onSetNoteTags && (
-        <Modal
-          title={`Tags for ${tagging.title}`} confirmLabel="Save"
-          body="Mark what this note covers, for example Test 1."
-          extra={<TagEditor tags={tagging.draft} suggestions={allTags(Object.values(p.data.pages).map((n) => n.tags))} label="Tags" pendingRef={pendingTag} onChange={(draft) => setTagging({ ...tagging, draft })} />}
-          onConfirm={() => { p.onSetNoteTags?.(tagging.id, withPending(tagging.draft, pendingTag.current, allTags(Object.values(p.data.pages).map((n) => n.tags)))); pendingTag.current = ""; setTagging(null); }}
-          onCancel={() => { pendingTag.current = ""; setTagging(null); }}
-        />
-      )}
       {menu && <RowMenu anchor={menu.anchor} items={menuItems(menu)} label={"Actions for " + menu.title} onClose={() => setMenu(null)} />}
     </nav>
   );
