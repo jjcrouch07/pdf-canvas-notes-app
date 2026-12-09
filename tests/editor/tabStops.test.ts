@@ -243,4 +243,9 @@ describe("range commands", () => {
     e.commands.setTextSelection(b[2].pos + 1);
     expect(e.commands.matchStopsAbove()).toBe(false);
   });
+  it("moveTabStopExact refuses a destination that another stop on those lines already uses", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [96, 100] }), para("2", { tabStops: [96] })] });
+    expect(e.commands.moveTabStopExact({ from: 96, to: 100, a: 0, b: 1, max: 624 })).toBe(false);
+    expect(tabBlocks(e.state.doc).map((x) => x.stops)).toEqual([[96, 100], [96]]);
+  });
 });

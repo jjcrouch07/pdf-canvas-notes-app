@@ -121,7 +121,10 @@ export const TabStops = Extension.create({
       setTabStopKindInBlocks: ({ stop, kind, a, b }) => editBlocks(a, b, (s) => (s.stops.includes(stop) ? { stops: s.stops, kinds: withKind(s.kinds, stop, kind) } : s)),
       moveTabStopExact: ({ from, to, a, b, max }) => {
         const g = exactStop(to, max);
-        return g === null ? () => false : editBlocks(a, b, (s) => (s.stops.includes(from) ? add(drop(s, from), g, kindAt(s.kinds, from)) : s));
+        if (g === null) return () => false;
+        // Landing on a stop a line already has would merge the two and lose one.
+        const taken = (props: CommandProps) => tabBlocks(props.state.doc).slice(Math.max(0, a), b + 1).some((blk) => !blk.inTable && blk.stops.includes(from) && g !== from && blk.stops.includes(g));
+        return (props) => !taken(props) && editBlocks(a, b, (s) => (s.stops.includes(from) ? add(drop(s, from), g, kindAt(s.kinds, from)) : s))(props);
       },
       matchStopsAbove: () => (props) => {
         const blocks = tabBlocks(props.state.doc);

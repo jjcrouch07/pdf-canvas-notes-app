@@ -113,4 +113,31 @@ describe("TabRails", () => {
     expect(stopsOf(e)[0]).toEqual([132]);
     expect(e.state.selection.empty).toBe(true);
   });
+  it("Delete does nothing to a picked stop while focus is on a menu button", async () => {
+    const e = four(); await show(e);
+    click();
+    const btn = document.createElement("button"); const menu = document.createElement("div"); menu.className = "mk-menu"; menu.appendChild(btn); document.body.appendChild(menu);
+    const ev = new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true });
+    act(() => { btn.dispatchEvent(ev); });
+    menu.remove();
+    expect(stopsOf(e)[0]).toEqual([96]);
+  });
+  it("after a handle drag the picked stop covers the resized lines", async () => {
+    const e = four();
+    const proto = HTMLElement.prototype, orig = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: HTMLElement) {
+      const i = this.tagName === "P" ? Array.from(this.parentElement!.children).indexOf(this) : -1;
+      return i < 0 ? orig.call(this) : ({ top: i * 20, bottom: i * 20 + 20, left: 0, right: 100, width: 100, height: 20, x: 0, y: i * 20, toJSON() {} } as DOMRect);
+    };
+    try {
+      await show(e);
+      click(); await frame();
+      const h = host.querySelector(".tab-rail .h.b")!;
+      ptr(h, "pointerdown", 0, { clientY: 50 }); ptr(window, "pointermove", 0, { clientY: 70 }); ptr(window, "pointerup", 0, { clientY: 70 });
+      await frame();
+      expect(stopsOf(e)).toEqual([[96], [96], [96], [96]]);
+      key("Delete");
+      expect(stopsOf(e)).toEqual([[], [], [], []]);
+    } finally { proto.getBoundingClientRect = orig; }
+  });
 });

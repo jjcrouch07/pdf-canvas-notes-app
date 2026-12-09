@@ -43,19 +43,21 @@ export function TabKindMenu(p: TabKindMenuProps) {
   const [draft, setDraft] = useState(String(p.stop));
   const [problem, setProblem] = useState("");
   const max = p.max ?? 624;
-  const { onClose } = p;
+  const onClose = useRef(p.onClose);
+  onClose.current = p.onClose;
+  const close = () => onClose.current();
 
   // Focus lands on the current kind; a press outside closes.
   useEffect(() => {
     const items = Array.from(el.current?.querySelectorAll<HTMLElement>("button") ?? []);
     (items.find((b) => b.getAttribute("aria-checked") === "true") ?? items[0])?.focus();
-    const outside = (ev: PointerEvent) => { if (!el.current?.contains(ev.target as Node)) onClose(); };
+    const outside = (ev: PointerEvent) => { if (!el.current?.contains(ev.target as Node)) onClose.current(); };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
-  }, [onClose]);
+  }, []);
 
   const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key === "Escape") { e.preventDefault(); close(); return; }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     if ((e.target as HTMLElement).tagName === "INPUT") return;
     e.preventDefault();
@@ -79,7 +81,7 @@ export function TabKindMenu(p: TabKindMenuProps) {
     <div className="mk-menu" role="menu" aria-label={`Tab stop at ${inches(p.stop)} inches`} ref={el} style={{ left: p.left, top: p.top }} onKeyDown={keys}>
       {p.scope && <div className="mk-scope">{scopeLabel(p.scope)}</div>}
       {TAB_KINDS.map((k) => (
-        <button key={k} type="button" role="menuitemradio" aria-checked={p.kind === k} onClick={() => { p.onKind(k); onClose(); }}>{KIND_NAMES[k]}</button>
+        <button key={k} type="button" role="menuitemradio" aria-checked={p.kind === k} onClick={() => { p.onKind(k); close(); }}>{KIND_NAMES[k]}</button>
       ))}
       {p.onPosition && (
         <div className="mk-pos">
@@ -92,13 +94,13 @@ export function TabKindMenu(p: TabKindMenuProps) {
         </div>
       )}
       {p.onMatchAbove && (
-        <button type="button" role="menuitem" disabled={!p.canMatchAbove} onClick={() => { p.onMatchAbove?.(); onClose(); }}>Match stops of line above</button>
+        <button type="button" role="menuitem" disabled={!p.canMatchAbove} onClick={() => { p.onMatchAbove?.(); close(); }}>Match stops of line above</button>
       )}
-      <button type="button" role="menuitem" className="rm" onClick={() => { p.onRemoveScope(); onClose(); }} {...preview("scope")}>
+      <button type="button" role="menuitem" className="rm" onClick={() => { p.onRemoveScope(); close(); }} {...preview("scope")}>
         {p.scope ? removeText(p.scope) : "Remove stop"}
       </button>
       {p.onRemoveLine && !p.hasSelection && p.caretLine != null && (
-        <button type="button" role="menuitem" className="rm" onClick={() => { p.onRemoveLine?.(); onClose(); }} {...preview("line")}>
+        <button type="button" role="menuitem" className="rm" onClick={() => { p.onRemoveLine?.(); close(); }} {...preview("line")}>
           {`Remove from this line only (line ${p.caretLine + 1})`}
         </button>
       )}

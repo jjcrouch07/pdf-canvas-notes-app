@@ -232,3 +232,5 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 
 /* Notebook manager */
 .status-scope { margin-left: 12px; color: var(--accent-ink, var(--accent)); font-variant-numeric: tabular-nums; }
+/* A left stop has the empty tab gap on its left and text starting on it, so its hit zone sits on the left. */
+.tab-rail.k-left .grab { left: -10px; }

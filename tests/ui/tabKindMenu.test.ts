@@ -73,4 +73,11 @@ describe("TabKindMenu", () => {
     act(() => { menu().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     expect(f.onClose).toHaveBeenCalled();
   });
+  it("a re-render with a new onClose does not pull focus off the position field", () => {
+    show();
+    const field = input();
+    act(() => field.focus());
+    show();
+    expect(document.activeElement).toBe(field);
+  });
 });

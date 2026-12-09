@@ -88,7 +88,7 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
       const p = pickedRef.current;
       if (!p) return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.closest?.(".mk-menu"))) return;
       if (["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) return;
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault(); e.stopPropagation();
@@ -141,6 +141,7 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
       if (next.a === cur.a && next.b === cur.b) return;
       if (next.b > count - 1) { appendBlankLines(editor, next.b - (count - 1)); added += next.b - (count - 1); }
       editor.commands.resizeTabStop({ stop: run.stop, oldA: cur.a, oldB: cur.b, a: next.a, b: next.b, kind: run.kind });
+      if (pickedRef.current && pickedRef.current.stop === run.stop && pickedRef.current.a === cur.a && pickedRef.current.b === cur.b) setPicked({ stop: run.stop, a: next.a, b: next.b });
       if (added > 0) added -= dropTrailingBlankLines(editor, next.b, added);
       cur = next;
     };
@@ -209,7 +210,7 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
         const on = hover && hover.stop === r.stop && hover.a === r.a;
         const isPicked = !!picked && picked.stop === r.stop && picked.a === r.a;
         return (
-          <div key={`${r.stop}-${r.a}`} className={"tab-rail" + (on ? " on" : "") + (r.active ? " active" : "") + (isPicked ? " picked" : "")} style={{ left: originX + r.stop, top: r.top - PAD, height: r.height + 2 * PAD }}
+          <div key={`${r.stop}-${r.a}`} className={`tab-rail k-${r.kind}` + (on ? " on" : "") + (r.active ? " active" : "") + (isPicked ? " picked" : "")} style={{ left: originX + r.stop, top: r.top - PAD, height: r.height + 2 * PAD }}
             onPointerEnter={() => setHover(r)} onPointerLeave={() => setHover(null)}>
             <span className="grab" title="Click to select this column. Drag sideways to move it. Double-click to change its kind." onPointerDown={dragSideways(r)}
               onDoubleClick={(e) => { e.stopPropagation(); setMenu({ run: { stop: r.stop, a: r.a, b: r.b, kind: r.kind }, left: e.clientX, top: e.clientY + 8 }); }} />
