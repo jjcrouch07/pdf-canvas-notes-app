@@ -55,6 +55,8 @@ export function layoutTabs(view: EditorView): void {
       const x = offsetFromRoot(el.getBoundingClientRect(), view.dom.getBoundingClientRect(), scale);
       const stop = nextTabStop(x, stops);
       const kind = stops.includes(stop) ? kindAt(kinds, stop) : "left";
+  el.dataset.stop = String(stop);
+  el.dataset.kind = kind;
       // Only when the label sits on one visual line with its tab; a label that wraps is left alone.
       const tr = el.getBoundingClientRect();
       const lr = lead?.getBoundingClientRect();
