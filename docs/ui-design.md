@@ -91,7 +91,8 @@ tab (decimal puts the first "." on the stop, or ends the text there when it has 
 everything before the Tab, back to the line start or the previous Tab, ends exactly on the stop, and the next segment
 starts on it. So `C144 ⇥ 1 ⇥ 4` with right stops puts each chunk flush right at its own stop, with no spaces. It works by
 a zero-width spacer (a decoration, never saved) at the start of each segment; spaces typed before the Tab count as part of
-the segment. A segment already past the stop skips it like any tab. Each ruler marker is a small chip with its kind
+the segment. A segment already past the stop skips it like any tab, but typing cannot cause that: a character that would
+make the text before a right tab too wide for its column (so the tab would skip to the next stop) is refused. Each ruler marker is a small chip with its kind
 letter (L, C, R, D); clicking one opens a menu to choose the kind or remove the stop, and dragging moves it. The dotted
 rails in the note show the letter on their end handles for non-left stops. Notes saved before kinds existed load with
 every stop left; a stop saved as the short-lived "split" kind loads as right.
