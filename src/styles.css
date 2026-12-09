@@ -143,21 +143,19 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .notes-editor { position: relative; }
 .editor-wrap { position: relative; }
 .tab-rails { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-/* A rail box includes its end handles and, when hovered, its tag, so removing it repaints everything it drew. */
-.tab-rail { position: absolute; width: 14px; margin-left: -7px; pointer-events: none; }
-.tab-rail.on { width: 170px; }
-.tab-rail .grab { position: absolute; left: 0; width: 14px; top: 6px; bottom: 6px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
-.tab-rail::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; border-left: 2px dotted var(--accent); opacity: 0.75; }
-.tab-rail.on::before { opacity: 1; border-left-style: solid; }
-.tab-rail .h { position: absolute; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: ns-resize; touch-action: none; pointer-events: auto; }
+/* Quiet rail: a hairline behind the text. The 20px strip around it is the hit zone; the rail goes solid when the pointer is in it. */
+.tab-rail { position: absolute; width: 20px; margin-left: -10px; pointer-events: none; }
+.tab-rail .grab { position: absolute; left: 0; width: 20px; top: 6px; bottom: 6px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.tab-rail::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; border-left: 1px solid var(--accent); opacity: 0.22; }
+.tab-rail.active::before { opacity: 0.6; }
+.tab-rail.active::after { content: ""; position: absolute; left: 3px; right: 3px; top: 6px; bottom: 6px; background: var(--accent-tint); opacity: 0.35; }
+.tab-rail.on::before, .tab-rail.picked::before { opacity: 1; border-left-width: 2px; left: 8px; }
+.tab-rail .h { position: absolute; left: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: ns-resize; touch-action: none; pointer-events: auto; }
 .tab-rail .h { box-sizing: content-box; display: flex; align-items: center; justify-content: center; color: var(--surface); font: 700 8px/1 var(--font-mono, ui-monospace, monospace); }
 .tab-rail .h.t { top: 0; } .tab-rail .h.b { bottom: 0; }
 .tab-rail .tag { position: absolute; left: 16px; top: 0; padding: 0 4px; font: 500 10px var(--font-mono); color: var(--accent-ink); background: var(--surface); white-space: nowrap; opacity: 0; pointer-events: none; }
-.tab-rail.on .tag, .tab-rail.ghost .tag { opacity: 1; }
-.tab-rail.on .tag { pointer-events: auto; }
-.tab-rail .tag .x { margin-left: 5px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--accent-ink); font: inherit; line-height: 14px; cursor: pointer; }
-.tab-rail .tag .x:hover { background: var(--accent-tint); }
-.tab-rail .tag .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tab-rail.ghost .tag { opacity: 1; }
+.tab-rail.preview::before { border-left: 2px dashed #c23b3b; opacity: 1; left: 8px; }
 .tab-rail.ghost { pointer-events: none; opacity: 0.8; }
 .tab-lead { display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
 .tab-char { display: inline-block; height: 1em; vertical-align: baseline; }
@@ -233,3 +231,6 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .col.welcome { border-right: none; }
 
 /* Notebook manager */
+.status-scope { margin-left: 12px; color: var(--accent-ink, var(--accent)); font-variant-numeric: tabular-nums; }
+/* A left stop has the empty tab gap on its left and text starting on it, so its hit zone sits on the left. */
+.tab-rail.k-left .grab { left: -10px; }
