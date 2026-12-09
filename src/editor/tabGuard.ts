@@ -42,14 +42,12 @@ export const TabGuard = Extension.create({
             pending = null;
             const { $from } = view.state.selection;
             const para = $from.parent;
-            console.warn("[guard] input", JSON.stringify({ text: para.textContent, kinds: para.attrs.tabKinds, kindsType: typeof para.attrs.tabKinds }));
             if (!para.isTextblock || !hasRightStop(para.attrs.tabKinds)) return false;
             let tabs = 0;
             para.forEach((n) => { if (n.type.name === "tab") tabs++; });
             if (!tabs) return false;
             const pos = $from.before();
             pending = { pos, before: read(view, pos, false) };
-            console.warn("[guard] before", JSON.stringify(pending.before));
             return false; // never claim the input: the input rules and the default insert still run
           },
         },
@@ -58,9 +56,7 @@ export const TabGuard = Extension.create({
             const p = pending;
             pending = null;
             if (!p || view.state.doc === prev.doc) return;
-            const after = read(view, p.pos, true);
-            console.warn("[guard] after", JSON.stringify(after), "blocked", overflowed(p.before, after));
-            if (overflowed(p.before, after)) {
+            if (overflowed(p.before, read(view, p.pos, true))) {
               view.updateState(prev);
               if (!tabGuardReader.current) layoutTabs(view);
             }
