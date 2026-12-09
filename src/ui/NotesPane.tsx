@@ -16,7 +16,7 @@ import { Ruler } from "./ribbon/Ruler";
 import { TabRails } from "./TabRails";
 import { TEXT_W_PX } from "./ribbon/rulerGeometry";
 import { placeCaretAt } from "../editor/placeCaret";
-import { pullTarget, tabBlocks } from "../editor/tabRuns";
+import { blockRange, pullTarget, stopScope, tabBlocks } from "../editor/tabRuns";
 
 export interface NotesHandle {
   insertQuote(h: Highlight): boolean;
@@ -135,6 +135,12 @@ export function NotesPane(props: Props) {
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
   const [viewPx, setViewPx] = useState(0);
+  const [, setPreview] = useState<{ stop: number; a: number; b: number } | null>(null);
+  useEditorState({ editor, selector: ({ editor: e }) => (e ? `${e.state.selection.from}:${e.state.selection.to}:${e.state.doc.nodeSize}` : "") });
+  const sel = editor && !editor.isDestroyed ? editor.state.selection : null;
+  const blocks = useMemo(() => (editor && !editor.isDestroyed ? tabBlocks(editor.state.doc) : []), [editor, editor?.state.doc]);
+  const range = sel ? blockRange(blocks, sel.from, sel.to) : null;
+  const scopeOf = (stop: number) => (sel ? stopScope(blocks, sel.from, sel.to, stop) : null);
   const [ghost, setGhost] = useState<{ px: number; clientY: number } | null>(null);
   const dropStop = (px: number, clientY: number) => {
     if (!editor) return;
@@ -184,8 +190,15 @@ export function NotesPane(props: Props) {
         <Ruler zoom={zoomApi.shown} viewPx={viewPx} scrollLeft={scrollLeft} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} tabKinds={ui?.tabKinds} disabled={!editor}
           onIndent={(l) => editor?.chain().focus().setIndent(l).run()}
           onAddTab={(px, kind) => editor?.chain().focus().addTabStop(px, kind).run()}
-          onKind={(px, kind) => editor?.chain().focus().setTabStopKind({ stop: px, kind }).run()}
+          onKind={(px, kind) => { const sc = scopeOf(px); if (sc) editor?.chain().focus().setTabStopKindInBlocks({ stop: px, kind, a: sc.a, b: sc.b }).run(); }}
           onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()}
+          scopeOf={scopeOf} hasSelection={!!sel && sel.to > sel.from} caretLine={range ? range[0] : null}
+          canMatchAbove={!!range && range[0] > 0 && !blocks[range[0] - 1].inTable && blocks[range[0] - 1].stops.length > 0} max={TEXT_W_PX}
+          onRemoveScope={(px) => { const sc = scopeOf(px); if (sc) editor?.chain().focus().removeTabStopFromBlocks({ stop: px, a: sc.a, b: sc.b }).run(); }}
+          onRemoveLine={(px) => { if (range) editor?.chain().focus().removeTabStopFromBlocks({ stop: px, a: range[0], b: range[0] }).run(); }}
+          onPosition={(px, to) => { const sc = scopeOf(px); if (sc) editor?.chain().focus().moveTabStopExact({ from: px, to, a: sc.a, b: sc.b, max: TEXT_W_PX }).run(); }}
+          onMatchAbove={() => editor?.chain().focus().matchStopsAbove().run()}
+          onPreview={setPreview}
           onPull={setGhost} onPullDrop={dropStop} />
       )}
       <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}

@@ -48,3 +48,9 @@ button.clip-chip:active { transform: scale(0.97); }
 .mk-menu button[aria-checked="true"] { font-weight: 600; color: var(--accent); }
 .mk-menu button[aria-checked="true"]::after { content: " ✓"; }
 .mk-menu .rm { margin-top: 2px; border-top: 1px solid var(--line); border-radius: 0 0 5px 5px; color: #8a2b2b; }
+.mk-menu .mk-scope { padding: 3px 10px 5px; font: 600 11px var(--font-mono, ui-monospace, monospace); color: var(--accent-ink, var(--accent)); border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.mk-menu .mk-pos { padding: 4px 10px; font-size: 12px; color: var(--ink); }
+.mk-menu .mk-pos input { display: block; width: 100%; margin-top: 2px; padding: 4px 6px; border: 1px solid var(--line-strong, var(--line)); border-radius: 5px; font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); box-sizing: border-box; }
+.mk-menu .mk-pos input[aria-invalid="true"] { border-color: #8a2b2b; }
+.mk-menu .mk-err { margin-top: 3px; font-size: 11px; color: #8a2b2b; }
+.mk-menu button:disabled { opacity: 0.45; cursor: default; }
