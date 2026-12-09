@@ -47,13 +47,20 @@ describe("TabRails", () => {
     expect(tabBlocks(e.state.doc).map((b) => b.stops)).toEqual([[], [], [120]]);
   });
 
-  it("a click on a rail selects the lines of its column", async () => {
+  it("a click on a rail picks its column without selecting any text", async () => {
+    const e = four(); await show(e);
+    e.commands.setTextSelection(1);
+    click();
+    expect(e.state.selection.empty).toBe(true);
+    key("Delete");
+    expect(stopsOf(e)).toEqual([[], [], [], []]);
+  });
+  it("moving the caret after a click un-picks the stop", async () => {
     const e = four(); await show(e);
     click();
-    const b = tabBlocks(e.state.doc);
-    expect(e.state.selection.from).toBeLessThanOrEqual(b[0].pos + 1);
-    expect(e.state.selection.to).toBeGreaterThanOrEqual(b[2].pos + 1);
-    expect(e.state.selection.to).toBeLessThanOrEqual(b[3].pos);
+    act(() => { e.commands.setTextSelection(3); });
+    expect(key("Delete").defaultPrevented).toBe(false);
+    expect(stopsOf(e)[0]).toEqual([96]);
   });
   it("Delete after a click removes the stop from exactly those lines and is swallowed", async () => {
     const e = four(); await show(e);

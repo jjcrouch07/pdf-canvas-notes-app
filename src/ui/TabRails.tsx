@@ -181,16 +181,12 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
 
-  /** Select the lines of a column and make its stop the picked one. */
+  /** Make a column's stop the picked one. The text selection is left alone; the pick remembers its own lines. */
   const pick = (p: Picked) => {
     if (!editor || editor.isDestroyed) return;
-    const blocks = tabBlocks(editor.state.doc);
-    const first = blocks[p.a], last = blocks[p.b];
-    if (!first || !last) return;
-    const from = first.pos + 1, to = last.pos + last.size - 1;
+    const { from, to } = editor.state.selection;
     pickedSel.current = { from, to };
     setPicked(p);
-    editor.commands.setTextSelection({ from, to });
   };
 
   let ghostBox: { top: number; height: number; count: number } | null = null;
