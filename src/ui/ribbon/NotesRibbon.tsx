@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
-  Minus, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
+  Minus, Pilcrow, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { MARK_COLORS, TEXT_COLORS } from "../../editor/palette";
@@ -156,6 +156,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
         <div className="ribbon" role="toolbar" aria-label="View">
           <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" aria-pressed={ruler} onClick={() => onRuler(!ruler)}>{icon(<Ruler size={20} strokeWidth={2.2} />)}Ruler</button>
+            <button type="button" className="btn ghost bigbtn" aria-pressed={!!state?.showSpaces} disabled={off} onMouseDown={keep} onClick={run((c) => c.toggleShowSpaces().run())}><Pilcrow size={20} strokeWidth={2.2} />Show spaces</button>
           </div></div><div className="gl">Show</div></div>
           <div className="grp"><div className="rows"><div className="rrow">
             {[0.8, 1, 1.25].map((z) => <button key={z} type="button" className="btn ghost" onClick={() => onZoomPreset(z)}>{Math.round(z * 100)}%</button>)}
