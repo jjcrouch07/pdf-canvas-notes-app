@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { overflowed, type TabState } from "../core/tabGuard";
+import { parseTabKinds } from "../core/tabKinds";
 import { layoutTabs } from "./tabNode";
 
 /** Where each tab of the paragraph that starts at `paraPos` currently lands. */
@@ -21,7 +22,7 @@ const readDom: Reader = (view, paraPos, fresh) => {
 /** A seam for tests: jsdom has no layout, so they supply their own reader. */
 export const tabGuardReader: { current: Reader | null } = { current: null };
 
-const hasRightStop = (kinds: unknown): boolean => !!kinds && typeof kinds === "object" && Object.values(kinds as object).includes("right");
+const hasRightStop = (kinds: unknown): boolean => Object.values(parseTabKinds(kinds)).includes("right");
 
 /**
  * Refuses a typed character that would make the text before a right tab too wide for its column. It lets the character
@@ -41,12 +42,14 @@ export const TabGuard = Extension.create({
             pending = null;
             const { $from } = view.state.selection;
             const para = $from.parent;
+            console.warn("[guard] input", JSON.stringify({ text: para.textContent, kinds: para.attrs.tabKinds, kindsType: typeof para.attrs.tabKinds }));
             if (!para.isTextblock || !hasRightStop(para.attrs.tabKinds)) return false;
             let tabs = 0;
             para.forEach((n) => { if (n.type.name === "tab") tabs++; });
             if (!tabs) return false;
             const pos = $from.before();
             pending = { pos, before: read(view, pos, false) };
+            console.warn("[guard] before", JSON.stringify(pending.before));
             return false; // never claim the input: the input rules and the default insert still run
           },
         },
@@ -55,7 +58,9 @@ export const TabGuard = Extension.create({
             const p = pending;
             pending = null;
             if (!p || view.state.doc === prev.doc) return;
-            if (overflowed(p.before, read(view, p.pos, true))) {
+            const after = read(view, p.pos, true);
+            console.warn("[guard] after", JSON.stringify(after), "blocked", overflowed(p.before, after));
+            if (overflowed(p.before, after)) {
               view.updateState(prev);
               if (!tabGuardReader.current) layoutTabs(view);
             }
