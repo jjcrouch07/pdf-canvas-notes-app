@@ -202,3 +202,45 @@ describe("tab stop kinds", () => {
     });
   });
 });
+
+describe("range commands", () => {
+  const four = (): Editor => make({ type: "doc", content: [para("1", { tabStops: [96] }), para("2", { tabStops: [96] }), para("3", { tabStops: [96] }), para("4", { tabStops: [96] })] });
+  const kinds = (e: Editor) => tabBlocks(e.state.doc).map((b) => b.kinds["96"] ?? "left");
+  it("setTabStopKindInBlocks changes only lines a..b, in one undo step", () => {
+    const e = four();
+    e.commands.setTabStopKindInBlocks({ stop: 96, kind: "right", a: 1, b: 2 });
+    expect(kinds(e)).toEqual(["left", "right", "right", "left"]);
+    e.commands.undo();
+    expect(kinds(e)).toEqual(["left", "left", "left", "left"]);
+  });
+  it("moveTabStopExact moves to an exact px on lines a..b and keeps the kind", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [96], tabKinds: { "96": "center" } }), para("2", { tabStops: [96], tabKinds: { "96": "center" } }), para("3", { tabStops: [96] })] });
+    expect(e.commands.moveTabStopExact({ from: 96, to: 101, a: 0, b: 1, max: 624 })).toBe(true);
+    const b = tabBlocks(e.state.doc);
+    expect(b.map((x) => x.stops)).toEqual([[101], [101], [96]]);
+    expect(b[0].kinds["101"]).toBe("center");
+  });
+  it("moveTabStopExact refuses a position outside 1..max", () => {
+    const e = four();
+    expect(e.commands.moveTabStopExact({ from: 96, to: 0, a: 0, b: 3, max: 624 })).toBe(false);
+    expect(e.commands.moveTabStopExact({ from: 96, to: 700, a: 0, b: 3, max: 624 })).toBe(false);
+    expect(tabBlocks(e.state.doc).map((x) => x.stops)).toEqual([[96], [96], [96], [96]]);
+  });
+  it("matchStopsAbove copies the line above's stops and kinds onto the selected lines", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [48, 96], tabKinds: { "96": "right" } }), para("2")] });
+    const b = tabBlocks(e.state.doc);
+    e.commands.setTextSelection(b[1].pos + 1);
+    expect(e.commands.matchStopsAbove()).toBe(true);
+    const after = tabBlocks(e.state.doc);
+    expect(after[1].stops).toEqual([48, 96]);
+    expect(after[1].kinds["96"]).toBe("right");
+  });
+  it("matchStopsAbove does nothing on the first line or when the line above has no stops", () => {
+    const e = make({ type: "doc", content: [para("1", { tabStops: [96] }), para("2"), para("3")] });
+    const b = tabBlocks(e.state.doc);
+    e.commands.setTextSelection(b[0].pos + 1);
+    expect(e.commands.matchStopsAbove()).toBe(false);
+    e.commands.setTextSelection(b[2].pos + 1);
+    expect(e.commands.matchStopsAbove()).toBe(false);
+  });
+});
