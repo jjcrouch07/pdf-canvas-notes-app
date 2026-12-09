@@ -46,6 +46,8 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
   const [picked, setPickedState] = useState<Picked | null>(null);
   const pickedRef = useRef<Picked | null>(null);
   const pickedSel = useRef<{ from: number; to: number } | null>(null);
+  /** Rails take the pointer only while Command or Option is held, so plain clicks and drags always reach the text. */
+  const [armed, setArmed] = useState(false);
   const [menu, setMenu] = useState<{ run: Picked & { kind: TabRun["kind"] }; left: number; top: number } | null>(null);
   const setPicked = useCallback((p: Picked | null) => { pickedRef.current = p; setPickedState(p); onActive?.(p); }, [onActive]);
   const frame = useRef(0);
@@ -80,6 +82,13 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
     return () => { editor.off("transaction", schedule); ro.disconnect(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
   }, [editor, schedule]);
   useEffect(schedule, [zoom, schedule]);
+
+  useEffect(() => {
+    const sync = (e: KeyboardEvent) => setArmed(e.metaKey || e.altKey);
+    const off = () => setArmed(false);
+    window.addEventListener("keydown", sync); window.addEventListener("keyup", sync); window.addEventListener("blur", off);
+    return () => { window.removeEventListener("keydown", sync); window.removeEventListener("keyup", sync); window.removeEventListener("blur", off); };
+  }, []);
 
   // A picked stop owns Delete and the arrow keys until something else happens.
   useEffect(() => {
@@ -150,7 +159,7 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
   };
 
   const dragSideways = (run: TabRun) => (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!editor || e.button || e.target !== e.currentTarget) return;
+    if (!editor || e.button || e.target !== e.currentTarget || !(e.metaKey || e.altKey)) return;
     e.preventDefault(); e.stopPropagation();
     if (e.altKey) { setHover(null); editor.commands.removeTabStopFromBlocks({ stop: run.stop, a: run.a, b: run.b }); return; }
     let stop = run.stop;
@@ -205,15 +214,15 @@ export function TabRails({ editor, zoom, ghost, contentPx, preview = null, max =
   }
 
   return (
-    <div className="tab-rails" ref={box}>
+    <div className={"tab-rails" + (armed ? " armed" : "")} ref={box}>
       {rails.map((r) => {
         const on = hover && hover.stop === r.stop && hover.a === r.a;
         const isPicked = !!picked && picked.stop === r.stop && picked.a === r.a;
         return (
           <div key={`${r.stop}-${r.a}`} className={`tab-rail k-${r.kind}` + (on ? " on" : "") + (r.active ? " active" : "") + (isPicked ? " picked" : "")} style={{ left: originX + r.stop, top: r.top - PAD, height: r.height + 2 * PAD }}
             onPointerEnter={() => setHover(r)} onPointerLeave={() => setHover(null)}>
-            <span className="grab" title="Click to select this column. Drag sideways to move it. Double-click to change its kind." onPointerDown={dragSideways(r)}
-              onDoubleClick={(e) => { e.stopPropagation(); setMenu({ run: { stop: r.stop, a: r.a, b: r.b, kind: r.kind }, left: e.clientX, top: e.clientY + 8 }); }} />
+            <span className="grab" title="Command-click selects this column, Command-drag moves it, Command-double-click changes its kind, Option-click removes it." onPointerDown={dragSideways(r)}
+              onDoubleClick={(e) => { if (!e.metaKey) return; e.stopPropagation(); setMenu({ run: { stop: r.stop, a: r.a, b: r.b, kind: r.kind }, left: e.clientX, top: e.clientY + 8 }); }} />
             {isPicked && <span className="h t" onPointerDown={dragEnd(r, true)}>{r.kind === "left" ? null : kindLetter(r.kind)}</span>}
             {isPicked && <span className="h b" onPointerDown={dragEnd(r, false)}>{r.kind === "left" ? null : kindLetter(r.kind)}</span>}
           </div>

@@ -102,11 +102,13 @@ The menu header, the menu's remove item and the status bar say which ("Column ·
 Menu items: the four kinds, **Position (px)** (a whole number from 1 to the text width; anything else shows an inline
 message and changes nothing), **Match stops of line above**, **Remove stop from column/selection**, and, with no
 selection, **Remove from this line only**. Hovering a remove item draws the lines it would strip as red dashed rails.
-The caret on a line with no stop shows an empty ruler. Rails in the note are a faint 1px line (stronger and tinted while
-the caret is in that column). Within 20px of a rail the line turns solid; a click selects its column and picks the
-stop, then **Delete** removes it and the **Left/Right arrows** nudge it 1px (Shift: 10px, no grid snap). The picked
-stop (and its end handles, which resize the column) lasts until another key, a click elsewhere or a selection change.
-Double-clicking a rail opens the same menu for exactly that column.
+The caret on a line with no stop shows an empty ruler. Rails in the note are a faint 1px line (stronger while the
+caret is in that column), with no tint. Rails only take the pointer while **Command** or **Option** is held, so plain
+clicks and drags always reach the text. Hold Command within 20px of a rail (the line turns solid): a click selects its
+column and picks the stop, then **Delete** removes it and the **Left/Right arrows** nudge it 1px (Shift: 10px, no grid
+snap); Command-drag moves it, Command-double-click opens the same menu for exactly that column, Option-click removes it.
+The picked stop (and its end handles, which resize the column) lasts until another key, a click elsewhere or a selection
+change.
 
 **Tab and line keys.** Tab with spaces directly before the caret deletes those spaces and inserts the tab (one undo
 step). Shift+Enter starts a new paragraph with no tab stops (indent, alignment and typing format kept); in a list it
