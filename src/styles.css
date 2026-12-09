@@ -145,10 +145,10 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-rails { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 /* Quiet rail: a hairline behind the text. The 20px strip around it is the hit zone; the rail goes solid when the pointer is in it. */
 .tab-rail { position: absolute; width: 20px; margin-left: -10px; pointer-events: none; }
-.tab-rail .grab { position: absolute; left: 0; width: 20px; top: 6px; bottom: 6px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.tab-rail .grab { position: absolute; left: 0; width: 20px; top: 6px; bottom: 6px; pointer-events: none; cursor: ew-resize; touch-action: none; }
 .tab-rail::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; border-left: 1px solid var(--accent); opacity: 0.22; }
 .tab-rail.active::before { opacity: 0.6; }
-.tab-rail.active::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; bottom: 6px; background: var(--accent-tint); opacity: 0.35; }
+.tab-rails.armed .grab { pointer-events: auto; }
 .tab-rail.on::before, .tab-rail.picked::before { opacity: 1; border-left-width: 2px; left: 8px; }
 .tab-rail .h { position: absolute; left: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: ns-resize; touch-action: none; pointer-events: auto; }
 .tab-rail .h { box-sizing: content-box; display: flex; align-items: center; justify-content: center; color: var(--surface); font: 700 8px/1 var(--font-mono, ui-monospace, monospace); }

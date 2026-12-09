@@ -22,7 +22,7 @@ const make = (content: JSONContent[]): Editor => (editor = new Editor({ element:
 const frame = () => act(async () => { await new Promise((r) => requestAnimationFrame(() => r(null))); });
 const show = async (e: Editor, extra: Record<string, unknown> = {}) => { act(() => root.render(createElement(TabRails, { editor: e, zoom: 1, ghost: null, contentPx: 624, preview: null, max: 624, ...extra } as never))); await frame(); };
 const ptr = (target: EventTarget, type: string, x = 0, o: Record<string, unknown> = {}) => act(() => { target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, ...o }))); });
-const click = (i = 0) => { const g = host.querySelectorAll(".tab-rail .grab")[i]; ptr(g, "pointerdown", 100); ptr(window, "pointerup", 100); };
+const click = (i = 0) => { const g = host.querySelectorAll(".tab-rail .grab")[i]; ptr(g, "pointerdown", 100, { metaKey: true }); ptr(window, "pointerup", 100); };
 const key = (k: string, o: Record<string, unknown> = {}) => { const ev = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...o }); act(() => { window.dispatchEvent(ev); }); return ev; };
 const stopsOf = (e: Editor) => tabBlocks(e.state.doc).map((b) => b.stops);
 const four = () => make([para("1", { tabStops: [96] }), para("2", { tabStops: [96] }), para("3", { tabStops: [96] }), para("4", {})]);
@@ -96,7 +96,7 @@ describe("TabRails", () => {
   });
   it("double-click on a rail opens its kind menu", async () => {
     const e = four(); await show(e);
-    ptr(host.querySelector(".tab-rail .grab")!, "dblclick");
+    ptr(host.querySelector(".tab-rail .grab")!, "dblclick", 0, { metaKey: true });
     expect(document.body.querySelector('[role="menu"]')).not.toBeNull();
     act(() => { document.body.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   });
@@ -109,7 +109,7 @@ describe("TabRails", () => {
   it("a sideways drag moves the stop and does not select", async () => {
     const e = four(); await show(e);
     const g = host.querySelector(".tab-rail .grab")!;
-    ptr(g, "pointerdown", 96); ptr(window, "pointermove", 132); ptr(window, "pointerup", 132);
+    ptr(g, "pointerdown", 96, { metaKey: true }); ptr(window, "pointermove", 132); ptr(window, "pointerup", 132);
     expect(stopsOf(e)[0]).toEqual([132]);
     expect(e.state.selection.empty).toBe(true);
   });
@@ -139,5 +139,22 @@ describe("TabRails", () => {
       key("Delete");
       expect(stopsOf(e)).toEqual([[], [], [], []]);
     } finally { proto.getBoundingClientRect = orig; }
+  });
+  it("a plain press, drag or double-click on a rail does nothing: a modifier is needed", async () => {
+    const e = four(); await show(e);
+    const g = host.querySelector(".tab-rail .grab")!;
+    ptr(g, "pointerdown", 100); ptr(window, "pointermove", 160); ptr(window, "pointerup", 160); ptr(g, "dblclick");
+    expect(e.state.selection.empty).toBe(true);
+    expect(stopsOf(e)[0]).toEqual([96]);
+    expect(document.body.querySelector('[role="menu"]')).toBeNull();
+  });
+  it("the rails are armed only while Command or Option is held", async () => {
+    await show(four());
+    const armed = () => host.querySelector(".tab-rails")!.classList.contains("armed");
+    expect(armed()).toBe(false);
+    key("Meta", { metaKey: true }); expect(armed()).toBe(true);
+    act(() => { window.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta" })); }); expect(armed()).toBe(false);
+    key("Alt", { altKey: true }); expect(armed()).toBe(true);
+    act(() => { window.dispatchEvent(new Event("blur")); }); expect(armed()).toBe(false);
   });
 });
