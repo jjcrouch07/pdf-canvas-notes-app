@@ -36,11 +36,6 @@ describe("Ruler", () => {
     expect(Array.from(host.querySelectorAll(".mk .mk-l"), (n) => n.textContent)).toEqual(["L", "C", "D"]);
   });
 
-  it("shows the split kind as S on its marker", () => {
-    act(() => root.render(createElement(Ruler, { ...base, tabStops: [96], tabKinds: { "96": "split" }, onAddTab: () => {}, onRemoveTab: () => {} })));
-    expect(Array.from(host.querySelectorAll(".mk .mk-l"), (n) => n.textContent)).toEqual(["S"]);
-  });
-
   const menu = () => document.body.querySelector<HTMLElement>('[role="menu"]');
   const items = () => Array.from(menu()?.querySelectorAll<HTMLElement>("button") ?? []);
   const clickMarker = (x = 100) => { fire(host.querySelector(".mk")!, "pointerdown", x, 10); fire(window, "pointerup", x, 10); };
@@ -49,7 +44,7 @@ describe("Ruler", () => {
   it("a click on a marker opens a menu of kinds with the current one checked", () => {
     renderWith({ tabKinds: { "96": "right" } });
     clickMarker();
-    expect(items().map((b) => b.textContent)).toEqual(["Left", "Center", "Right", "Decimal", "Split", "Remove stop"]);
+    expect(items().map((b) => b.textContent)).toEqual(["Left", "Center", "Right", "Decimal", "Remove stop"]);
     expect(items().filter((b) => b.getAttribute("aria-checked") === "true").map((b) => b.textContent)).toEqual(["Right"]);
   });
 
@@ -69,19 +64,11 @@ describe("Ruler", () => {
     expect(menu()).toBeNull();
   });
 
-  it("choosing Split calls onKind with split", () => {
-    const kinds: [number, string][] = [];
-    renderWith({ onKind: (px: number, k: string) => kinds.push([px, k]) });
-    clickMarker();
-    act(() => items()[4].click());
-    expect(kinds).toEqual([[96, "split"]]);
-  });
-
   it("choosing Remove stop calls onRemoveTab", () => {
     const calls: string[] = [];
     renderWith({ onRemoveTab: (px: number) => calls.push(`remove ${px}`) });
     clickMarker();
-    act(() => items()[5].click());
+    act(() => items()[4].click());
     expect(calls).toEqual(["remove 96"]);
     expect(menu()).toBeNull();
   });
