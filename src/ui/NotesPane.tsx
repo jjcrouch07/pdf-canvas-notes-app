@@ -135,7 +135,7 @@ export function NotesPane(props: Props) {
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
   const [viewPx, setViewPx] = useState(0);
-  const [, setPreview] = useState<{ stop: number; a: number; b: number } | null>(null);
+  const [preview, setPreview] = useState<{ stop: number; a: number; b: number } | null>(null);
   useEditorState({ editor, selector: ({ editor: e }) => (e ? `${e.state.selection.from}:${e.state.selection.to}:${e.state.doc.nodeSize}` : "") });
   const sel = editor && !editor.isDestroyed ? editor.state.selection : null;
   const blocks = useMemo(() => (editor && !editor.isDestroyed ? tabBlocks(editor.state.doc) : []), [editor, editor?.state.doc]);
@@ -207,7 +207,7 @@ export function NotesPane(props: Props) {
           if (!editor || t.closest(".x")) return;
           if (placeCaretAt(editor, e.clientX, e.clientY, !!t.closest(".tab-rail"))) e.preventDefault();
         }}>
-        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} /></div></div>
+        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} preview={preview} max={TEXT_W_PX} /></div></div>
       </div>
       <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
     </section>
