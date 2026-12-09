@@ -16,7 +16,7 @@ import { Ruler } from "./ribbon/Ruler";
 import { TabRails } from "./TabRails";
 import { TEXT_W_PX } from "./ribbon/rulerGeometry";
 import { placeCaretAt } from "../editor/placeCaret";
-import { blockRange, pullTarget, stopScope, tabBlocks } from "../editor/tabRuns";
+import { blockRange, pullTarget, scopeLabel, stopScope, tabBlocks } from "../editor/tabRuns";
 
 export interface NotesHandle {
   insertQuote(h: Highlight): boolean;
@@ -141,6 +141,9 @@ export function NotesPane(props: Props) {
   const blocks = useMemo(() => (editor && !editor.isDestroyed ? tabBlocks(editor.state.doc) : []), [editor, editor?.state.doc]);
   const range = sel ? blockRange(blocks, sel.from, sel.to) : null;
   const scopeOf = (stop: number) => (sel ? stopScope(blocks, sel.from, sel.to, stop) : null);
+  const [menuStop, setMenuStop] = useState<number | null>(null);
+  const [pickedStop, setPickedStop] = useState<{ stop: number; a: number; b: number } | null>(null);
+  const activeScope = pickedStop ? ({ ...pickedStop, mode: "column" } as const) : menuStop !== null ? scopeOf(menuStop) : null;
   const [ghost, setGhost] = useState<{ px: number; clientY: number } | null>(null);
   const dropStop = (px: number, clientY: number) => {
     if (!editor) return;
@@ -198,7 +201,7 @@ export function NotesPane(props: Props) {
           onRemoveLine={(px) => { if (range) editor?.chain().focus().removeTabStopFromBlocks({ stop: px, a: range[0], b: range[0] }).run(); }}
           onPosition={(px, to) => { const sc = scopeOf(px); if (sc) editor?.chain().focus().moveTabStopExact({ from: px, to, a: sc.a, b: sc.b, max: TEXT_W_PX }).run(); }}
           onMatchAbove={() => editor?.chain().focus().matchStopsAbove().run()}
-          onPreview={setPreview}
+          onPreview={setPreview} onActive={setMenuStop}
           onPull={setGhost} onPullDrop={dropStop} />
       )}
       <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
@@ -207,9 +210,9 @@ export function NotesPane(props: Props) {
           if (!editor || t.closest(".x")) return;
           if (placeCaretAt(editor, e.clientX, e.clientY, !!t.closest(".tab-rail"))) e.preventDefault();
         }}>
-        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} preview={preview} max={TEXT_W_PX} /></div></div>
+        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} preview={preview} max={TEXT_W_PX} onActive={setPickedStop} /></div></div>
       </div>
-      <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
+      <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span>{activeScope && <span className="status-scope" aria-live="polite">{scopeLabel(activeScope)}</span>}<span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
     </section>
   );
 }

@@ -231,3 +231,4 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .col.welcome { border-right: none; }
 
 /* Notebook manager */
+.status-scope { margin-left: 12px; color: var(--accent-ink, var(--accent)); font-variant-numeric: tabular-nums; }

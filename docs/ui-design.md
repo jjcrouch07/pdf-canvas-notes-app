@@ -93,9 +93,20 @@ starts on it. So `C144 ⇥ 1 ⇥ 4` with right stops puts each chunk flush right
 a zero-width spacer (a decoration, never saved) at the start of each segment; spaces typed before the Tab count as part of
 the segment. A segment already past the stop skips it like any tab, but typing cannot cause that: a character that would
 make the text before a right tab too wide for its column (so the tab would skip to the next stop) is refused. Each ruler marker is a small chip with its kind
-letter (L, C, R, D); clicking one opens a menu to choose the kind or remove the stop, and dragging moves it. The dotted
-rails in the note show the letter on their end handles for non-left stops. Notes saved before kinds existed load with
+letter (L, C, R, D); dragging moves it, and clicking one opens a menu (see **Editing a stop** below). Notes saved before kinds existed load with
 every stop left; a stop saved as the short-lived "split" kind loads as right.
+
+**Editing a stop.** A *column* is the run of consecutive lines that share a stop with the same kind. Edits have a scope:
+with only a caret, the ruler menu acts on the stop's whole column; with a selection it acts on the selected lines only.
+The menu header, the menu's remove item and the status bar say which ("Column · 5 lines", "Selection · lines 2–3").
+Menu items: the four kinds, **Position (px)** (a whole number from 1 to the text width; anything else shows an inline
+message and changes nothing), **Match stops of line above**, **Remove stop from column/selection**, and, with no
+selection, **Remove from this line only**. Hovering a remove item draws the lines it would strip as red dashed rails.
+The caret on a line with no stop shows an empty ruler. Rails in the note are a faint 1px line (stronger and tinted while
+the caret is in that column). Within 20px of a rail the line turns solid; a click selects its column and picks the
+stop, then **Delete** removes it and the **Left/Right arrows** nudge it 1px (Shift: 10px, no grid snap). The picked
+stop (and its end handles, which resize the column) lasts until another key, a click elsewhere or a selection change.
+Double-clicking a rail opens the same menu for exactly that column.
 
 **Tab and line keys.** Tab with spaces directly before the caret deletes those spaces and inserts the tab (one undo
 step). Shift+Enter starts a new paragraph with no tab stops (indent, alignment and typing format kept); in a list it
