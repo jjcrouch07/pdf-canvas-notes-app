@@ -69,7 +69,7 @@ describe("Tab after spaces", () => {
   const t = (text: string): JSONContent => ({ type: "text", text });
   const TAB: JSONContent = { type: "tab" };
   const line = (...c: JSONContent[]): JSONContent => ({ type: "doc", content: [{ type: "paragraph", content: c }] });
-  const tokens = (e: Editor): string[] => (e.getJSON().content![0].content ?? []).map((n) => (n.type === "text" ? n.text! : n.type!));
+  const tokens = (e: Editor): string[] => (e.getJSON().content![0].content ?? []).map((n) => (n.type === "text" ? (n as { text: string }).text : String(n.type)));
 
   it("removes the spaces before the caret and leaves one tab", () => {
     const e = make(line(t("C11    ")));
