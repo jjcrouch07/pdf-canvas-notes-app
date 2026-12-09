@@ -38,7 +38,16 @@ export const Tab = Node.create({
   renderHTML: () => ["span", { class: "tab-char", "data-tab": "" }],
   renderText: () => "\t",
   addCommands() {
-    return { insertTab: () => ({ commands }: CommandProps) => commands.insertContent({ type: this.name }) };
+    return {
+      // Spaces typed just before the caret were only padding toward a stop: the tab replaces them (one undo step).
+      insertTab: () => ({ state, tr, dispatch }: CommandProps) => {
+        const { $from, empty } = state.selection;
+        const spaces = empty ? ($from.parent.textBetween(0, $from.parentOffset, "", "\n").match(/[ \u00a0]+$/)?.[0].length ?? 0) : 0;
+        if (spaces > 0) tr.delete($from.pos - spaces, $from.pos);
+        if (dispatch) dispatch(tr.replaceSelectionWith(this.type.create(), false).scrollIntoView());
+        return true;
+      },
+    };
   },
   addKeyboardShortcuts() {
     return {
