@@ -157,7 +157,9 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-rail.ghost .tag { opacity: 1; }
 .tab-rail.preview::before { border-left: 2px dashed #c23b3b; opacity: 1; left: 8px; }
 .tab-rail.ghost { pointer-events: none; opacity: 0.8; }
-.tab-lead { display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
+.tab-lead { display: inline-block; position: relative; width: 0; height: 1em; vertical-align: baseline; }
+.ghost-active { caret-color: transparent; }
+.ghost-caret { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid currentColor; pointer-events: none; }
 .tab-char { display: inline-block; height: 1em; vertical-align: baseline; }
 /* Show spaces: marks are painted over the text and never take room, so layout is the same on or off. */
 .show-space { background: radial-gradient(circle at 50% 55%, color-mix(in srgb, currentColor 45%, transparent) 0.09em, transparent 0.11em); }

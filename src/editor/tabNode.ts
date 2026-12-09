@@ -1,4 +1,4 @@
-import { Node, type CommandProps } from "@tiptap/core";
+import { Node, mergeAttributes, type CommandProps } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { kindAt, parseTabKinds, labelLead, tabWidth, type TabKinds } from "../core/tabKinds";
@@ -43,6 +43,13 @@ export function layoutTabs(view: EditorView): void {
       if (el.classList.contains("tab-lead")) { pendingLead = el; continue; }
       const lead = pendingLead;
       pendingLead = null;
+      if (el.hasAttribute("data-boundary")) {
+        // SPIKE: a zero-width tab that only ends the segment before it (see ghostCaret.ts).
+        el.style.width = "0px";
+        el.dataset.stop = String(offsetFromRoot(el.getBoundingClientRect(), view.dom.getBoundingClientRect(), scale));
+        el.dataset.kind = "left";
+        continue;
+      }
       let stops: number[] = [];
       let kinds: TabKinds = {};
       try {
@@ -80,7 +87,10 @@ export const Tab = Node.create({
   selectable: false,
   priority: 50, // after the list and table Tab handlers, so those keep working
   parseHTML: () => [{ tag: "span[data-tab]" }],
-  renderHTML: () => ["span", { class: "tab-char", "data-tab": "" }],
+  addAttributes() {
+    return { boundary: { default: false, parseHTML: (el) => el.hasAttribute("data-boundary"), renderHTML: (a) => (a.boundary ? { "data-boundary": "" } : {}) } };
+  },
+  renderHTML: ({ HTMLAttributes }) => ["span", mergeAttributes({ class: "tab-char", "data-tab": "" }, HTMLAttributes)],
   renderText: () => "\t",
   addCommands() {
     return {

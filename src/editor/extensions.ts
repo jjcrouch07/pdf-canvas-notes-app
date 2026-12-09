@@ -16,6 +16,7 @@ import { Tab } from "./tabNode";
 import { ShowSpaces } from "./showSpaces";
 import { TabGuard } from "./tabGuard";
 import { TabLead } from "./tabLead";
+import { GhostCaret } from "./ghostCaret";
 import { TabStops } from "./tabStops";
 import { PasteTabStops } from "./pasteTabStops";
 import { OptionClickStop } from "./optionClickStop";
@@ -34,7 +35,7 @@ export function noteExtensions(
     TextStyle, Color, FontFamily, FontSize,
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
-    Indent, TabStops, OptionClickStop.configure({ maxPx: TEXT_W_PX }), PasteTabStops, Tab, TabLead, TabGuard, ShowSpaces, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
+    Indent, TabStops, OptionClickStop.configure({ maxPx: TEXT_W_PX }), PasteTabStops, Tab, TabLead, GhostCaret, TabGuard, ShowSpaces, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
     StyledOrderedList,
     HighlightQuote.configure(quote ?? {}),
