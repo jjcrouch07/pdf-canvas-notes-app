@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import type { EditorState } from "@tiptap/pm/state";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { TextSelection } from "@tiptap/pm/state";
 import { liftTarget } from "@tiptap/pm/transform";
 import { MAX_INDENT } from "./indent";
@@ -12,6 +12,20 @@ function inItem(state: EditorState): { index: number } | null {
   if ($from.node($from.depth - 1).type.name !== "listItem") return null;
   return { index: $from.index($from.depth - 1) };
 }
+
+/**
+ * The new line gets no tab stops (its other attributes stay). Normally that is the paragraph holding the caret after the
+ * split; when the split was at the start of existing text, the text stays put with its stops and the empty line above
+ * (opening at `emptyAbove`) is the new one.
+ */
+function clearStops(tr: Transaction, emptyAbove?: number): void {
+  const pos = emptyAbove ?? tr.doc.resolve(tr.selection.from).before();
+  const node = tr.doc.nodeAt(pos)!;
+  tr.setNodeMarkup(pos, undefined, { ...node.attrs, tabStops: [], tabKinds: {} });
+}
+
+/** A caret at offset 0 of a paragraph that has text: Shift+Enter then opens an empty line above it. */
+const atTextStart = (state: EditorState): boolean => state.selection.empty && state.selection.$from.parentOffset === 0 && state.selection.$from.parent.content.size > 0;
 
 const isList = (n: PmNode | null | undefined): n is PmNode => !!n && (n.type.name === "orderedList" || n.type.name === "bulletList");
 
@@ -118,14 +132,26 @@ export const ListContinuation = Extension.create({
           }
           // A selection across several blocks would be replaced by a hard break, losing the text: leave it be.
           const { $from, $to, empty } = state.selection;
-          return !empty && $from.parent !== $to.parent;
+          if (!empty && (!$from.sameParent($to) || !$from.parent.isTextblock)) return true;
+          if ($from.parent.type.name !== "paragraph") return false;
+          // A new line below, with no tab stops (indent and typing format carry over).
+          const marks = state.storedMarks ?? $from.marks();
+          const above = atTextStart(state);
+          const tr = state.tr.deleteSelection();
+          tr.split(tr.mapping.map($to.pos));
+          clearStops(tr, above ? $from.pos - 1 : undefined);
+          tr.ensureMarks(marks);
+          editor.view.dispatch(tr.scrollIntoView());
+          return true;
         }
         const from = state.selection.from;
         const marks = state.storedMarks ?? state.selection.$from.marks(); // so the next typed text keeps its formatting
         // Index 0: split the paragraph, staying in the item. Later: split the item too, so the next item starts here.
         const depth = at.index === 0 ? 1 : 2;
         const tr = state.tr.split(from, depth);
-        tr.setSelection(TextSelection.create(tr.doc, from + depth * 2)).ensureMarks(marks);
+        tr.setSelection(TextSelection.create(tr.doc, from + depth * 2));
+        clearStops(tr, atTextStart(state) ? from - 1 : undefined);
+        tr.ensureMarks(marks);
         editor.view.dispatch(tr.scrollIntoView());
         return true;
       },

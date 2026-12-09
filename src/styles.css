@@ -161,6 +161,10 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-rail.ghost { pointer-events: none; opacity: 0.8; }
 .tab-lead { display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
 .tab-char { display: inline-block; height: 1em; vertical-align: baseline; }
+/* Show spaces: marks are painted over the text and never take room, so layout is the same on or off. */
+.show-space { background: radial-gradient(circle at 50% 55%, color-mix(in srgb, currentColor 45%, transparent) 0.09em, transparent 0.11em); }
+.tab-char.show-tab { position: relative; }
+.tab-char.show-tab::after { content: "\2192"; position: absolute; left: 0; top: 0; line-height: 1; color: color-mix(in srgb, currentColor 45%, transparent); pointer-events: none; }
 .notes-editor p { margin: 0 0 6px; }
 .notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
 .notes-editor li::marker { font-family: var(--marker-font-family, inherit); font-size: var(--marker-font-size, inherit); color: var(--marker-color, inherit); }

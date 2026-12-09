@@ -96,6 +96,12 @@ letter (L, C, R, D); clicking one opens a menu to choose the kind or remove the 
 rails in the note show the letter on their end handles for non-left stops. Notes saved before kinds existed load with
 every stop left; a stop saved as the short-lived "split" kind loads as right.
 
+**Tab and line keys.** Tab with spaces directly before the caret deletes those spaces and inserts the tab (one undo
+step). Shift+Enter starts a new paragraph with no tab stops (indent, alignment and typing format kept); in a list it
+makes a continuation line or the next item, also with no stops. Enter copies the stops to the next line as before.
+**Show spaces** (View tab) draws a dot over each space and an arrow on each tab. It is a display setting only: nothing
+is saved, no width changes, and it is off in every new editor.
+
 **Exact stops.** Option-click a character in the note to put a stop at that character's left edge on the selected
 lines (whole px, no eighth-inch snap, within the text column). Option-click a rail to remove its stop. Ruler clicks
 and dragging still snap to the eighth-inch grid.

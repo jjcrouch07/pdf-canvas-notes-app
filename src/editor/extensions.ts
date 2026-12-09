@@ -13,6 +13,7 @@ import { ListCues } from "./listCues";
 import { ListExit } from "./listExit";
 import { ListItemFont } from "./listItemFont";
 import { Tab } from "./tabNode";
+import { ShowSpaces } from "./showSpaces";
 import { TabLead } from "./tabLead";
 import { TabStops } from "./tabStops";
 import { PasteTabStops } from "./pasteTabStops";
@@ -32,7 +33,7 @@ export function noteExtensions(
     TextStyle, Color, FontFamily, FontSize,
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
-    Indent, TabStops, OptionClickStop.configure({ maxPx: TEXT_W_PX }), PasteTabStops, Tab, TabLead, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
+    Indent, TabStops, OptionClickStop.configure({ maxPx: TEXT_W_PX }), PasteTabStops, Tab, TabLead, ShowSpaces, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
     StyledOrderedList,
     HighlightQuote.configure(quote ?? {}),
