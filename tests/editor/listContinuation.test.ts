@@ -411,3 +411,34 @@ describe("Shift+Enter and tab stops", () => {
     expect(paras(e)[1].attrs?.tabStops).toEqual([36, 72]);
   });
 });
+
+describe("Shift+Enter edge cases", () => {
+  const stops = { tabStops: [100], tabKinds: { "100": "right" } };
+  const paras = (e: Editor) => (e.getJSON().content as J[]).filter((n) => n.type === "paragraph");
+  it("at the start of a line the text keeps its stops and the new empty line above has none", () => {
+    const e = make({ type: "paragraph", attrs: stops, content: [{ type: "text", text: "Name" }] });
+    at(e, "Name", 0);
+    key(e, "Shift-Enter");
+    const [above, text] = paras(e);
+    expect(above.attrs?.tabStops).toEqual([]);
+    expect(text.attrs?.tabStops).toEqual([100]);
+    expect(text.content?.[0].text).toBe("Name");
+  });
+  it("at the start of a list item's text the text keeps its stops", () => {
+    const e = make({ type: "orderedList", attrs: { start: 1, listStyle: "decimal" }, content: [{ type: "listItem", content: [{ type: "paragraph", attrs: stops, content: [{ type: "text", text: "Name" }] }] }] });
+    at(e, "Name", 0);
+    key(e, "Shift-Enter");
+    const found: J[] = [];
+    const walk = (n: J) => { if (n.type === "paragraph" && n.content?.[0]?.text === "Name") found.push(n); n.content?.forEach(walk); };
+    walk(e.getJSON() as J);
+    expect(found).toHaveLength(1);
+    expect(found[0].attrs?.tabStops).toEqual([100]);
+  });
+  it("select-all then Shift+Enter leaves the document alone", () => {
+    const e = make(p("one"), p("two"));
+    e.commands.selectAll();
+    const before = JSON.stringify(e.getJSON());
+    key(e, "Shift-Enter");
+    expect(JSON.stringify(e.getJSON())).toBe(before);
+  });
+});

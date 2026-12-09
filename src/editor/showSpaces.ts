@@ -10,8 +10,13 @@ declare module "@tiptap/core" {
   }
 }
 
-/** Plugin state: whether the editing marks are on. A view setting only: never saved, never part of undo. */
+/** Plugin state: whether the editing marks are on. A view setting only: never saved in the note, never part of undo. */
 export const showSpacesKey = new PluginKey<boolean>("showSpaces");
+
+/** Remembered like the ruler, so switching pages (which builds a fresh editor state) keeps the marks on. */
+const STORE = "pdfnotes.showSpaces";
+const stored = (): boolean => { try { return localStorage.getItem(STORE) === "1"; } catch { return false; } };
+const remember = (on: boolean): void => { try { localStorage.setItem(STORE, on ? "1" : "0"); } catch { /* private mode: not remembered */ } };
 
 /**
  * "Show spaces": a dot over every space and an arrow on every tab, drawn by decorations and CSS only so no width or
@@ -22,7 +27,8 @@ export const ShowSpaces = Extension.create({
   addCommands() {
     return {
       toggleShowSpaces: () => ({ state, dispatch }) => {
-        if (dispatch) dispatch(state.tr.setMeta(showSpacesKey, !showSpacesKey.getState(state)).setMeta("addToHistory", false));
+        const next = !showSpacesKey.getState(state);
+        if (dispatch) { remember(next); dispatch(state.tr.setMeta(showSpacesKey, next).setMeta("addToHistory", false)); }
         return true;
       },
     };
@@ -32,7 +38,7 @@ export const ShowSpaces = Extension.create({
       new Plugin<boolean>({
         key: showSpacesKey,
         state: {
-          init: () => false,
+          init: stored,
           apply: (tr, on) => (tr.getMeta(showSpacesKey) as boolean | undefined) ?? on,
         },
         props: {

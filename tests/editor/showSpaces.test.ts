@@ -5,7 +5,7 @@ import { showSpacesKey } from "../../src/editor/showSpaces";
 import { toolbarState } from "../../src/editor/toolbarState";
 
 let editor: Editor | null = null;
-afterEach(() => { editor?.destroy(); editor = null; });
+afterEach(() => { editor?.destroy(); editor = null; localStorage.clear(); });
 const doc: JSONContent = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a b  c" }, { type: "tab" }, { type: "text", text: "d" }] }] };
 const make = (): Editor => (editor = new Editor({ element: document.createElement("div"), extensions: noteExtensions(), content: doc }));
 const marks = (e: Editor) => e.view.dom.querySelectorAll(".show-space").length;
@@ -13,6 +13,7 @@ const arrows = (e: Editor) => e.view.dom.querySelectorAll(".tab-char.show-tab").
 
 describe("ShowSpaces", () => {
   it("is off by default and draws nothing", () => {
+    localStorage.clear();
     const e = make();
     expect(showSpacesKey.getState(e.state)).toBe(false);
     expect(toolbarState(e).showSpaces).toBe(false);
@@ -41,5 +42,18 @@ describe("ShowSpaces", () => {
     e.commands.setTextSelection(2);
     e.commands.insertContent(" ");
     expect(marks(e)).toBe(4);
+  });
+});
+
+describe("ShowSpaces across page switches", () => {
+  it("stays on when the document is replaced, and the button state matches", async () => {
+    localStorage.clear();
+    const e = make();
+    e.commands.toggleShowSpaces();
+    const { replaceDocument } = await import("../../src/editor/replaceDocument");
+    replaceDocument(e, doc);
+    expect(showSpacesKey.getState(e.state)).toBe(true);
+    expect(marks(e)).toBe(3);
+    localStorage.clear();
   });
 });
