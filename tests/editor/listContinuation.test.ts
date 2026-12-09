@@ -122,11 +122,12 @@ describe("continuation paragraphs", () => {
 });
 
 describe("outside lists", () => {
-  it("shift-enter still inserts a hard break", () => {
+  it("shift-enter outside a list starts a new paragraph, not a hard break", () => {
     const e = make(p("hello"));
     at(e, "hello", 5);
     key(e, "Shift-Enter");
-    expect(JSON.stringify(e.getJSON())).toContain("hardBreak");
+    expect(JSON.stringify(e.getJSON())).not.toContain("hardBreak");
+    expect(json(e)).toHaveLength(2);
   });
 });
 
@@ -168,11 +169,11 @@ describe("shift-enter on paragraphs written below a list", () => {
   it("leaves the list alone when the paragraph is not directly below it", () => {
     const e = make(p("start"), p("aaa"), ol(item("one")));
     at(e, "aaa", 1);
-    key(e, "Shift-Enter"); // falls through to the stock hard break
+    key(e, "Shift-Enter"); // a plain new paragraph
     const top = json(e);
-    expect(top[2].type).toBe("orderedList");
-    expect(top[2].content![0].content).toHaveLength(1);
-    expect(JSON.stringify(top[1])).toContain("hardBreak");
+    expect(top[3].type).toBe("orderedList");
+    expect(top[3].content![0].content).toHaveLength(1);
+    expect(top[1].type === "paragraph" && top[2].type === "paragraph").toBe(true);
   });
   it("does nothing when the selection includes list items", () => {
     const e = make(ol(item("one")), p("aaa"));
@@ -189,13 +190,13 @@ describe("shift-enter on paragraphs written below a list", () => {
     e.commands.undo();
     expect(JSON.stringify(e.getJSON())).toBe(before);
   });
-  it("a caret (no selection) in the paragraph right below a list gives a hard break and leaves the list alone", () => {
+  it("a caret (no selection) in the paragraph right below a list starts a new paragraph and leaves the list alone", () => {
     const e = make(ol(item("one")), p("aaa"));
     at(e, "aaa", 3);
     key(e, "Shift-Enter");
     const top = json(e);
     expect(top[0].content![0].content).toHaveLength(1);
-    expect(JSON.stringify(top[1])).toContain("hardBreak");
+    expect(top).toHaveLength(3);
   });
   it("a selection across several paragraphs that are not below a list changes nothing", () => {
     const e = make(p("start"), p("aaa"), p("bbb"), ol(item("one")));
@@ -353,5 +354,60 @@ describe("removing the indent of a line under a list item", () => {
     expect(indentOf(e, 2)).toBe(0);
     e.commands.undo();
     expect(indentOf(e, 2)).toBe(1);
+  });
+});
+
+describe("Shift+Enter and tab stops", () => {
+  const stops = { tabStops: [36, 72], tabKinds: { "36": "right" }, indent: 2 };
+  const withStops = (text: string): J => ({ type: "paragraph", attrs: stops, content: [{ type: "text", text }] });
+  const paras = (e: Editor) => (e.getJSON().content as J[]).filter((n) => n.type === "paragraph");
+  const noStops = (n: J) => { expect(n.attrs?.tabStops).toEqual([]); expect(n.attrs?.tabKinds).toEqual({}); };
+
+  it("outside a list starts a new paragraph with no stops, keeping indent", () => {
+    const e = make(withStops("abcd"));
+    at(e, "abcd", 2);
+    key(e, "Shift-Enter");
+    const [a, b] = paras(e);
+    expect(a.attrs?.tabStops).toEqual([36, 72]);
+    noStops(b);
+    expect(b.attrs?.indent).toBe(2);
+    expect(JSON.stringify(e.getJSON())).not.toContain("hardBreak");
+  });
+  it("keeps the typing format on the new line", () => {
+    const e = make({ type: "paragraph", content: [{ type: "text", text: "abcd", marks: [{ type: "bold" }] }] });
+    at(e, "abcd", 4);
+    key(e, "Shift-Enter");
+    e.commands.insertContent("x");
+    const last = paras(e)[1].content![0];
+    expect(last.marks?.map((m) => m.type)).toContain("bold");
+  });
+  it("replaces a selection inside one paragraph", () => {
+    const e = make(withStops("abcd"));
+    at(e, "abcd", 1, "abcd", 3);
+    key(e, "Shift-Enter");
+    expect(paras(e).map((n) => n.content?.[0].text)).toEqual(["a", "d"]);
+  });
+  it("in a list item the new line has no stops", () => {
+    const e = make({ type: "orderedList", attrs: { start: 1, listStyle: "decimal" }, content: [{ type: "listItem", content: [withStops("one")] }] });
+    at(e, "one", 3);
+    key(e, "Shift-Enter");
+    const li = (e.getJSON().content as J[])[0].content![0].content!;
+    expect(li[0].attrs?.tabStops).toEqual([36, 72]);
+    noStops(li[1]);
+    key(e, "Shift-Enter");
+    const items = (e.getJSON().content as J[])[0].content!;
+    noStops(items[1].content![0]);
+  });
+  it("leaves a heading to the stock behaviour", () => {
+    const e = make({ type: "heading", attrs: { level: 2, ...stops }, content: [{ type: "text", text: "head" }] });
+    at(e, "head", 2);
+    expect(() => key(e, "Shift-Enter")).not.toThrow();
+    expect((e.getJSON().content as J[]).filter((n) => n.type === "heading")).toHaveLength(1);
+  });
+  it("plain Enter still copies the stops", () => {
+    const e = make(withStops("abcd"));
+    at(e, "abcd", 4);
+    key(e, "Enter");
+    expect(paras(e)[1].attrs?.tabStops).toEqual([36, 72]);
   });
 });

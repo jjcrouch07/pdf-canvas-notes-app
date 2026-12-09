@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import type { EditorState } from "@tiptap/pm/state";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { TextSelection } from "@tiptap/pm/state";
 import { liftTarget } from "@tiptap/pm/transform";
 import { MAX_INDENT } from "./indent";
@@ -11,6 +11,12 @@ function inItem(state: EditorState): { index: number } | null {
   if ($from.parent !== $to.parent || $from.parent.type.name !== "paragraph" || $from.depth < 2) return null;
   if ($from.node($from.depth - 1).type.name !== "listItem") return null;
   return { index: $from.index($from.depth - 1) };
+}
+
+/** The paragraph holding the selection gets no tab stops (its other attributes stay). */
+function clearStops(tr: Transaction): void {
+  const $pos = tr.doc.resolve(tr.selection.from);
+  tr.setNodeMarkup($pos.before(), undefined, { ...$pos.parent.attrs, tabStops: [], tabKinds: {} });
 }
 
 const isList = (n: PmNode | null | undefined): n is PmNode => !!n && (n.type.name === "orderedList" || n.type.name === "bulletList");
@@ -118,14 +124,25 @@ export const ListContinuation = Extension.create({
           }
           // A selection across several blocks would be replaced by a hard break, losing the text: leave it be.
           const { $from, $to, empty } = state.selection;
-          return !empty && $from.parent !== $to.parent;
+          if (!empty && $from.parent !== $to.parent) return true;
+          if ($from.parent.type.name !== "paragraph") return false;
+          // A new line below, with no tab stops (indent and typing format carry over).
+          const marks = state.storedMarks ?? $from.marks();
+          const tr = state.tr.deleteSelection();
+          tr.split(tr.mapping.map($to.pos));
+          clearStops(tr);
+          tr.ensureMarks(marks);
+          editor.view.dispatch(tr.scrollIntoView());
+          return true;
         }
         const from = state.selection.from;
         const marks = state.storedMarks ?? state.selection.$from.marks(); // so the next typed text keeps its formatting
         // Index 0: split the paragraph, staying in the item. Later: split the item too, so the next item starts here.
         const depth = at.index === 0 ? 1 : 2;
         const tr = state.tr.split(from, depth);
-        tr.setSelection(TextSelection.create(tr.doc, from + depth * 2)).ensureMarks(marks);
+        tr.setSelection(TextSelection.create(tr.doc, from + depth * 2));
+        clearStops(tr);
+        tr.ensureMarks(marks);
         editor.view.dispatch(tr.scrollIntoView());
         return true;
       },
