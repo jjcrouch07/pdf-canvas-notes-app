@@ -148,7 +148,7 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .tab-rail .grab { position: absolute; left: 0; width: 20px; top: 6px; bottom: 6px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
 .tab-rail::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; border-left: 1px solid var(--accent); opacity: 0.22; }
 .tab-rail.active::before { opacity: 0.6; }
-.tab-rail.active::after { content: ""; position: absolute; left: 3px; right: 3px; top: 6px; bottom: 6px; background: var(--accent-tint); opacity: 0.35; }
+.tab-rail.active::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; bottom: 6px; background: var(--accent-tint); opacity: 0.35; }
 .tab-rail.on::before, .tab-rail.picked::before { opacity: 1; border-left-width: 2px; left: 8px; }
 .tab-rail .h { position: absolute; left: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: ns-resize; touch-action: none; pointer-events: auto; }
 .tab-rail .h { box-sizing: content-box; display: flex; align-items: center; justify-content: center; color: var(--surface); font: 700 8px/1 var(--font-mono, ui-monospace, monospace); }
@@ -232,5 +232,3 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 
 /* Notebook manager */
 .status-scope { margin-left: 12px; color: var(--accent-ink, var(--accent)); font-variant-numeric: tabular-nums; }
-/* A left stop has the empty tab gap on its left and text starting on it, so its hit zone sits on the left. */
-.tab-rail.k-left .grab { left: -10px; }
