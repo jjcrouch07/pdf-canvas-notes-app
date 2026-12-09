@@ -34,6 +34,21 @@ function geometry(view: EditorView, pos: number): { left: number; points: number
   return inside.length ? { left, points: [left, ...inside, left + w] } : null;
 }
 
+let pending: { key: string; x0: number; t: number } | null = null;
+/** Ask the plugin view to aim the ghost the moment the native caret move lands (same task, before paint). */
+function aimAfterMove(_view: EditorView, key: string, x0: number): void { pending = { key, x0, t: Date.now() }; }
+
+function aim(view: EditorView, key: string, x0: number): void {
+  const s = view.state.selection;
+  if (!s.empty || ghostKey.getState(view.state)) return;
+  const geo = geometry(view, s.from);
+  if (!geo) return;
+  let i = 0;
+  if (key === "ArrowLeft") i = geo.points.length - 1;
+  else if (key !== "ArrowRight") geo.points.forEach((p, k) => { if (Math.abs(p - x0) < Math.abs(geo.points[i] - x0)) i = k; });
+  view.dispatch(view.state.tr.setMeta(ghostKey, { pos: s.from, left: geo.left, points: geo.points, i }));
+}
+
 export const GhostCaret = Extension.create({
   name: "ghostCaret",
   addProseMirrorPlugins() {
@@ -52,19 +67,40 @@ export const GhostCaret = Extension.create({
           attributes: (state): Record<string, string> => (ghostKey.getState(state) ? { class: "ghost-active" } : {}),
           handleKeyDown: (view, e) => {
             if (e.shiftKey || e.metaKey || e.altKey || e.ctrlKey) return false;
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              const s0 = view.state.selection;
+              if (!s0.empty) return false;
+              const g0 = ghostKey.getState(view.state);
+              const x0 = g0 && g0.pos === s0.from ? g0.points[g0.i] : offsetFromRoot({ left: view.coordsAtPos(s0.from).left }, view.dom.getBoundingClientRect(), scaleOf(view));
+              aimAfterMove(view, e.key, x0);
+              return false;
+            }
             if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Backspace") return false;
             const sel = view.state.selection;
             if (!sel.empty) return false;
+            const cur0 = ghostKey.getState(view.state);
+            if (!(cur0 && cur0.pos === sel.from) && e.key !== "Backspace") {
+              // Entering a blank from outside: place the ghost directly so the caret never flashes at the label first.
+              const { doc } = view.state;
+              const enter = (pos: number, last: boolean): boolean => {
+                const geo = geometry(view, pos);
+                if (!geo) return false;
+                view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)).setMeta(ghostKey, { pos, left: geo.left, points: geo.points, i: last ? geo.points.length - 1 : 0 }));
+                return true;
+              };
+              if (e.key === "ArrowRight" && sel.$from.parentOffset === sel.$from.parent.content.size && sel.from + 2 <= doc.content.size && doc.resolve(sel.from + 2).parent.isTextblock && enter(sel.from + 2, false)) return true;
+              if (e.key === "ArrowLeft" && sel.from > 1 && doc.textBetween(sel.from - 1, sel.from).length === 1 && doc.resolve(sel.from - 1).parent === sel.$from.parent && enter(sel.from - 1, true)) return true;
+            }
             const cur = ghostKey.getState(view.state);
             let g = cur && cur.pos === sel.from ? cur : null;
             if (!g) {
               if (e.key === "Backspace") return false;
               const geo = geometry(view, sel.from);
-              if (!geo) return false;
+              if (!geo) { aimAfterMove(view, e.key, 0); return false; }
               g = { pos: sel.from, left: geo.left, points: geo.points, i: e.key === "ArrowRight" ? 0 : geo.points.length - 1 };
             }
             const ni = g.i + (e.key === "ArrowRight" ? 1 : -1);
-            if (ni < 0 || ni > g.points.length - 1) return false; // past an end: the normal caret move takes over
+            if (ni < 0 || ni > g.points.length - 1) { aimAfterMove(view, e.key, 0); return false; } // past an end: the normal caret move takes over
             view.dispatch(view.state.tr.setMeta(ghostKey, { ...g, i: ni }));
             return true;
           },
@@ -111,7 +147,15 @@ export const GhostCaret = Extension.create({
             el.appendChild(c);
           };
           paint();
-          return { update: paint };
+          return {
+            update: (v, prev) => {
+              paint();
+              if (!pending || v.state.selection.eq(prev.selection)) return;
+              const p = pending;
+              pending = null;
+              if (Date.now() - p.t < 400) queueMicrotask(() => aim(v, p.key, p.x0));
+            },
+          };
         },
       }),
     ];
