@@ -5,10 +5,14 @@ import { overflowed, type TabState } from "../core/tabGuard";
 import { layoutTabs } from "./tabNode";
 
 /** Where each tab of the paragraph that starts at `paraPos` currently lands. */
-type Reader = (view: EditorView, paraPos: number) => TabState[];
+type Reader = (view: EditorView, paraPos: number, fresh: boolean) => TabState[];
 
-const readDom: Reader = (view, paraPos) => {
-  layoutTabs(view);
+/**
+ * `fresh` lays the tabs out first. Without it the stops come from the last layout, which is what "before" must be: when
+ * the browser types a character itself, the page already holds it by the time the editor hears about it.
+ */
+const readDom: Reader = (view, paraPos, fresh) => {
+  if (fresh) layoutTabs(view);
   const para = view.nodeDOM(paraPos);
   if (!(para instanceof HTMLElement)) return [];
   return Array.from(para.querySelectorAll<HTMLElement>(".tab-char"), (el) => ({ stop: Number(el.dataset.stop), kind: el.dataset.kind ?? "left" }));
@@ -29,7 +33,7 @@ export const TabGuard = Extension.create({
   priority: 1000, // before the input rules, so every typed character passes through here first
   addProseMirrorPlugins() {
     let pending: { pos: number; before: TabState[] } | null = null;
-    const read: Reader = (v, p) => (tabGuardReader.current ?? readDom)(v, p);
+    const read: Reader = (v, p, fresh) => (tabGuardReader.current ?? readDom)(v, p, fresh);
     return [
       new Plugin({
         props: {
@@ -42,7 +46,7 @@ export const TabGuard = Extension.create({
             para.forEach((n) => { if (n.type.name === "tab") tabs++; });
             if (!tabs) return false;
             const pos = $from.before();
-            pending = { pos, before: read(view, pos) };
+            pending = { pos, before: read(view, pos, false) };
             return false; // never claim the input: the input rules and the default insert still run
           },
         },
@@ -51,7 +55,7 @@ export const TabGuard = Extension.create({
             const p = pending;
             pending = null;
             if (!p || view.state.doc === prev.doc) return;
-            if (overflowed(p.before, read(view, p.pos))) {
+            if (overflowed(p.before, read(view, p.pos, true))) {
               view.updateState(prev);
               if (!tabGuardReader.current) layoutTabs(view);
             }
