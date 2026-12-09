@@ -28,11 +28,6 @@ describe("TabRails", () => {
     expect(Array.from(host.querySelectorAll(".tab-rail .h"), (n) => n.textContent)).toEqual(["C", "C"]);
   });
 
-  it("shows S on both handles of a split rail", async () => {
-    await show(make([para("one", { tabStops: [96], tabKinds: { "96": "split" } })]));
-    expect(Array.from(host.querySelectorAll(".tab-rail .h"), (n) => n.textContent)).toEqual(["S", "S"]);
-  });
-
   it("shows no letter on a left rail", async () => {
     await show(make([para("one", { tabStops: [96] })]));
     expect(Array.from(host.querySelectorAll(".tab-rail .h"), (n) => n.textContent)).toEqual(["", ""]);

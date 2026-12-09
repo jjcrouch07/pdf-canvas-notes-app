@@ -1,36 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { exactStop, kindAt, kindLetter, MIN_TAB_PX, nextTabKind, parseTabKinds, pruneKinds, splitLead, tabWidth, withKind } from "../../src/core/tabKinds";
+import { exactStop, kindAt, kindLetter, MIN_TAB_PX, nextTabKind, parseTabKinds, pruneKinds, labelLead, tabWidth, withKind } from "../../src/core/tabKinds";
 
 describe("tab kinds", () => {
-  it("cycles left, center, right, decimal, split, then back to left", () => {
+  it("cycles left, center, right, decimal, then back to left", () => {
     expect(nextTabKind("left")).toBe("center");
     expect(nextTabKind("center")).toBe("right");
     expect(nextTabKind("right")).toBe("decimal");
-    expect(nextTabKind("decimal")).toBe("split");
-    expect(nextTabKind("split")).toBe("left");
+    expect(nextTabKind("decimal")).toBe("left");
   });
 
-  it("stores and labels the split kind", () => {
-    expect(kindLetter("split")).toBe("S");
-    expect(parseTabKinds({ "36": "split" })).toEqual({ "36": "split" });
-    expect(withKind({}, 36, "split")).toEqual({ "36": "split" });
+  it("loads a stop saved as the removed split kind as right", () => {
+    expect(parseTabKinds({ "36": "split" })).toEqual({ "36": "right" });
   });
 
-  it("a split tab has no width of its own; the label's spacer does the work", () => {
-    expect(tabWidth("split", 50, 100, { width: 20, beforeDecimal: null })).toBe(0);
+  it("a right tab has no width of its own; the label's spacer does the work", () => {
+    expect(tabWidth("right", 50, 100, { width: 20, beforeDecimal: null })).toBe(0);
   });
 
-  it("splitLead is how far the label must move to end on the stop", () => {
-    expect(splitLead(60, 100)).toBe(40);
-    expect(splitLead(120, 100)).toBe(0);
-    expect(splitLead(Number.NaN, 100)).toBe(0);
+  it("labelLead is how far the label must move to end on the stop", () => {
+    expect(labelLead(60, 100)).toBe(40);
+    expect(labelLead(120, 100)).toBe(0);
+    expect(labelLead(Number.NaN, 100)).toBe(0);
   });
 
   it("sizes a tab so the text lands on the stop by kind", () => {
     const after = { width: 30, beforeDecimal: 20 };
     expect(tabWidth("left", 0, 100, after)).toBe(100);
     expect(tabWidth("center", 0, 100, after)).toBe(85);
-    expect(tabWidth("right", 0, 100, after)).toBe(70);
     expect(tabWidth("decimal", 0, 100, after)).toBe(80);
   });
 
@@ -39,7 +35,7 @@ describe("tab kinds", () => {
   });
 
   it("never goes below the minimum width when the text is wider than the room", () => {
-    expect(tabWidth("right", 90, 100, { width: 50, beforeDecimal: null })).toBe(MIN_TAB_PX);
+    expect(tabWidth("center", 90, 100, { width: 50, beforeDecimal: null })).toBe(MIN_TAB_PX);
     expect(tabWidth("left", 120, 100, { width: 5, beforeDecimal: null })).toBe(MIN_TAB_PX);
   });
 
@@ -49,7 +45,7 @@ describe("tab kinds", () => {
   });
 
   it("returns the minimum width for non-finite input", () => {
-    expect(tabWidth("right", Number.NaN, 100, { width: 30, beforeDecimal: null })).toBe(MIN_TAB_PX);
+    expect(tabWidth("center", Number.NaN, 100, { width: 30, beforeDecimal: null })).toBe(MIN_TAB_PX);
     expect(tabWidth("decimal", 0, 100, { width: Infinity, beforeDecimal: null })).toBe(MIN_TAB_PX);
   });
 
