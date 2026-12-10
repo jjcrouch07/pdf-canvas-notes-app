@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { pruneKinds, type TabKinds } from "../core/tabKinds";
+import { showSpacesKey } from "./showSpaces";
 import { tabBlocks, blockRange } from "./tabRuns";
 
 /** The stops every selected line has, so the ruler only shows what is true of the whole selection. */
@@ -41,7 +42,7 @@ export interface ToolbarState {
   style: "h1" | "h2" | "h3" | "p"; words: number;
   align: "left" | "center" | "right";
   fontFamily: string | null; fontMixed: boolean; fontSize: number | null; sizeMixed: boolean; color: string | null; colorMixed: boolean; highlight: string | null; highlightMixed: boolean;
-  indent: number; tabStops: number[]; tabKinds: TabKinds; inTable: boolean; canUndo: boolean; canRedo: boolean;
+  indent: number; tabStops: number[]; tabKinds: TabKinds; inTable: boolean; showSpaces: boolean; canUndo: boolean; canRedo: boolean;
 }
 
 /**
@@ -71,7 +72,7 @@ export function toolbarState(editor: Editor | null): ToolbarState {
     indent: Number(e?.state.selection.$from.parent.attrs.indent ?? 0) || 0,
     tabStops,
     tabKinds: selectionKinds(e, tabStops),
-    inTable: !!e?.isActive("table"),
+    inTable: !!e?.isActive("table"), showSpaces: !!(e && showSpacesKey.getState(e.state)),
     canUndo: !!e?.can().undo(), canRedo: !!e?.can().redo(),
   };
 }

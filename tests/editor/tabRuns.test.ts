@@ -1,7 +1,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { noteExtensions } from "../../src/editor/extensions";
-import { blockRange, pullRange, tabBlocks, tabRuns } from "../../src/editor/tabRuns";
+import { blockRange, pullRange, scopeLabel, stopScope, tabBlocks, tabRuns } from "../../src/editor/tabRuns";
 import { toolbarState } from "../../src/editor/toolbarState";
 
 let editor: Editor | null = null;
@@ -95,5 +95,32 @@ describe("toolbar stops for a selection", () => {
     expect(toolbarState(e).tabStops).toEqual([96]);
     e.commands.setTextSelection({ from: blocks[0].pos + 1, to: blocks[2].pos + 2 });
     expect(toolbarState(e).tabStops).toEqual([]);
+  });
+});
+
+describe("stopScope", () => {
+  const withKind = (t: string, kind?: "right"): JSONContent => ({ type: "paragraph", attrs: { tabStops: [96], ...(kind ? { tabKinds: { "96": kind } } : {}) }, content: [{ type: "text", text: t }] });
+  it("a caret scopes the whole column of the stop", () => {
+    const b = tabBlocks(make([para("1", [96]), para("2", [96]), para("3", [96]), para("4")]).state.doc);
+    expect(stopScope(b, b[1].pos + 1, b[1].pos + 1, 96)).toEqual({ stop: 96, mode: "column", a: 0, b: 2 });
+  });
+  it("a selection scopes only the selected lines", () => {
+    const b = tabBlocks(make([para("1", [96]), para("2", [96]), para("3", [96]), para("4")]).state.doc);
+    expect(stopScope(b, b[1].pos + 1, b[2].pos + 2, 96)).toEqual({ stop: 96, mode: "selection", a: 1, b: 2 });
+  });
+  it("is null when the caret line lacks the stop or sits in a table", () => {
+    const b = tabBlocks(make([para("1", [96]), para("2"), table]).state.doc);
+    expect(stopScope(b, b[1].pos + 1, b[1].pos + 1, 96)).toBeNull();
+    expect(stopScope(b, b[2].pos + 1, b[2].pos + 1, 96)).toBeNull();
+  });
+  it("a column ends where the kind changes", () => {
+    const b = tabBlocks(make([withKind("1"), withKind("2"), withKind("3", "right"), withKind("4", "right")]).state.doc);
+    expect(stopScope(b, b[2].pos + 1, b[2].pos + 1, 96)).toEqual({ stop: 96, mode: "column", a: 2, b: 3 });
+  });
+  it("labels use 1-based lines and singular for one", () => {
+    expect(scopeLabel({ stop: 96, mode: "column", a: 0, b: 2 })).toBe("Column · 3 lines");
+    expect(scopeLabel({ stop: 96, mode: "column", a: 4, b: 4 })).toBe("Column · 1 line");
+    expect(scopeLabel({ stop: 96, mode: "selection", a: 1, b: 2 })).toBe("Selection · lines 2–3");
+    expect(scopeLabel({ stop: 96, mode: "selection", a: 1, b: 1 })).toBe("Selection · line 2");
   });
 });

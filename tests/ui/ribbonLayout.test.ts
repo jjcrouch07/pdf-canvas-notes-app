@@ -14,3 +14,11 @@ describe("ribbon layout", () => {
     expect(popPosition({ left: -20, bottom: 60 }, 200, 1000).left).toBe(8);
   });
 });
+
+describe("Show spaces button", () => {
+  it("sits in the View tab and toggles the editor's marks", () => {
+    expect(ribbonTsx).toContain("Show spaces");
+    expect(ribbonTsx).toContain("toggleShowSpaces");
+    expect(ribbonTsx).toContain("aria-pressed={!!state?.showSpaces}");
+  });
+});

@@ -1,5 +1,7 @@
-import { useMemo, useRef } from "react";
-import { kindAt, nextTabKind, type TabKind, type TabKinds } from "../../core/tabKinds";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { kindAt, kindLetter, type TabKind, type TabKinds } from "../../core/tabKinds";
+import type { StopScope } from "../../editor/tabRuns";
+import { TabKindMenu } from "../TabKindMenu";
 import { INDENT_PX } from "../../editor/indent";
 import { inchTicks, indentToX, rulerLayout, snapTabStop, xToIndent } from "./rulerGeometry";
 
@@ -24,15 +26,35 @@ interface Props {
   onPull?: (at: { px: number; clientY: number } | null) => void;
   /** A pulled stop was dropped on the page at this screen height. */
   onPullDrop?: (px: number, clientY: number) => void;
+  /** Which lines a change to `stop` hits (null when none). */
+  scopeOf?: (stop: number) => StopScope | null;
+  hasSelection?: boolean;
+  /** The caret's line, 0-based. */
+  caretLine?: number | null;
+  canMatchAbove?: boolean;
+  /** Largest stop position, unzoomed px. */
+  max?: number;
+  onRemoveScope?: (stop: number) => void;
+  onRemoveLine?: (stop: number) => void;
+  onPosition?: (stop: number, px: number) => void;
+  onMatchAbove?: () => void;
+  /** A remove item is hovered: the lines it would touch (null when it is left). */
+  onPreview?: (p: { stop: number; a: number; b: number } | null) => void;
+  /** A stop's menu opened (the stop) or closed (null). */
+  onActive?: (stop: number | null) => void;
 }
+
+/** Screen px a marker may move between press and release and still count as a click. */
+const CLICK_SLOP = 4;
 
 const inches = (px: number): string => (px / 96).toFixed(2).replace(/\.?0+$/, "");
 
 /** The strip under the ribbon: inch ticks, the paragraph's indent marker, and its tab stops. */
-export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds, disabled, onIndent, onAddTab, onKind, onRemoveTab, onPull, onPullDrop }: Props) {
+export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds, disabled, onIndent, onAddTab, onKind, onRemoveTab, onPull, onPullDrop, scopeOf, hasSelection, caretLine, canMatchAbove, max, onRemoveScope, onRemoveLine, onPosition, onMatchAbove, onPreview, onActive }: Props) {
   const { left, widthPx, contentPx } = rulerLayout(viewPx, zoom, scrollLeft);
   const track = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ stop: number; left: number; top: number } | null>(null);
   const ticks = useMemo(() => inchTicks(widthPx, 96 * zoom), [widthPx, zoom]);
   
   const dragIndent = (e: React.PointerEvent<HTMLSpanElement>) => {
@@ -49,17 +71,22 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
     window.addEventListener("pointerup", up);
   };
 
+  const openMenu = (m: { stop: number; left: number; top: number } | null) => { setMenu(m); onActive?.(m ? m.stop : null); };
+  const closeMenu = useCallback(() => { setMenu(null); onPreview?.(null); onActive?.(null); }, [onPreview, onActive]);
+
   const dragTab = (e: React.PointerEvent<HTMLSpanElement>, stop: number) => {
     if (disabled) return;
+    const box = e.currentTarget.getBoundingClientRect();
     e.preventDefault();
     e.stopPropagation();
     const sx = e.clientX, sy = e.clientY;
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointerup", up);
       if (Math.abs(ev.clientY - sy) > 20) return onRemoveTab(stop);
+      // A click (the pointer barely moved) opens the menu. Checked first so an exact, off-grid stop is not snapped by a click.
+      if (Math.abs(ev.clientX - sx) <= CLICK_SLOP) { openMenu({ stop, left: box.left, top: box.bottom + 4 }); return; }
       const to = snapTabStop(stop + (ev.clientX - sx) / zoom, contentPx);
       if (to !== null && to !== stop) { onRemoveTab(stop); onAddTab(to, kindAt(tabKinds, stop)); }
-      else onKind?.(stop, nextTabKind(kindAt(tabKinds, stop)));
     };
     window.addEventListener("pointerup", up);
   };
@@ -104,9 +131,29 @@ export function Ruler({ zoom, viewPx, scrollLeft = 0, indent, tabStops, tabKinds
         <span className="ind bot" style={{ left: indentToX(indent, zoom) }} onPointerDown={dragIndent} aria-hidden />
         {tabStops.map((s) => (
           <span key={s} className={`mk k-${kindAt(tabKinds, s)}`} style={{ left: s * zoom }} role="button" aria-label={`${kindAt(tabKinds, s)} tab stop at ${inches(s)} inches. Click to change the kind, double-click to remove`} title={`${kindAt(tabKinds, s)} tab stop (click to change, double-click to remove)`}
-            onPointerDown={(e) => dragTab(e, s)} onDoubleClick={() => onRemoveTab(s)} />
+            onPointerDown={(e) => dragTab(e, s)} onDoubleClick={() => onRemoveTab(s)}>
+            <span className="mk-l" aria-hidden>{kindLetter(kindAt(tabKinds, s))}</span>
+          </span>
         ))}
       </div>
+      {menu && (() => {
+        const scope = scopeOf?.(menu.stop) ?? null;
+        const preview = (which: "scope" | "line") => {
+          const line = caretLine ?? 0;
+          return which === "scope" && scope ? { stop: menu.stop, a: scope.a, b: scope.b } : { stop: menu.stop, a: line, b: line };
+        };
+        return (
+          <TabKindMenu stop={menu.stop} kind={kindAt(tabKinds, menu.stop)} left={menu.left} top={menu.top} scope={scope}
+            hasSelection={hasSelection} caretLine={caretLine} canMatchAbove={canMatchAbove} max={max}
+            onKind={(k) => onKind?.(menu.stop, k)}
+            onRemoveScope={() => (onRemoveScope ? onRemoveScope(menu.stop) : onRemoveTab(menu.stop))}
+            onRemoveLine={onRemoveLine ? () => onRemoveLine(menu.stop) : undefined}
+            onPosition={onPosition ? (px) => { onPosition(menu.stop, px); closeMenu(); } : undefined}
+            onMatchAbove={onMatchAbove}
+            onPreview={onPreview ? (on, which) => onPreview(on ? preview(which) : null) : undefined}
+            onClose={closeMenu} />
+        );
+      })()}
     </div>
   );
 }

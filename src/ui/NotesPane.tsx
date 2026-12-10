@@ -14,9 +14,10 @@ import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
 import { NotesRibbon } from "./ribbon/NotesRibbon";
 import { Ruler } from "./ribbon/Ruler";
 import { TabRails } from "./TabRails";
+import { useCommentBox } from "./useCommentBox";
 import { TEXT_W_PX } from "./ribbon/rulerGeometry";
 import { placeCaretAt } from "../editor/placeCaret";
-import { pullTarget, tabBlocks } from "../editor/tabRuns";
+import { blockRange, pullTarget, scopeLabel, stopScope, tabBlocks } from "../editor/tabRuns";
 
 export interface NotesHandle {
   insertQuote(h: Highlight): boolean;
@@ -59,12 +60,14 @@ export function NotesPane(props: Props) {
   latest.current = props;
   const focused = useRef(false);
 
+  const openNewComment = useRef<(id: string) => void>(() => {});
   const extensions = useMemo(
     () =>
       noteExtensions(
         { onJump: (id) => latest.current.onJump(id), labelOf: (page, bookId) => latest.current.labelFor(bookId, page) },
         { onJump: (t) => latest.current.onTagJump(t), labelOf: (page, bookId) => latest.current.labelFor(bookId, page) },
         { getBook: () => latest.current.getBook(), labelOf: (page) => latest.current.labelFor(latest.current.getBook()?.bookId ?? null, page) },
+        { onAdd: (id) => openNewComment.current(id) },
       ),
     [],
   );
@@ -134,7 +137,18 @@ export function NotesPane(props: Props) {
   // Zoom scales the note page only (not the tabs, toolbar or status bar). The editor reflows at the live zoom.
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
+  const comments = useCommentBox(editor, workEl, pageEl);
+  openNewComment.current = comments.openNew;
   const [viewPx, setViewPx] = useState(0);
+  const [preview, setPreview] = useState<{ stop: number; a: number; b: number } | null>(null);
+  useEditorState({ editor, selector: ({ editor: e }) => (e ? `${e.state.selection.from}:${e.state.selection.to}:${e.state.doc.nodeSize}` : "") });
+  const sel = editor && !editor.isDestroyed ? editor.state.selection : null;
+  const blocks = useMemo(() => (editor && !editor.isDestroyed ? tabBlocks(editor.state.doc) : []), [editor, editor?.state.doc]);
+  const range = sel ? blockRange(blocks, sel.from, sel.to) : null;
+  const scopeOf = (stop: number) => (sel ? stopScope(blocks, sel.from, sel.to, stop) : null);
+  const [menuStop, setMenuStop] = useState<number | null>(null);
+  const [pickedStop, setPickedStop] = useState<{ stop: number; a: number; b: number } | null>(null);
+  const activeScope = pickedStop ? ({ ...pickedStop, mode: "column" } as const) : menuStop !== null ? scopeOf(menuStop) : null;
   const [ghost, setGhost] = useState<{ px: number; clientY: number } | null>(null);
   const dropStop = (px: number, clientY: number) => {
     if (!editor) return;
@@ -184,19 +198,27 @@ export function NotesPane(props: Props) {
         <Ruler zoom={zoomApi.shown} viewPx={viewPx} scrollLeft={scrollLeft} indent={ui?.indent ?? 0} tabStops={ui?.tabStops ?? NO_STOPS} tabKinds={ui?.tabKinds} disabled={!editor}
           onIndent={(l) => editor?.chain().focus().setIndent(l).run()}
           onAddTab={(px, kind) => editor?.chain().focus().addTabStop(px, kind).run()}
-          onKind={(px, kind) => editor?.chain().focus().setTabStopKind({ stop: px, kind }).run()}
+          onKind={(px, kind) => { const sc = scopeOf(px); if (sc) editor?.chain().focus().setTabStopKindInBlocks({ stop: px, kind, a: sc.a, b: sc.b }).run(); }}
           onRemoveTab={(px) => editor?.chain().focus().removeTabStop(px).run()}
+          scopeOf={scopeOf} hasSelection={!!sel && sel.to > sel.from} caretLine={range ? range[0] : null}
+          canMatchAbove={!!range && range[0] > 0 && !blocks[range[0] - 1].inTable && blocks[range[0] - 1].stops.length > 0} max={TEXT_W_PX}
+          onRemoveScope={(px) => { const sc = scopeOf(px); if (sc) editor?.chain().focus().removeTabStopFromBlocks({ stop: px, a: sc.a, b: sc.b }).run(); }}
+          onRemoveLine={(px) => { if (range) editor?.chain().focus().removeTabStopFromBlocks({ stop: px, a: range[0], b: range[0] }).run(); }}
+          onPosition={(px, to) => { const sc = scopeOf(px); if (sc) editor?.chain().focus().moveTabStopExact({ from: px, to, a: sc.a, b: sc.b, max: TEXT_W_PX }).run(); }}
+          onMatchAbove={() => editor?.chain().focus().matchStopsAbove().run()}
+          onPreview={setPreview} onActive={setMenuStop}
           onPull={setGhost} onPullDrop={dropStop} />
       )}
       <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
         onDoubleClick={(e) => {
           const t = e.target as HTMLElement;
-          if (!editor || t.closest(".x")) return;
+          if (!editor || t.closest(".x") || t.closest(".note-box")) return;
           if (placeCaretAt(editor, e.clientX, e.clientY, !!t.closest(".tab-rail"))) e.preventDefault();
         }}>
-        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} /></div></div>
+        <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} preview={preview} max={TEXT_W_PX} onActive={setPickedStop} /></div></div>
       </div>
-      <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span><span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
+      <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span>{activeScope && <span className="status-scope" aria-live="polite">{scopeLabel(activeScope)}</span>}<span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
+      {comments.node}
     </section>
   );
 }

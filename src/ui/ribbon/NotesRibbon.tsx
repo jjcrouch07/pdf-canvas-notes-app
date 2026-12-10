@@ -1,9 +1,10 @@
 import type { Editor } from "@tiptap/core";
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
-  Minus, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
+  Minus, MessageSquare, Pilcrow, SquarePen, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { defaultBoxPosition } from "../../editor/noteBox";
 import { MARK_COLORS, TEXT_COLORS } from "../../editor/palette";
 import type { ToolbarState } from "../../editor/toolbarState";
 import { Modal } from "../Modal";
@@ -133,6 +134,10 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={() => setLinkOpen(true)}><Link size={20} strokeWidth={2.2} />Link</button>
           </div></div><div className="gl">Insert</div></div>
           <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !!editor?.state.selection.empty} title={editor?.state.selection.empty ? "Select text to comment on" : "Comment on the selected text (Cmd+Option+M)"} onClick={run((c) => c.addComment().run())}><MessageSquare size={20} strokeWidth={2.2} />Comment</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} title="Add a text box you can drag and resize on the page" onClick={() => { if (editor) editor.chain().focus().insertNoteBox(defaultBoxPosition(editor)).run(); }}><SquarePen size={20} strokeWidth={2.2} />Text box</button>
+          </div></div><div className="gl">Annotate</div></div>
+          <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
           </div></div><div className="gl">Textbook</div></div>
@@ -156,6 +161,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
         <div className="ribbon" role="toolbar" aria-label="View">
           <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" aria-pressed={ruler} onClick={() => onRuler(!ruler)}>{icon(<Ruler size={20} strokeWidth={2.2} />)}Ruler</button>
+            <button type="button" className="btn ghost bigbtn" aria-pressed={!!state?.showSpaces} disabled={off} onMouseDown={keep} onClick={run((c) => c.toggleShowSpaces().run())}><Pilcrow size={20} strokeWidth={2.2} />Show spaces</button>
           </div></div><div className="gl">Show</div></div>
           <div className="grp"><div className="rows"><div className="rrow">
             {[0.8, 1, 1.25].map((z) => <button key={z} type="button" className="btn ghost" onClick={() => onZoomPreset(z)}>{Math.round(z * 100)}%</button>)}

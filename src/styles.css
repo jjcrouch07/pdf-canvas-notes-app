@@ -143,22 +143,26 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .notes-editor { position: relative; }
 .editor-wrap { position: relative; }
 .tab-rails { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-/* A rail box includes its end handles and, when hovered, its tag, so removing it repaints everything it drew. */
-.tab-rail { position: absolute; width: 14px; margin-left: -7px; pointer-events: none; }
-.tab-rail.on { width: 170px; }
-.tab-rail .grab { position: absolute; left: 0; width: 14px; top: 6px; bottom: 6px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
-.tab-rail::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; border-left: 2px dotted var(--accent); opacity: 0.75; }
-.tab-rail.on::before { opacity: 1; border-left-style: solid; }
-.tab-rail .h { position: absolute; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: ns-resize; touch-action: none; pointer-events: auto; }
+/* Quiet rail: a hairline behind the text. The 20px strip around it is the hit zone; the rail goes solid when the pointer is in it. */
+.tab-rail { position: absolute; width: 20px; margin-left: -10px; pointer-events: none; }
+.tab-rail .grab { position: absolute; left: 0; width: 20px; top: 6px; bottom: 6px; pointer-events: none; cursor: ew-resize; touch-action: none; }
+.tab-rail::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; border-left: 1px solid var(--accent); opacity: 0.22; }
+.tab-rail.active::before { opacity: 0.6; }
+.tab-rails.armed .grab { pointer-events: auto; }
+.tab-rail.on::before, .tab-rail.picked::before { opacity: 1; border-left-width: 2px; left: 8px; }
+.tab-rail .h { position: absolute; left: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: ns-resize; touch-action: none; pointer-events: auto; }
+.tab-rail .h { box-sizing: content-box; display: flex; align-items: center; justify-content: center; color: var(--surface); font: 700 8px/1 var(--font-mono, ui-monospace, monospace); }
 .tab-rail .h.t { top: 0; } .tab-rail .h.b { bottom: 0; }
 .tab-rail .tag { position: absolute; left: 16px; top: 0; padding: 0 4px; font: 500 10px var(--font-mono); color: var(--accent-ink); background: var(--surface); white-space: nowrap; opacity: 0; pointer-events: none; }
-.tab-rail.on .tag, .tab-rail.ghost .tag { opacity: 1; }
-.tab-rail.on .tag { pointer-events: auto; }
-.tab-rail .tag .x { margin-left: 5px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--accent-ink); font: inherit; line-height: 14px; cursor: pointer; }
-.tab-rail .tag .x:hover { background: var(--accent-tint); }
-.tab-rail .tag .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tab-rail.ghost .tag { opacity: 1; }
+.tab-rail.preview::before { border-left: 2px dashed #c23b3b; opacity: 1; left: 8px; }
 .tab-rail.ghost { pointer-events: none; opacity: 0.8; }
-.tab-char { display: inline-block; min-width: 4px; height: 1em; vertical-align: baseline; }
+.tab-lead { display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
+.tab-char { display: inline-block; height: 1em; vertical-align: baseline; }
+/* Show spaces: marks are painted over the text and never take room, so layout is the same on or off. */
+.show-space { background: radial-gradient(circle at 50% 55%, color-mix(in srgb, currentColor 45%, transparent) 0.09em, transparent 0.11em); }
+.tab-char.show-tab { position: relative; }
+.tab-char.show-tab::after { content: "\2192"; position: absolute; left: 0; top: 0; line-height: 1; color: color-mix(in srgb, currentColor 45%, transparent); pointer-events: none; }
 .notes-editor p { margin: 0 0 6px; }
 .notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
 .notes-editor li::marker { font-family: var(--marker-font-family, inherit); font-size: var(--marker-font-size, inherit); color: var(--marker-color, inherit); }
@@ -227,3 +231,23 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .col.welcome { border-right: none; }
 
 /* Notebook manager */
+.status-scope { margin-left: 12px; color: var(--accent-ink, var(--accent)); font-variant-numeric: tabular-nums; }
+
+/* Note comments: the tint on commented text, and the hover box beside the page. */
+.notes-editor span[data-comment] { background-color: rgba(15, 118, 110, 0.12); box-shadow: inset 0 -2px 0 rgba(15, 118, 110, 0.55); border-radius: 2px; }
+.cmt-box { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 6px; padding: 8px; box-sizing: border-box; overflow: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); font-size: 13px; color: var(--ink); }
+.cmt-box .cmt-text { text-align: left; padding: 2px 0; border: 0; background: transparent; color: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.cmt-box .cmt-edit { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid var(--line-strong); border-radius: 5px; font: inherit; resize: vertical; background: var(--surface); color: var(--ink); }
+.cmt-box .cmt-del { align-self: flex-end; padding: 2px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--danger); font: inherit; font-size: 12px; cursor: pointer; }
+.cmt-box .cmt-del:hover, .cmt-box .cmt-del:focus-visible { background: var(--chrome); outline: none; }
+
+/* Note text boxes: drawn out of the text flow at their saved position on the page. */
+.notes-editor .note-box { position: absolute; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; min-width: 80px; min-height: 40px; background: var(--note-tint); border: 1px dashed var(--note-line); border-radius: 6px; box-shadow: 0 1px 3px rgba(23, 32, 46, 0.12); }
+.notes-editor .note-box .nb-bar { flex: none; height: 16px; display: flex; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--note-line); border-radius: 6px 6px 0 0; background: rgba(232, 212, 138, 0.35); cursor: grab; touch-action: none; user-select: none; }
+.notes-editor .note-box.nb-active .nb-bar { cursor: grabbing; }
+.notes-editor .note-box .nb-del { width: 16px; height: 14px; padding: 0; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0; }
+.notes-editor .note-box:hover .nb-del, .notes-editor .note-box:focus-within .nb-del { opacity: 1; }
+.notes-editor .note-box .nb-del:hover, .notes-editor .note-box .nb-del:focus-visible { color: var(--danger); outline: none; }
+.notes-editor .note-box .nb-text { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 4px 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.4; resize: none; outline: none; }
+.notes-editor .note-box:focus-within { border-style: solid; border-color: var(--accent); }
+.notes-editor .note-box .nb-resize { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, var(--note-line) 55% 65%, transparent 65% 78%, var(--note-line) 78% 88%, transparent 88%); border-radius: 0 0 6px 0; }

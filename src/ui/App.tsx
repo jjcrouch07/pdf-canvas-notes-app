@@ -16,9 +16,10 @@ import { moveBox, newTextBox, setBoxText } from "../core/textBox";
 import { reportSelection } from "../core/selectionOwner";
 import { emptyNotebook, loadNotebook, saveAnnotations, saveNotes, textbookPath, type NotebookFs } from "../core/notebook";
 import {
-  addManualEntry, addNote, setNoteTags, setNotebookTags, removeBookmark, renameBookmark, toggleBookmark, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, pagesInOrder, registerUnlistedTextbooks,
+  addManualEntry, addNote, setNotebookTags, removeBookmark, renameBookmark, toggleBookmark, addTextbook, applyLiveDocs, deleteHighlight, deleteNote, duplicateNote, pagesInOrder, registerUnlistedTextbooks,
   nextHlColor, removeTextbook, renameNote, renameTextbook, setBookOffset, setHighlightColor, uniqueFileName,
 } from "../core/notebookOps";
+import { createNoteTag, deleteNoteTag, renameNoteTag, toggleNoteTag } from "../core/noteTags";
 import { filePageOf, offsetFrom, pageLabel } from "../core/pageNumbers";
 import { createQueue } from "../core/queue";
 import { QUOTE_NODE, findQuotesAcross, firstSpotOnPage, nextQuoteIndex, quotesOnFilePage } from "../core/quotes";
@@ -1059,7 +1060,10 @@ export default function App() {
         onRevealBook={revealBook}
         onRemoveBook={(id) => setPendingDelete({ kind: "book", id })}
         onMoveNote={(id) => setMoving({ id, title: dataRef.current.pages[id]?.title.trim() || "Untitled" })}
-        onSetNoteTags={(id, tags) => update((d) => setNoteTags(d, id, tags), { notes: true })}
+        onCreateNoteTag={(name) => update((d) => createNoteTag(d, name), { notes: true })}
+        onRenameNoteTag={(from, to) => update((d) => renameNoteTag(d, from, to), { notes: true })}
+        onDeleteNoteTag={(name) => update((d) => deleteNoteTag(d, name), { notes: true })}
+        onToggleNoteTag={(id, tag) => update((d) => toggleNoteTag(d, id, tag), { notes: true })}
         onSetNotebookTags={(folder, tags) => {
           update((d) => setNotebookTags(d, tags), { notes: true });
           const s = store();

@@ -72,3 +72,21 @@ export function pullTarget(editor: Editor, clientY: number): [number, number] | 
   const { from, to } = editor.state.selection;
   return pullRange(i, blockRange(blocks, from, to));
 }
+
+/** Which lines an edit to `stop` hits: a caret scopes the stop's whole column (its run), a selection only the selected lines. */
+export interface StopScope { stop: number; mode: "column" | "selection"; a: number; b: number }
+
+export function stopScope(blocks: readonly TabBlock[], from: number, to: number, stop: number): StopScope | null {
+  const range = blockRange(blocks, from, to);
+  if (!range) return null;
+  if (to > from) return { stop, mode: "selection", a: range[0], b: range[1] };
+  const run = tabRuns(blocks).find((r) => r.stop === stop && r.a <= range[0] && range[0] <= r.b);
+  return run ? { stop, mode: "column", a: run.a, b: run.b } : null;
+}
+
+/** "Column · 5 lines", "Selection · lines 2–3" (line numbers start at 1). */
+export function scopeLabel(s: StopScope): string {
+  const n = s.b - s.a + 1;
+  if (s.mode === "column") return `Column · ${n} ${n === 1 ? "line" : "lines"}`;
+  return n === 1 ? `Selection · line ${s.a + 1}` : `Selection · lines ${s.a + 1}–${s.b + 1}`;
+}

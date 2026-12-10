@@ -1,6 +1,6 @@
 import { Extension, type CommandProps } from "@tiptap/core";
-import { kindAt, parseTabKinds, pruneKinds, withKind, type TabKind, type TabKinds } from "../core/tabKinds";
-import { tabBlocks } from "./tabRuns";
+import { exactStop, kindAt, parseTabKinds, pruneKinds, withKind, type TabKind, type TabKinds } from "../core/tabKinds";
+import { blockRange, tabBlocks } from "./tabRuns";
 
 /** Tab stops sit on an eighth-inch grid (12 px at 96 dpi). */
 export const TAB_SNAP_PX = 12;
@@ -11,6 +11,8 @@ declare module "@tiptap/core" {
       /** Add a stop to the selected lines; `kind` sets how text lines up on it (a stop the line already has keeps its kind when none is given). */
       addTabStop: (px: number, kind?: TabKind) => ReturnType;
       removeTabStop: (px: number) => ReturnType;
+      /** Add a stop at exactly `px` (whole px, no grid snap, at most `max`) to the selected lines. */
+      addTabStopExact: (px: number, max: number, kind?: TabKind) => ReturnType;
       /** Change the kind of `stop` on the selected lines that have it. */
       setTabStopKind: (o: { stop: number; kind: TabKind }) => ReturnType;
       /** Add `stop` to lines a..b (indexes into `tabBlocks`). */
@@ -19,6 +21,12 @@ declare module "@tiptap/core" {
       /** Move a stop to a new position on lines a..b; it keeps its kind. */
       moveTabStopInBlocks: (o: { from: number; to: number; a: number; b: number }) => ReturnType;
       /** A rail's ends moved: the stop now covers a..b instead of oldA..oldB. Lines that gain it get `kind`; only lines with that same kind lose it, so a neighbouring rail on the same stop is never touched. */
+      /** Change the kind of `stop` on lines a..b. */
+      setTabStopKindInBlocks: (o: { stop: number; kind: TabKind; a: number; b: number }) => ReturnType;
+      /** Move `from` to exactly `to` (whole px, 1..max) on lines a..b, keeping its kind; false when `to` is not a valid position. */
+      moveTabStopExact: (o: { from: number; to: number; a: number; b: number; max: number }) => ReturnType;
+      /** The selected lines take the stops and kinds of the line above them; false when there is none to copy. */
+      matchStopsAbove: () => ReturnType;
       resizeTabStop: (o: { stop: number; oldA: number; oldB: number; a: number; b: number; kind?: TabKind }) => ReturnType;
     };
   }
@@ -71,8 +79,9 @@ export const TabStops = Extension.create({
     ];
   },
   addCommands() {
-    const edit = (change: (s: Stops) => Stops) => ({ state, tr, dispatch }: CommandProps) => {
+    const edit = (change: (s: Stops) => Stops, skipTables = false) => ({ state, tr, dispatch }: CommandProps) => {
       state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+        if (skipTables && (node.type.name === "table" || node.type.name === "tableCell" || node.type.name === "tableHeader")) return false;
         if (node.type.name !== "paragraph" && node.type.name !== "heading") return;
         const before = read(node.attrs);
         const after = change(before);
@@ -109,11 +118,31 @@ export const TabStops = Extension.create({
         const g = onGrid(to);
         return g === null ? () => false : editBlocks(a, b, (s) => (s.stops.includes(from) ? add(drop(s, from), g, kindAt(s.kinds, from)) : s));
       },
+      setTabStopKindInBlocks: ({ stop, kind, a, b }) => editBlocks(a, b, (s) => (s.stops.includes(stop) ? { stops: s.stops, kinds: withKind(s.kinds, stop, kind) } : s)),
+      moveTabStopExact: ({ from, to, a, b, max }) => {
+        const g = exactStop(to, max);
+        if (g === null) return () => false;
+        // Landing on a stop a line already has would merge the two and lose one.
+        const taken = (props: CommandProps) => tabBlocks(props.state.doc).slice(Math.max(0, a), b + 1).some((blk) => !blk.inTable && blk.stops.includes(from) && g !== from && blk.stops.includes(g));
+        return (props) => !taken(props) && editBlocks(a, b, (s) => (s.stops.includes(from) ? add(drop(s, from), g, kindAt(s.kinds, from)) : s))(props);
+      },
+      matchStopsAbove: () => (props) => {
+        const blocks = tabBlocks(props.state.doc);
+        const range = blockRange(blocks, props.state.selection.from, props.state.selection.to);
+        if (!range || range[0] === 0) return false;
+        const above = blocks[range[0] - 1];
+        if (above.inTable || above.stops.length === 0) return false;
+        return editBlocks(range[0], range[1], () => ({ stops: above.stops, kinds: above.kinds }))(props);
+      },
       resizeTabStop: ({ stop, oldA, oldB, a, b, kind }) =>
         editBlocks(Math.min(a, oldA), Math.max(b, oldB), (s, i) => (i >= a && i <= b ? (s.stops.includes(stop) ? s : add(s, stop, kind ?? "left")) : s.stops.includes(stop) && kindAt(s.kinds, stop) === (kind ?? "left") ? drop(s, stop) : s)),
       addTabStop: (px: number, kind?: TabKind) => {
         const g = onGrid(px);
         return g === null ? () => false : edit((s) => add(s, g, kind));
+      },
+      addTabStopExact: (px: number, max: number, kind?: TabKind) => {
+        const g = exactStop(px, max);
+        return g === null ? () => false : edit((s) => add(s, g, kind), true);
       },
       removeTabStop: (px: number) => edit((s) => drop(s, px)),
       setTabStopKind: ({ stop, kind }) => edit((s) => (s.stops.includes(stop) ? { stops: s.stops, kinds: withKind(s.kinds, stop, kind) } : s)),

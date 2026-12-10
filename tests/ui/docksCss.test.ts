@@ -45,3 +45,21 @@ describe("docks stylesheet", () => {
     expect(swatch[0][1]).toContain("var(--dk-c)");
   });
 });
+
+describe("note tag styles", () => {
+  const body = (sel: string) => rules(docks).filter(([s]) => s.split(",").some((x) => x.trim() === sel)).map(([, b]) => b).join(";");
+  it("long tag names wrap instead of widening the sidebar", () => {
+    for (const sel of [".dk-tagchip", ".dk-tagname", ".dk-tagpanel"]) expect(body(sel), sel).toContain("overflow-wrap: anywhere");
+  });
+  it("the + tag button lives in the row actions, which stay hidden until hover, focus or selection", () => {
+    expect(body(".dk-row-acts")).toContain("opacity: 0");
+    expect(body(".dk-addtag")).toContain("white-space: nowrap");
+  });
+  it("the hidden + tag button takes no width, so titles keep their room until hover, focus, selection or an open panel", () => {
+    expect(body(".dk-addtag")).toContain("display: none");
+    const shown = rules(docks).filter(([s, b]) => s.includes(".dk-addtag") && b.includes("display: inline-block")).map(([s]) => s).join(",");
+    for (const part of [".dk-row:hover .dk-addtag", ".dk-row:focus-within .dk-addtag", ".dk-row--on .dk-addtag", '.dk-addtag[aria-expanded="true"]']) expect(shown, part).toContain(part);
+  });
+  it("the row text column can shrink below its content", () => expect(body(".dk-row-main")).toContain("min-width: 0"));
+});
+

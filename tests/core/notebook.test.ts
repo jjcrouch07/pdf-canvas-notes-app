@@ -272,3 +272,33 @@ describe("tags", () => {
     expect((await loadNotebook(fs)).data.tags).toBeUndefined();
   });
 });
+
+describe("noteTags", () => {
+  it("round-trips the note tag list in order", async () => {
+    const { fs } = memFs();
+    const data = sample();
+    data.noteTags = ["Test 1", "Midterm"];
+    await saveNotes(fs, data);
+    expect((await loadNotebook(fs)).data.noteTags).toEqual(["Test 1", "Midterm"]);
+  });
+  it("ignores a noteTags value that is not a list of strings", async () => {
+    const { fs, files } = memFs();
+    await saveNotes(fs, sample());
+    files.set("notes.json", files.get("notes.json")!.replace('"removedFiles"', '"noteTags": [1, 2], "removedFiles"'));
+    expect((await loadNotebook(fs)).data.noteTags).toBeUndefined();
+  });
+  it("an old file with tagged notes and no list loads with the tags in the list, so they outlive their notes", async () => {
+    const { fs } = memFs();
+    const data = sample();
+    data.pages.p1 = page("p1", { tags: ["Final"] });
+    await saveNotes(fs, data);
+    expect((await loadNotebook(fs)).data.noteTags).toEqual(["Final"]);
+  });
+  it("does not write an empty list", async () => {
+    const { fs, files } = memFs();
+    const data = sample();
+    data.noteTags = [];
+    await saveNotes(fs, data);
+    expect(files.get("notes.json")).not.toContain("noteTags");
+  });
+});

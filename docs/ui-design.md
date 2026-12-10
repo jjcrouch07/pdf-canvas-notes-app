@@ -86,9 +86,63 @@ Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one t
 (style, size, bold, italic, underline, bullets, numbering, select, text box, pen); the ruler
 with tab stops; the page; a status bar.
 
-**Tab stop kinds.** Each tab stop is left, center, right or decimal (decimal puts the first "." of the text after
-the tab on the stop, or ends the text there when it has none). Clicking a marker on the ruler cycles the kind; the
-marker's shape shows it. Notes saved before kinds existed load with every stop left.
+**Comments.** Select text and add a plain-text comment (Insert tab, Comment, or Cmd+Option+M). The text itself is not changed:
+the comment is a `comment` mark on the selection (attributes `id` and `text`, saved in the note) drawn as a soft teal tint with
+an underline. Hovering the commented text (or putting the caret in it) shows a box floating outside the page, level with the text:
+right of the page when there is room, else left, else inside the pane. The box opens after about 150 ms, stays while the pointer
+is on the text or the box, and closes about 250 ms after leaving both or when the pane scrolls. Click the box text to edit; Enter
+or leaving the box saves, Shift+Enter is a new line, Escape saves, an empty comment is removed, and Delete removes it. A comment
+follows its text and disappears with it. Pasted text arrives without comments. There are no authors, dates, replies or Resolve,
+and comments are not printed or exported.
+
+**Text boxes.** Insert tab, Text box adds a plain-text box on the note page, level with the caret's line and against the right
+edge of the text area, with the caret ready inside it. It is a block in the note (so it is saved with the note and undo works) drawn
+out of the text flow at its saved position (pixels from the text area's top left), so it never moves or reflows the text, tab
+stops or rails. Drag the top bar to move it, the bottom right grip to resize it (minimum 80 by 40), the x to delete it. Boxes may
+use the side margins but stay on the page. Typing saves as you go; Escape returns to the note. Pasted boxes land at the same spot
+as the original. These are separate from comments: a comment is tied to text, a text box is tied to the page.
+
+**Tab stop kinds.** Each tab stop is left, center, right or decimal. Left, center and decimal place the text after the
+tab (decimal puts the first "." on the stop, or ends the text there when it has none). Right works the other way round:
+everything before the Tab, back to the line start or the previous Tab, ends exactly on the stop, and the next segment
+starts on it. So `C144 ⇥ 1 ⇥ 4` with right stops puts each chunk flush right at its own stop, with no spaces. It works by
+a zero-width spacer (a decoration, never saved) at the start of each segment; spaces typed before the Tab count as part of
+the segment. A segment already past the stop skips it like any tab, but typing cannot cause that: a character that would
+make the text before a right tab too wide for its column (so the tab would skip to the next stop) is refused. Each ruler marker is a small chip with its kind
+letter (L, C, R, D); dragging moves it, and clicking one opens a menu (see **Editing a stop** below). Notes saved before kinds existed load with
+every stop left; a stop saved as the short-lived "split" kind loads as right.
+
+**Editing a stop.** A *column* is the run of consecutive lines that share a stop with the same kind. Edits have a scope:
+with only a caret, the ruler menu acts on the stop's whole column; with a selection it acts on the selected lines only.
+The menu header, the menu's remove item and the status bar say which ("Column · 5 lines", "Selection · lines 2–3").
+Menu items: the four kinds, **Position (px)** (a whole number from 1 to the text width; anything else shows an inline
+message and changes nothing), **Match stops of line above**, **Remove stop from column/selection**, and, with no
+selection, **Remove from this line only**. Hovering a remove item draws the lines it would strip as red dashed rails.
+The caret on a line with no stop shows an empty ruler. Rails in the note are a faint 1px line (stronger while the
+caret is in that column), with no tint. Rails only take the pointer while **Command** or **Option** is held, so plain
+clicks and drags always reach the text. Hold Command within 20px of a rail (the line turns solid): a click picks its
+column's stop (the text selection is left alone), then **Delete** removes it and the **Left/Right arrows** nudge it 1px (Shift: 10px, no grid
+snap); Command-drag moves it, Command-double-click opens the same menu for exactly that column, Option-click removes it.
+The picked stop (and its end handles, which resize the column) lasts until another key, a click elsewhere or a selection
+change.
+
+**Tab and line keys.** Tab with spaces directly before the caret deletes those spaces and inserts the tab (one undo
+step). Shift+Enter starts a new paragraph with no tab stops (indent, alignment and typing format kept); in a list it
+makes a continuation line or the next item, also with no stops. Enter copies the stops to the next line as before.
+**Show spaces** (View tab) draws a dot over each space and an arrow on each tab. It is a display setting only: nothing
+is saved, no width changes, and it is off in every new editor.
+
+**Exact stops.** Option-click a character in the note to put a stop at that character's left edge on the selected
+lines (whole px, no eighth-inch snap, within the text column). Option-click a rail to remove its stop. Ruler clicks
+and dragging still snap to the eighth-inch grid.
+
+**Pasting tab stops.** A pasted first line brings its stops when the line it lands in has none; a line that already has
+stops keeps them. Whole lines pasted after the first keep their own stops. Tab characters in pasted plain text become
+tabs.
+
+**No markdown typing.** Typing `- `, `* `, `# `, `> `, ``` ``` ```, `---`, `**bold**`, `*italic*`, `~~strike~~` or `` `code` `` stays plain text.
+Bullets, headings, quotes, code, dividers and the text marks come from the ribbon and the usual Cmd shortcuts only. The numbered-list
+markers below and typo autocorrect are the only typing rules.
 
 **Lists.** Typing `1.`, `1)`, `a.`, `A.`, `i.` or `I.` (then a space) starts a numbered list; `)` markers show a `)`.
 A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their

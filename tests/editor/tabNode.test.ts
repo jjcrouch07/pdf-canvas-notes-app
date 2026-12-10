@@ -64,3 +64,51 @@ describe("the Tab key", () => {
     expect(hasTab(e)).toBe(false);
   });
 });
+
+describe("Tab after spaces", () => {
+  const t = (text: string): JSONContent => ({ type: "text", text });
+  const TAB: JSONContent = { type: "tab" };
+  const line = (...c: JSONContent[]): JSONContent => ({ type: "doc", content: [{ type: "paragraph", content: c }] });
+  const tokens = (e: Editor): string[] => (e.getJSON().content![0].content ?? []).map((n) => (n.type === "text" ? (n as { text: string }).text : String(n.type)));
+
+  it("removes the spaces before the caret and leaves one tab", () => {
+    const e = make(line(t("C11    ")));
+    e.commands.setTextSelection(8);
+    e.commands.insertTab();
+    expect(tokens(e)).toEqual(["C11", "tab"]);
+  });
+  it("keeps the text after the caret", () => {
+    const e = make(line(t("a b")));
+    e.commands.setTextSelection(3);
+    e.commands.insertTab();
+    expect(tokens(e)).toEqual(["a", "tab", "b"]);
+  });
+  it("stops at an earlier tab: only the spaces after it go", () => {
+    const e = make(line(t("a "), TAB, t("  ")));
+    e.commands.setTextSelection(e.state.doc.content.size - 1);
+    e.commands.insertTab();
+    expect(tokens(e)).toEqual(["a ", "tab", "tab"]);
+  });
+  it("inserts a plain tab when no spaces precede the caret", () => {
+    const e = make(line(t("ab")));
+    e.commands.setTextSelection(3);
+    e.commands.insertTab();
+    expect(tokens(e)).toEqual(["ab", "tab"]);
+    e.commands.setTextSelection(1);
+    e.commands.insertTab();
+    expect(tokens(e)).toEqual(["tab", "ab", "tab"]);
+  });
+  it("replaces a selection and keeps spaces outside it", () => {
+    const e = make(line(t("x  yy")));
+    e.commands.setTextSelection({ from: 4, to: 6 });
+    e.commands.insertTab();
+    expect(tokens(e)).toEqual(["x  ", "tab"]);
+  });
+  it("undo restores the spaces in one step", () => {
+    const e = make(line(t("C11    ")));
+    e.commands.setTextSelection(8);
+    e.commands.insertTab();
+    e.commands.undo();
+    expect(tokens(e)).toEqual(["C11    "]);
+  });
+});
