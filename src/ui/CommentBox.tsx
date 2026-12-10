@@ -48,8 +48,9 @@ export function CommentBox(p: Props) {
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => save(false)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(true); }
-            else if (e.key === "Escape") { e.preventDefault(); save(true); }
+            // Stop the key here: Escape also closes side bars and clears the PDF selection higher up, and Enter must not reach the note.
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); save(true); }
+            else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); save(true); }
           }}
         />
       ) : (

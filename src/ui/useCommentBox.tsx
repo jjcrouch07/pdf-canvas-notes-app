@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { BOX_MAX_H, placeCommentBox } from "../core/commentBox";
-import { commentAt, commentById } from "../editor/commentMark";
+import { commentAt, commentById, commitComment } from "../editor/commentMark";
 import { CommentBox } from "./CommentBox";
 import { createCommentHover, type CommentHover } from "./commentHover";
 
@@ -51,7 +51,11 @@ export function useCommentBox(editor: Editor | null, workEl: RefObject<HTMLDivEl
         hover.reset();
         setOpen((prev) => (prev?.editing ? prev : { id: c.id, editing: false, source: "caret" }));
       } else {
-        setOpen((prev) => (prev && prev.source === "caret" && !prev.editing ? null : prev));
+        setOpen((prev) => {
+          if (!(prev && prev.source === "caret" && !prev.editing)) return prev;
+          hover.reset();
+          return null;
+        });
       }
     };
     editor.on("selectionUpdate", onSel);
@@ -92,7 +96,7 @@ export function useCommentBox(editor: Editor | null, workEl: RefObject<HTMLDivEl
         key={open.id} text={range.text} editing={open.editing} left={pos.left} top={pos.top}
         onEdit={() => { hover.hold(); setOpen({ ...open, editing: true }); }}
         onSave={(text, refocus) => {
-          if (text !== range.text) editor.commands.updateComment(open.id, text);
+          commitComment(editor, open.id, text, refocus);
           close(refocus);
         }}
         onDelete={() => { editor.commands.removeComment(open.id); close(); }}

@@ -1,5 +1,7 @@
 import { Mark, mergeAttributes } from "@tiptap/core";
 import { Fragment, Slice, type MarkType, type Node as PMNode } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
+import type { Editor } from "@tiptap/core";
 import { Plugin, type EditorState } from "@tiptap/pm/state";
 import { newId } from "../core/highlight";
 
@@ -41,6 +43,21 @@ export function commentAt(state: EditorState, pos: number): CommentRange | null 
   if (pos < 0 || pos >= state.doc.content.size) return null;
   const mark = state.doc.nodeAt(pos)?.marks.find((m) => m.type.name === "comment");
   return mark ? commentById(state, String(mark.attrs.id)) : null;
+}
+
+/**
+ * Save what was typed in a comment's box. Blank text (including a new comment left empty) removes the comment; unchanged
+ * text changes nothing. With `collapse`, the selection moves to the end of the commented text so the next keystroke
+ * does not replace it (which would delete the comment).
+ */
+export function commitComment(editor: Editor, id: string, text: string, collapse: boolean): void {
+  const r = commentById(editor.state, id);
+  if (!r) return;
+  if (text.trim() === "" || text !== r.text) editor.commands.updateComment(id, text);
+  if (collapse) {
+    const end = commentById(editor.state, id)?.to ?? r.to;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, Math.min(end, editor.state.doc.content.size))));
+  }
 }
 
 function stripMark(frag: Fragment, type: MarkType): Fragment {

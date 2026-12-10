@@ -1,6 +1,6 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { commentAt, commentById } from "../../src/editor/commentMark";
+import { commentAt, commentById, commitComment } from "../../src/editor/commentMark";
 import { noteExtensions } from "../../src/editor/extensions";
 
 // jsdom has no ClipboardEvent; ProseMirror only needs an event object to hand to its paste hooks.
@@ -174,5 +174,41 @@ describe("adding a comment from the keyboard", () => {
     press(e);
     e.commands.updateComment(added[0], "  ");
     expect(ids(e).size).toBe(0);
+  });
+});
+
+describe("saving a comment from the box", () => {
+  const withComment = (text: string): { e: Editor; id: string } => {
+    const e = make([para("abcdef")]);
+    e.commands.setTextSelection({ from: 1, to: 4 });
+    e.commands.setComment({ text });
+    return { e, id: [...ids(e)][0] };
+  };
+
+  it("saving a new comment that is still empty removes it", () => {
+    const { e, id } = withComment("");
+    commitComment(e, id, "", false);
+    expect(commentById(e.state, id)).toBeNull();
+  });
+
+  it("saving changed text updates it", () => {
+    const { e, id } = withComment("old");
+    commitComment(e, id, "new", false);
+    expect(commentById(e.state, id)?.text).toBe("new");
+  });
+
+  it("saving unchanged text adds no history step", () => {
+    const { e, id } = withComment("same");
+    const before = e.state.doc;
+    commitComment(e, id, "same", false);
+    expect(e.state.doc).toBe(before);
+  });
+
+  it("with collapse, the selection ends up after the commented text so typing does not replace it", () => {
+    const { e, id } = withComment("note");
+    commitComment(e, id, "note", true);
+    expect(e.state.selection.empty).toBe(true);
+    expect(e.state.selection.from).toBe(4);
+    expect(commentById(e.state, id)?.text).toBe("note");
   });
 });
