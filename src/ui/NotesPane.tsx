@@ -212,7 +212,7 @@ export function NotesPane(props: Props) {
       <div className="notes-work" ref={workEl} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
         onDoubleClick={(e) => {
           const t = e.target as HTMLElement;
-          if (!editor || t.closest(".x")) return;
+          if (!editor || t.closest(".x") || t.closest(".note-box")) return;
           if (placeCaretAt(editor, e.clientX, e.clientY, !!t.closest(".tab-rail"))) e.preventDefault();
         }}>
         <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} preview={preview} max={TEXT_W_PX} onActive={setPickedStop} /></div></div>
