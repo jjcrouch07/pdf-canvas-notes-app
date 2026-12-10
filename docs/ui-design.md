@@ -86,6 +86,15 @@ Tabs for open notes; a ribbon-tabs row (Home, Insert, Draw, Layout, View); one t
 (style, size, bold, italic, underline, bullets, numbering, select, text box, pen); the ruler
 with tab stops; the page; a status bar.
 
+**Comments.** Select text and add a plain-text comment (Insert tab, Comment, or Cmd+Option+M). The text itself is not changed:
+the comment is a `comment` mark on the selection (attributes `id` and `text`, saved in the note) drawn as a soft teal tint with
+an underline. Hovering the commented text (or putting the caret in it) shows a box floating outside the page, level with the text:
+right of the page when there is room, else left, else inside the pane. The box opens after about 150 ms, stays while the pointer
+is on the text or the box, and closes about 250 ms after leaving both or when the pane scrolls. Click the box text to edit; Enter
+or leaving the box saves, Shift+Enter is a new line, Escape saves, an empty comment is removed, and Delete removes it. A comment
+follows its text and disappears with it. Pasted text arrives without comments. There are no authors, dates, replies or Resolve,
+and comments are not printed or exported.
+
 **Tab stop kinds.** Each tab stop is left, center, right or decimal. Left, center and decimal place the text after the
 tab (decimal puts the first "." on the stop, or ends the text there when it has none). Right works the other way round:
 everything before the Tab, back to the line start or the previous Tab, ends exactly on the stop, and the next segment

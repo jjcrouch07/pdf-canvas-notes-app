@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
-  Minus, Pilcrow, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
+  Minus, MessageSquare, Pilcrow, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { MARK_COLORS, TEXT_COLORS } from "../../editor/palette";
@@ -132,6 +132,9 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.setHorizontalRule().run())}><Minus size={20} strokeWidth={2.2} />Divider</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={() => setLinkOpen(true)}><Link size={20} strokeWidth={2.2} />Link</button>
           </div></div><div className="gl">Insert</div></div>
+          <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !!editor?.state.selection.empty} title={editor?.state.selection.empty ? "Select text to comment on" : "Comment on the selected text (Cmd+Option+M)"} onClick={run((c) => c.addComment().run())}><MessageSquare size={20} strokeWidth={2.2} />Comment</button>
+          </div></div><div className="gl">Comment</div></div>
           <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
