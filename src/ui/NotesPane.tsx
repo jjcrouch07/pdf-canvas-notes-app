@@ -14,6 +14,7 @@ import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
 import { NotesRibbon } from "./ribbon/NotesRibbon";
 import { Ruler } from "./ribbon/Ruler";
 import { TabRails } from "./TabRails";
+import { useCommentBox } from "./useCommentBox";
 import { TEXT_W_PX } from "./ribbon/rulerGeometry";
 import { placeCaretAt } from "../editor/placeCaret";
 import { blockRange, pullTarget, scopeLabel, stopScope, tabBlocks } from "../editor/tabRuns";
@@ -134,6 +135,7 @@ export function NotesPane(props: Props) {
   // Zoom scales the note page only (not the tabs, toolbar or status bar). The editor reflows at the live zoom.
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
+  const comments = useCommentBox(editor, workEl, pageEl);
   const [viewPx, setViewPx] = useState(0);
   const [preview, setPreview] = useState<{ stop: number; a: number; b: number } | null>(null);
   useEditorState({ editor, selector: ({ editor: e }) => (e ? `${e.state.selection.from}:${e.state.selection.to}:${e.state.doc.nodeSize}` : "") });
@@ -213,6 +215,7 @@ export function NotesPane(props: Props) {
         <div className="notes-page" ref={pageEl} style={{ zoom: props.zoom }}><div className="editor-wrap"><EditorContent editor={editor} /><TabRails editor={editor} zoom={zoomApi.shown} ghost={ghost} contentPx={TEXT_W_PX} preview={preview} max={TEXT_W_PX} onActive={setPickedStop} /></div></div>
       </div>
       <div className="statusbar"><span>{`${ui?.words ?? 0} words`}</span>{activeScope && <span className="status-scope" aria-live="polite">{scopeLabel(activeScope)}</span>}<span className="status-line" role="status">{props.saveLabel}</span><span className="spacer" /><ZoomControl label="notes" value={zoomApi.shown} onStep={zoomApi.step} onFit={() => zoomApi.to(1)} /></div>
+      {comments.node}
     </section>
   );
 }
