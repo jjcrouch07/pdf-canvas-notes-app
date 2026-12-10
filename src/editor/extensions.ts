@@ -8,6 +8,7 @@ import { ChapterMention, type ChapterMentionOptions } from "./chapterMention";
 import { ChapterTag, type ChapterTagOptions } from "./chapterTag";
 import { Autocorrect } from "./autocorrect";
 import { Indent } from "./indent";
+import { Comment } from "./commentMark";
 import { ListContinuation } from "./listContinuation";
 import { ListCues } from "./listCues";
 import { ListExit } from "./listExit";
@@ -32,7 +33,7 @@ export function noteExtensions(
   const exts: Extensions = [
     StarterKit.configure({ orderedList: false, link: { openOnClick: false } }),
     TextStyle, Color, FontFamily, FontSize,
-    Highlight.configure({ multicolor: true }),
+    Highlight.configure({ multicolor: true }), Comment,
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
     Indent, TabStops, OptionClickStop.configure({ maxPx: TEXT_W_PX }), PasteTabStops, Tab, TabLead, TabGuard, ShowSpaces, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
