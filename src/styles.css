@@ -240,3 +240,14 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .cmt-box .cmt-edit { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid var(--line-strong); border-radius: 5px; font: inherit; resize: vertical; background: var(--surface); color: var(--ink); }
 .cmt-box .cmt-del { align-self: flex-end; padding: 2px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--danger); font: inherit; font-size: 12px; cursor: pointer; }
 .cmt-box .cmt-del:hover, .cmt-box .cmt-del:focus-visible { background: var(--chrome); outline: none; }
+
+/* Note text boxes: drawn out of the text flow at their saved position on the page. */
+.notes-editor .note-box { position: absolute; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; min-width: 80px; min-height: 40px; background: var(--note-tint); border: 1px dashed var(--note-line); border-radius: 6px; box-shadow: 0 1px 3px rgba(23, 32, 46, 0.12); }
+.notes-editor .note-box .nb-bar { flex: none; height: 16px; display: flex; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--note-line); border-radius: 6px 6px 0 0; background: rgba(232, 212, 138, 0.35); cursor: grab; touch-action: none; user-select: none; }
+.notes-editor .note-box.nb-active .nb-bar { cursor: grabbing; }
+.notes-editor .note-box .nb-del { width: 16px; height: 14px; padding: 0; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0; }
+.notes-editor .note-box:hover .nb-del, .notes-editor .note-box:focus-within .nb-del { opacity: 1; }
+.notes-editor .note-box .nb-del:hover, .notes-editor .note-box .nb-del:focus-visible { color: var(--danger); outline: none; }
+.notes-editor .note-box .nb-text { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 4px 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.4; resize: none; outline: none; }
+.notes-editor .note-box:focus-within { border-style: solid; border-color: var(--accent); }
+.notes-editor .note-box .nb-resize { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, var(--note-line) 55% 65%, transparent 65% 78%, var(--note-line) 78% 88%, transparent 88%); border-radius: 0 0 6px 0; }

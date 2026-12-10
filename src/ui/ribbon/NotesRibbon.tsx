@@ -1,9 +1,10 @@
 import type { Editor } from "@tiptap/core";
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
-  Minus, MessageSquare, Pilcrow, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
+  Minus, MessageSquare, Pilcrow, SquarePen, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { defaultBoxPosition } from "../../editor/noteBox";
 import { MARK_COLORS, TEXT_COLORS } from "../../editor/palette";
 import type { ToolbarState } from "../../editor/toolbarState";
 import { Modal } from "../Modal";
@@ -134,7 +135,8 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
           </div></div><div className="gl">Insert</div></div>
           <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !!editor?.state.selection.empty} title={editor?.state.selection.empty ? "Select text to comment on" : "Comment on the selected text (Cmd+Option+M)"} onClick={run((c) => c.addComment().run())}><MessageSquare size={20} strokeWidth={2.2} />Comment</button>
-          </div></div><div className="gl">Comment</div></div>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} title="Add a text box you can drag and resize on the page" onClick={() => { if (editor) editor.chain().focus().insertNoteBox(defaultBoxPosition(editor)).run(); }}><SquarePen size={20} strokeWidth={2.2} />Text box</button>
+          </div></div><div className="gl">Annotate</div></div>
           <div className="grp"><div className="rows"><div className="rrow">
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
