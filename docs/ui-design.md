@@ -140,6 +140,10 @@ and dragging still snap to the eighth-inch grid.
 stops keeps them. Whole lines pasted after the first keep their own stops. Tab characters in pasted plain text become
 tabs.
 
+**No markdown typing.** Typing `- `, `* `, `# `, `> `, ``` ``` ```, `---`, `**bold**`, `*italic*`, `~~strike~~` or `` `code` `` stays plain text.
+Bullets, headings, quotes, code, dividers and the text marks come from the ribbon and the usual Cmd shortcuts only. The numbered-list
+markers below and typo autocorrect are the only typing rules.
+
 **Lists.** Typing `1.`, `1)`, `a.`, `A.`, `i.` or `I.` (then a space) starts a numbered list; `)` markers show a `)`.
 A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
 style. A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The

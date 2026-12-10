@@ -36,11 +36,6 @@ describe("starting lists by typing the marker", () => {
     expect(lists(doc(e))[0].type).toBe("orderedList");
     expect(lists(doc(e))[0].attrs).toMatchObject({ listStyle: "decimal", start: 1 });
   });
-  it("- makes a bullet list", () => {
-    const e = make();
-    type(e, "- ");
-    expect(lists(doc(e))[0].type).toBe("bulletList");
-  });
   it("A. and i. set the list style", () => {
     const a = make(); type(a, "A. ");
     expect(lists(doc(a))[0].attrs).toMatchObject({ listStyle: "upper-alpha" });

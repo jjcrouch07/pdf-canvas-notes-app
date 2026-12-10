@@ -1,5 +1,14 @@
 import type { Extensions } from "@tiptap/core";
+import Blockquote from "@tiptap/extension-blockquote";
+import Bold from "@tiptap/extension-bold";
+import Code from "@tiptap/extension-code";
+import CodeBlock from "@tiptap/extension-code-block";
+import Heading from "@tiptap/extension-heading";
 import Highlight from "@tiptap/extension-highlight";
+import HorizontalRule from "@tiptap/extension-horizontal-rule";
+import Italic from "@tiptap/extension-italic";
+import { BulletList } from "@tiptap/extension-list";
+import Strike from "@tiptap/extension-strike";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
 import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
@@ -25,6 +34,13 @@ import { TEXT_W_PX } from "../ui/ribbon/rulerGeometry";
 import { HighlightQuote, type HighlightQuoteOptions } from "./highlightQuote";
 import { StyledOrderedList } from "./orderedListStyle";
 
+/**
+ * Markdown typing shortcuts (`- ` for a bullet, `# ` for a heading, `**bold**` and so on) are turned off: these formats
+ * come from the ribbon and the usual Cmd shortcuts only. The numbered-list markers (`1. `, `A. `) and typo autocorrect
+ * are this app's own input rules and stay.
+ */
+const NO_TYPING_RULES = { addInputRules() { return []; } };
+
 /** The note editor's extensions. Pass `mention` to enable the `@` chapter menu. */
 export function noteExtensions(
   quote?: Partial<HighlightQuoteOptions>,
@@ -33,7 +49,13 @@ export function noteExtensions(
   comment?: Partial<CommentOptions>,
 ): Extensions {
   const exts: Extensions = [
-    StarterKit.configure({ orderedList: false, link: { openOnClick: false } }),
+    StarterKit.configure({
+      orderedList: false, link: { openOnClick: false },
+      blockquote: false, bold: false, bulletList: false, code: false, codeBlock: false, heading: false, horizontalRule: false, italic: false, strike: false,
+    }),
+    Blockquote.extend(NO_TYPING_RULES), Bold.extend(NO_TYPING_RULES), BulletList.extend(NO_TYPING_RULES), Code.extend(NO_TYPING_RULES),
+    CodeBlock.extend(NO_TYPING_RULES), Heading.extend(NO_TYPING_RULES), HorizontalRule.extend(NO_TYPING_RULES), Italic.extend(NO_TYPING_RULES),
+    Strike.extend(NO_TYPING_RULES),
     TextStyle, Color, FontFamily, FontSize,
     Highlight.configure({ multicolor: true }), Comment.configure(comment ?? {}),
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
