@@ -140,3 +140,39 @@ describe("comment mark", () => {
     expect(ids(e).size).toBe(0);
   });
 });
+
+describe("adding a comment from the keyboard", () => {
+  const withAdd = (content: JSONContent[]): { e: Editor; added: string[] } => {
+    const added: string[] = [];
+    editor = new Editor({ element: document.createElement("div"), extensions: noteExtensions(undefined, undefined, undefined, { onAdd: (id) => added.push(id) }), content: { type: "doc", content } });
+    return { e: editor, added };
+  };
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const press = (e: Editor): void => {
+    e.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "m", keyCode: 77, ctrlKey: !mac, metaKey: mac, altKey: true, bubbles: true, cancelable: true }));
+  };
+
+  it("Mod-Alt-m with a selection adds a comment and calls onAdd with its id", () => {
+    const { e, added } = withAdd([para("abcdef")]);
+    e.commands.setTextSelection({ from: 1, to: 4 });
+    press(e);
+    expect(added).toHaveLength(1);
+    expect(commentById(e.state, added[0])).toMatchObject({ text: "", from: 1, to: 4 });
+  });
+
+  it("Mod-Alt-m with an empty selection does nothing", () => {
+    const { e, added } = withAdd([para("abcdef")]);
+    e.commands.setTextSelection(3);
+    press(e);
+    expect(added).toEqual([]);
+    expect(ids(e).size).toBe(0);
+  });
+
+  it("an empty comment removed on save leaves no mark", () => {
+    const { e, added } = withAdd([para("abcdef")]);
+    e.commands.setTextSelection({ from: 1, to: 4 });
+    press(e);
+    e.commands.updateComment(added[0], "  ");
+    expect(ids(e).size).toBe(0);
+  });
+});

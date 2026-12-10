@@ -7,10 +7,12 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     comment: {
       /** Comment on the selected text. Does nothing on an empty selection. */
-      setComment: (attrs: { text: string }) => ReturnType;
+      setComment: (attrs: { text: string; id?: string }) => ReturnType;
       /** Change a comment's text; whitespace-only text removes it. */
       updateComment: (id: string, text: string) => ReturnType;
       removeComment: (id: string) => ReturnType;
+      /** Comment on the selection with empty text, then call `onAdd` with the new id so the box can open for typing. */
+      addComment: () => ReturnType;
     };
   }
 }
@@ -78,7 +80,14 @@ export const Comment = Mark.create<CommentOptions>({
       setComment: (attrs) => ({ state, tr, dispatch }) => {
         const { from, to, empty } = state.selection;
         if (empty) return false;
-        if (dispatch) dispatch(tr.addMark(from, to, this.type.create({ id: newId(), text: attrs.text })));
+        if (dispatch) dispatch(tr.addMark(from, to, this.type.create({ id: attrs.id ?? newId(), text: attrs.text })));
+        return true;
+      },
+      addComment: () => ({ commands, state }) => {
+        if (state.selection.empty) return false;
+        const id = newId();
+        if (!commands.setComment({ text: "", id })) return false;
+        this.options.onAdd(id);
         return true;
       },
       updateComment: (id, text) => ({ state, tr, dispatch }) => {
@@ -110,6 +119,10 @@ export const Comment = Mark.create<CommentOptions>({
         return true;
       },
     };
+  },
+
+  addKeyboardShortcuts() {
+    return { "Mod-Alt-m": () => this.editor.commands.addComment() };
   },
 
   addProseMirrorPlugins() {

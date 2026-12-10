@@ -60,12 +60,14 @@ export function NotesPane(props: Props) {
   latest.current = props;
   const focused = useRef(false);
 
+  const openNewComment = useRef<(id: string) => void>(() => {});
   const extensions = useMemo(
     () =>
       noteExtensions(
         { onJump: (id) => latest.current.onJump(id), labelOf: (page, bookId) => latest.current.labelFor(bookId, page) },
         { onJump: (t) => latest.current.onTagJump(t), labelOf: (page, bookId) => latest.current.labelFor(bookId, page) },
         { getBook: () => latest.current.getBook(), labelOf: (page) => latest.current.labelFor(latest.current.getBook()?.bookId ?? null, page) },
+        { onAdd: (id) => openNewComment.current(id) },
       ),
     [],
   );
@@ -136,6 +138,7 @@ export function NotesPane(props: Props) {
   const pageEl = useRef<HTMLDivElement>(null);
   const workEl = useRef<HTMLDivElement>(null);
   const comments = useCommentBox(editor, workEl, pageEl);
+  openNewComment.current = comments.openNew;
   const [viewPx, setViewPx] = useState(0);
   const [preview, setPreview] = useState<{ stop: number; a: number; b: number } | null>(null);
   useEditorState({ editor, selector: ({ editor: e }) => (e ? `${e.state.selection.from}:${e.state.selection.to}:${e.state.doc.nodeSize}` : "") });
