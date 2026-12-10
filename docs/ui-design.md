@@ -95,6 +95,13 @@ or leaving the box saves, Shift+Enter is a new line, Escape saves, an empty comm
 follows its text and disappears with it. Pasted text arrives without comments. There are no authors, dates, replies or Resolve,
 and comments are not printed or exported.
 
+**Text boxes.** Insert tab, Text box adds a plain-text box on the note page, level with the caret's line and against the right
+edge of the text area, with the caret ready inside it. It is a block in the note (so it is saved with the note and undo works) drawn
+out of the text flow at its saved position (pixels from the text area's top left), so it never moves or reflows the text, tab
+stops or rails. Drag the top bar to move it, the bottom right grip to resize it (minimum 80 by 40), the x to delete it. Boxes may
+use the side margins but stay on the page. Typing saves as you go; Escape returns to the note. Pasted boxes land at the same spot
+as the original. These are separate from comments: a comment is tied to text, a text box is tied to the page.
+
 **Tab stop kinds.** Each tab stop is left, center, right or decimal. Left, center and decimal place the text after the
 tab (decimal puts the first "." on the stop, or ends the text there when it has none). Right works the other way round:
 everything before the Tab, back to the line start or the previous Tab, ends exactly on the stop, and the next segment

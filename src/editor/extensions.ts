@@ -9,6 +9,7 @@ import { ChapterTag, type ChapterTagOptions } from "./chapterTag";
 import { Autocorrect } from "./autocorrect";
 import { Indent } from "./indent";
 import { Comment, type CommentOptions } from "./commentMark";
+import { NoteBox } from "./noteBox";
 import { ListContinuation } from "./listContinuation";
 import { ListCues } from "./listCues";
 import { ListExit } from "./listExit";
@@ -38,7 +39,7 @@ export function noteExtensions(
     TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
     Indent, TabStops, OptionClickStop.configure({ maxPx: TEXT_W_PX }), PasteTabStops, Tab, TabLead, TabGuard, ShowSpaces, ListContinuation, ListCues, ListExit, ListItemFont, Autocorrect,
     Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
-    StyledOrderedList,
+    StyledOrderedList, NoteBox,
     HighlightQuote.configure(quote ?? {}),
     ChapterTag.configure(tag ?? {}),
   ];
