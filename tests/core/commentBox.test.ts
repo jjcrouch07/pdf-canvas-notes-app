@@ -11,7 +11,8 @@ describe("placeCommentBox", () => {
 
   it("flips left when the right is too narrow", () => {
     const narrow: Rect = { ...pane, right: 800 };
-    expect(placeCommentBox({ anchorTop: 300, page, pane: narrow, boxH: 80 })).toEqual({ left: 200 - BOX_GAP - BOX_W, top: 300, side: "left" });
+    const shifted: Rect = { ...page, left: 400 };
+    expect(placeCommentBox({ anchorTop: 300, page: shifted, pane: narrow, boxH: 80 })).toEqual({ left: 400 - BOX_GAP - BOX_W, top: 300, side: "left" });
   });
 
   it("goes inside the pane when neither side has room", () => {
