@@ -225,4 +225,18 @@ describe("Backspace takes only the marker off; Tab puts it back", () => {
     expect(JSON.stringify(e.getJSON())).not.toContain('"paragraph"},{"type":"orderedList"'); // not stuck: it moved out
     expect(Array.from(e.view.dom.querySelectorAll("li")).length).toBeGreaterThan(0);
   });
+  it("Backspace on an empty bullet that holds sub-items deletes it: its sub-items move under the bullet above and keep their indent", () => {
+    const e = make(ol(item("Opt", ol(item("Phases"), item(undefined, ol(item("Test"))), item(undefined)))));
+    let empty = -1;
+    e.state.doc.descendants((n, pos) => { if (empty < 0 && n.type.name === "paragraph" && n.content.size === 0 && e.state.doc.resolve(pos).depth >= 4) empty = pos + 1; });
+    e.commands.setTextSelection(empty);
+    key(e, "Backspace");
+    const j = e.getJSON() as J;
+    const level2 = ((j.content![0].content![0].content![1]) as J).content!; // Opt's nested list: its items
+    expect(level2).toHaveLength(2); // Phases (now with Test under it) and the last empty bullet
+    expect(level2[0].content!.map((n) => n.type)).toEqual(["paragraph", "orderedList"]);
+    expect(JSON.stringify(level2[0])).toContain("Test"); // still one level below Phases
+    expect(e.state.selection.$from.parent.textContent).toBe("Phases");
+    expect(e.state.selection.$from.parentOffset).toBe(6);
+  });
 });

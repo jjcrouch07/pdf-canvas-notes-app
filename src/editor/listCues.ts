@@ -85,6 +85,28 @@ export const ListCues = Extension.create({
             return true;
           }
         }
+        // An empty bullet that holds sub-items, with a bullet above it: delete it and hand the sub-items to that bullet,
+        // so they keep their indent (a sub-item cannot stay nested under a line that is gone).
+        if (empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && $from.depth >= 3) {
+          const d = $from.depth - 1;
+          const item = $from.node(d);
+          const list = $from.node(d - 1);
+          const at = $from.index(d - 1);
+          const subs = item.childCount === 2 ? item.child(1) : null;
+          if (item.type.name === "listItem" && $from.index(d) === 0 && subs && (subs.type.name === "orderedList" || subs.type.name === "bulletList") && at > 0) {
+            const prev = list.child(at - 1);
+            const itemStart = $from.before(d);
+            const prevStart = itemStart - prev.nodeSize;
+            const tail = prev.lastChild;
+            const merged = tail && tail.type === subs.type && prev.childCount > 1
+              ? prev.copy(prev.content.replaceChild(prev.childCount - 1, tail.copy(tail.content.append(subs.content))))
+              : prev.copy(prev.content.addToEnd(subs));
+            const caret = TextSelection.near(state.doc.resolve(itemStart), -1).from; // end of the line above; unaffected by the swap
+            const tr = state.tr.replaceWith(prevStart, $from.after(d), merged);
+            editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView());
+            return true;
+          }
+        }
         // The empty first line of a marker-less item, with more lines under it: delete just that line. The next line
         // becomes the item's first, and the rest of the item (its lines and nested items) stays where it is.
         if (empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && $from.depth >= 2) {
