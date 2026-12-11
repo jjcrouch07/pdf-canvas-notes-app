@@ -53,7 +53,10 @@ export const ListExit = Extension.create({
         const lifted = this.storage.lifted as boolean;
         this.storage.lifted = false;
         const { state } = editor;
-        if (!lifted || !state.selection.empty) return false;
+        if (!lifted || !state.selection.empty) {
+          // An item with nothing above it cannot nest. Left unhandled, Tab would move focus to the toolbar buttons.
+          return editor.isActive("listItem") && !editor.can().sinkListItem("listItem");
+        }
         const { $from } = state.selection;
         if ($from.depth !== 1 || $from.parent.type.name !== "paragraph") return false;
         const count = this.storage.liftedParas as number;

@@ -349,6 +349,20 @@ describe("Tab after Shift+Tab out of a list", () => {
     expect(lists3[0].content).toHaveLength(2);
     expect(JSON.stringify(doc(e))).not.toContain('"type":"tab"');
   });
+  it("Tab on a list item that cannot nest (nothing above it) stays in the editor instead of moving focus to the buttons", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
+    caretAtStart(e, "a");
+    const ev = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    const handled = e.view.someProp("handleKeyDown", (f) => f(e.view, ev));
+    expect(handled).toBe(true); // an unhandled Tab goes to the browser, which focuses the next button
+    expect(doc(e).content?.[0].content).toHaveLength(2); // and the list is unchanged
+  });
+  it("Tab on a list item that can nest still nests it", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
+    caretAtStart(e, "b");
+    press(e, "Tab");
+    expect(doc(e).content?.[0].content).toHaveLength(1);
+  });
   it("Tab in an ordinary paragraph after a list still inserts a tab when it has text before the caret", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one")] }, { type: "paragraph", content: [{ type: "text", text: "plain" }] }] });
     caretAtEnd(e, "plain");
