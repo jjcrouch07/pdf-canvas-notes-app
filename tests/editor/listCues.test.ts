@@ -181,4 +181,22 @@ describe("Backspace takes only the marker off; Tab puts it back", () => {
     expect(Array.from(e2.view.dom.querySelectorAll("li[data-no-marker]")).map((li) => li.firstElementChild?.textContent)).toEqual(["b"]);
     e2.destroy();
   });
+  it("Backspace on the empty first line of a marker-less item deletes just that line: the rest of the item stays in place", () => {
+    const e = make(ol(item("Deadlocks"), item("gone", "T1", "T2", ol(item("W1"), item("W2"))), item("next")));
+    at(e, "gone", 0);
+    key(e, "Backspace");
+    key(e, "Backspace"); // marker off
+    // empty the line
+    e.view.dispatch(e.state.tr.delete(e.state.selection.from, e.state.selection.from + 4));
+    expect(noMarker(e)).toEqual([""]); // the item's first line is now empty
+    const before = stripAttr(e);
+    key(e, "Backspace");
+    expect(noMarker(e)).toEqual(["T1"]); // still marker-less, now starting at T1
+    const j = e.getJSON() as J;
+    const topItems = j.content![0].content!;
+    expect(topItems).toHaveLength(3); // nothing lifted out of the list
+    const item2 = topItems[1].content!.map((n) => n.type);
+    expect(item2).toEqual(["paragraph", "paragraph", "orderedList"]); // T1, T2, nested list
+    expect(stripAttr(e)).not.toBe(before);
+  });
 });

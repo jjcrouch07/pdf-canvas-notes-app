@@ -151,7 +151,8 @@ marker (number or bullet) takes the font, size and color of the item's first tex
 Tab, puts the line back into that list (at its end, or at the start of the list below when it was the first item).
 At the start of an item's text, one Backspace highlights its marker and a second takes the marker off: the item keeps
 its place, its sub-items and the items below stay put, and the hidden marker does not use up a number. Tab on that
-line (caret anywhere in its first line) puts the marker back. A Tab that cannot nest an item (nothing above it) does
+line (caret anywhere in its first line) puts the marker back. Backspace on the empty first line of such an item
+deletes just that line; the item's other lines and nested items stay put. A Tab that cannot nest an item (nothing above it) does
 nothing instead of moving focus to the toolbar. Switching numbers to bullets keeps the level.
 
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)

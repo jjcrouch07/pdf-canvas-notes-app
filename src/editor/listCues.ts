@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { EditorState } from "@tiptap/pm/state";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 interface CueState { /** Start position of the item whose marker is highlighted, waiting for a second Backspace. */ armed: number | null }
@@ -71,6 +71,16 @@ export const ListCues = Extension.create({
       Backspace: ({ editor }) => {
         const { state } = editor;
         const { $from, empty } = state.selection;
+        // The empty first line of a marker-less item, with more lines under it: delete just that line. The next line
+        // becomes the item's first, and the rest of the item (its lines and nested items) stays where it is.
+        if (empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && $from.depth >= 2) {
+          const item = $from.node($from.depth - 1);
+          if (item.type.name === "listItem" && item.attrs.noMarker && $from.index($from.depth - 1) === 0 && item.childCount > 1 && item.child(1).type.name === "paragraph") {
+            const tr = state.tr.delete($from.before(), $from.after());
+            editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.before() + 1)).scrollIntoView());
+            return true;
+          }
+        }
         if (!empty || $from.parentOffset !== 0 || $from.parent.type.name !== "paragraph" || $from.parent.content.size === 0) return false;
         if ($from.depth < 2 || $from.node($from.depth - 1).type.name !== "listItem" || $from.index($from.depth - 1) !== 0) return false;
         const item = $from.node($from.depth - 1);
