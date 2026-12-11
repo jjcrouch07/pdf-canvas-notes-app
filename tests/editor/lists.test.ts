@@ -356,6 +356,19 @@ describe("Tab after Shift+Tab out of a list", () => {
     expect(handled).toBe(true); // an unhandled Tab goes to the browser, which focuses the next button
     expect(doc(e).content?.[0].content).toHaveLength(2); // and the list is unchanged
   });
+  it("Tab on the first item of a list that follows another list joins it and nests under that list's last item", () => {
+    const bl = (...items: JSONContent[]): JSONContent => ({ type: "bulletList", content: items });
+    const e = make({ type: "doc", content: [bl(li("x")), bl(li("y"), li("z"))] });
+    caretAtStart(e, "y");
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "bulletList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(2); // x (with y nested under it) and z
+    const xItem = lists3[0].content?.[0] as JSONContent;
+    expect(xItem.content?.map((n) => n.type)).toEqual(["paragraph", "bulletList"]);
+    expect(JSON.stringify(xItem)).toContain("y");
+    expect(JSON.stringify(lists3[0].content?.[1])).toContain("z");
+  });
   it("Tab on a list item that can nest still nests it", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
     caretAtStart(e, "b");

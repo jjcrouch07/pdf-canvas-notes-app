@@ -65,8 +65,22 @@ export const ListExit = Extension.create({
         this.storage.lifted = false;
         const { state } = editor;
         if (!lifted || !state.selection.empty) {
-          // An item with nothing above it cannot nest. Left unhandled, Tab would move focus to the toolbar buttons.
-          return editor.isActive("listItem") && !editor.can().sinkListItem("listItem");
+          if (!editor.isActive("listItem") || editor.can().sinkListItem("listItem")) return false;
+          // The first item of a list cannot nest. When another list of the same kind sits right above, join onto it
+          // so the item nests under that list's last item; otherwise do nothing, since an unhandled Tab would move
+          // focus to the toolbar buttons.
+          const { $from } = state.selection;
+          for (let d = $from.depth; d > 1; d--) {
+            if ($from.node(d).type.name !== "listItem") continue;
+            const list = $from.node(d - 1);
+            const at = $from.index(d - 1) === 0 ? $from.index(d - 2) : 0;
+            const above = at > 0 ? $from.node(d - 2).child(at - 1) : null;
+            if (above && isList(above) && above.type === list.type) {
+              return editor.chain().command(({ tr }) => { tr.join($from.before(d - 1)); return true; }).sinkListItem("listItem").run() || true;
+            }
+            break;
+          }
+          return true;
         }
         const { $from } = state.selection;
         if ($from.depth !== 1 || $from.parent.type.name !== "paragraph") return false;
