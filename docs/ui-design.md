@@ -148,7 +148,20 @@ markers below and typo autocorrect are the only typing rules.
 A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
 style. A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The
 marker (number or bullet) takes the font, size and color of the item's first text. Shift+Tab out of a list, then
-Tab, puts the line back at the end of that list. Switching numbers to bullets keeps the level.
+Tab, puts the line back into that list (at its end, or at the start of the list below when it was the first item).
+At the start of an item's text, one Backspace highlights its marker and a second takes the marker off: the item keeps
+its place, its sub-items and the items below stay put, and the hidden marker does not use up a number. Tab on that
+line (caret anywhere in its first line) puts the marker back. Backspace on the empty first line of such an item
+deletes just that line; the item's other lines and nested items stay put. Backspace on an empty bullet that has a
+sibling in its list deletes the bullet and puts the caret at the end of the line above; the siblings stay where they
+are. If the empty bullet holds sub-items, they move under the bullet above and keep their indent. (The only item of a
+list still lifts out of it.) Tab on the first item of a list joins the same kind of list right above it and nests under that list's last item;
+with no such list it indents the item one more level inside an invisible placeholder item (no marker, no line of its
+own; it disappears when the item is lifted back out). Tab never moves focus to the toolbar.
+Tab and Shift+Tab move only the line the caret is on: its sub-items keep their indent (they become its siblings when
+it moves in; an invisible placeholder holds the level they skip when it moves out) and the items after it keep theirs.
+Ctrl+Tab and Ctrl+Shift+Tab move the item together with everything under it. (A top-level item with sub-items still
+takes them along when it leaves the list.) Switching numbers to bullets keeps the level.
 
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
 are set from its menu in the switcher while it is open, are cached in the recent list, and filter the switcher with

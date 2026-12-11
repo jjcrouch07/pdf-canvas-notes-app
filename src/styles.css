@@ -167,6 +167,11 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .notes-editor ol, .notes-editor ul { margin: 0 0 6px; padding-left: 26px; }
 .notes-editor li::marker { font-family: var(--marker-font-family, inherit); font-size: var(--marker-font-size, inherit); color: var(--marker-color, inherit); }
 .notes-editor li { position: relative; }
+/* Marker taken off with Backspace: a block has no marker and does not use up a number, and the text keeps its place. */
+.notes-editor li[data-no-marker] { display: block; }
+/* Placeholder item (Tab on the first item of a list): no marker, no line of its own; it only adds a level of indent. */
+.notes-editor li[data-placeholder] { display: block; }
+.notes-editor li[data-placeholder] > p:first-child { display: none; }
 /* The item the caret is in (with the lines under it) gets a bar in the left margin. */
 .notes-editor li.li-active::before { content: ""; position: absolute; left: -36px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
 /* First Backspace at an item's start highlights its marker; the second removes the item. */
