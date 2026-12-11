@@ -369,6 +369,24 @@ describe("Tab after Shift+Tab out of a list", () => {
     expect(JSON.stringify(xItem)).toContain("y");
     expect(JSON.stringify(lists3[0].content?.[1])).toContain("z");
   });
+  it("Tab on the first item of a list with nothing above to nest under indents it one more level (invisible placeholder)", () => {
+    // Opt > [Phases, Other]: Phases is first in its list and the line above it is not a list
+    const e = make({ type: "doc", content: [{ type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Opt" }] }, { type: "bulletList", content: [li("Phases"), li("Other")] }] }] }] });
+    caretAtStart(e, "Phases");
+    press(e, "Tab");
+    const nested = ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+    expect(nested).toHaveLength(2); // the placeholder item and Other
+    expect((nested[0].attrs as Record<string, unknown>).placeholder).toBe(true);
+    expect(JSON.stringify(nested[0])).toContain("Phases");
+    expect(e.view.dom.querySelectorAll("li[data-placeholder]")).toHaveLength(1);
+    expect(e.state.selection.$from.parent.textContent).toBe("Phases"); // caret stays in its text
+    // Shift+Tab takes it back out and the empty placeholder goes away
+    press(e, "Tab", true);
+    expect(e.view.dom.querySelectorAll("li[data-placeholder]")).toHaveLength(0);
+    const back = ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+    expect(back).toHaveLength(2);
+    expect(JSON.stringify(back[0])).toContain("Phases");
+  });
   it("Tab on a list item that can nest still nests it", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
     caretAtStart(e, "b");

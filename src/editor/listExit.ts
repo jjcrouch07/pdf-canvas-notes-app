@@ -70,6 +70,7 @@ export const ListExit = Extension.create({
           // so the item nests under that list's last item; otherwise do nothing, since an unhandled Tab would move
           // focus to the toolbar buttons.
           const { $from } = state.selection;
+          if (!state.selection.empty) return true; // a selection is never indented here
           for (let d = $from.depth; d > 1; d--) {
             if ($from.node(d).type.name !== "listItem") continue;
             const list = $from.node(d - 1);
@@ -78,7 +79,16 @@ export const ListExit = Extension.create({
             if (above && isList(above) && above.type === list.type) {
               return editor.chain().command(({ tr }) => { tr.join($from.before(d - 1)); return true; }).sinkListItem("listItem").run() || true;
             }
-            break;
+            // Nothing to join: indent it one more level inside an invisible placeholder item.
+            const itemNode = $from.node(d);
+            const itemStart = $from.before(d);
+            const nodes = state.schema.nodes;
+            const holder = nodes.listItem.create({ placeholder: true }, [nodes.paragraph.create(), list.type.create(list.attrs, itemNode)]);
+            const tr = state.tr.replaceWith(itemStart, itemStart + itemNode.nodeSize, holder);
+            // Holder opens (1), its empty paragraph (2), the inner list opens (1): the item, and the caret in it, move in by 4.
+            tr.setSelection(TextSelection.create(tr.doc, $from.pos + 4));
+            editor.view.dispatch(tr.scrollIntoView());
+            return true;
           }
           return true;
         }

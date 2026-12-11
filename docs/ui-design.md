@@ -155,8 +155,9 @@ line (caret anywhere in its first line) puts the marker back. Backspace on the e
 deletes just that line; the item's other lines and nested items stay put. Backspace on an empty bullet that has a
 sibling in its list deletes the bullet and puts the caret at the end of the line above; the siblings stay where they
 are. If the empty bullet holds sub-items, they move under the bullet above and keep their indent. (The only item of a
-list still lifts out of it.) A Tab that cannot nest an item (nothing above it) does
-nothing instead of moving focus to the toolbar. Switching numbers to bullets keeps the level.
+list still lifts out of it.) Tab on the first item of a list joins the same kind of list right above it and nests under that list's last item;
+with no such list it indents the item one more level inside an invisible placeholder item (no marker, no line of its
+own; it disappears when the item is lifted back out). Tab never moves focus to the toolbar. Switching numbers to bullets keeps the level.
 
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
 are set from its menu in the switcher while it is open, are cached in the recent list, and filter the switcher with

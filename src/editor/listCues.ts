@@ -37,12 +37,34 @@ export const ListCues = Extension.create({
             parseHTML: (el) => el.hasAttribute("data-no-marker"),
             renderHTML: (attrs) => (attrs.noMarker ? { "data-no-marker": "" } : {}),
           },
+          // An invisible item that only holds one more level of nesting (Tab on the first item of a list). It shows
+          // nothing itself; it goes away when what it holds is lifted out.
+          placeholder: {
+            default: false,
+            parseHTML: (el) => el.hasAttribute("data-placeholder"),
+            renderHTML: (attrs) => (attrs.placeholder ? { "data-placeholder": "" } : {}),
+          },
         },
       },
     ];
   },
   addProseMirrorPlugins() {
     return [
+      new Plugin({
+        key: new PluginKey("listPlaceholderCleanup"),
+        // A placeholder item left holding nothing (its content was lifted out or deleted) is removed.
+        appendTransaction(trs, _old, newState) {
+          if (!trs.some((t) => t.docChanged)) return null;
+          const dead: { from: number; to: number }[] = [];
+          newState.doc.descendants((node, pos) => {
+            if (node.type.name === "listItem" && node.attrs.placeholder && node.childCount === 1) dead.push({ from: pos, to: pos + node.nodeSize });
+          });
+          if (!dead.length) return null;
+          const tr = newState.tr;
+          for (const r of dead.reverse()) tr.delete(r.from, r.to);
+          return tr;
+        },
+      }),
       new Plugin({
         key,
         state: {
