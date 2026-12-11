@@ -319,6 +319,36 @@ describe("Tab after Shift+Tab out of a list", () => {
     expect(lists3[0].content).toHaveLength(3);
     expect(JSON.stringify(lists3[0])).toMatch(/a.*b.*c/);
   });
+  const caretAtStart = (e: Editor, text: string) => {
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === text) pos = p; });
+    e.commands.setTextSelection(pos);
+  };
+  it("after Backspace takes the marker off a middle item, Tab at the line start puts the marker back", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b"), li("c")] }] });
+    caretAtStart(e, "b");
+    press(e, "Backspace"); // first press only highlights the marker
+    press(e, "Backspace"); // second lifts the item out of the list
+    expect(doc(e).content?.slice(0, 3).map((n) => n.type)).toEqual(["orderedList", "paragraph", "orderedList"]);
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(3);
+    expect((lists3[0].content?.[1] as JSONContent).content).toHaveLength(1); // a numbered item, not a continuation line under "a"
+    expect(JSON.stringify(doc(e))).not.toContain('"type":"tab"');
+  });
+  it("after Backspace takes the marker off the first item, Tab puts the marker back", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
+    caretAtStart(e, "a");
+    press(e, "Backspace");
+    press(e, "Backspace");
+    expect(doc(e).content?.[0].type).toBe("paragraph");
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(2);
+    expect(JSON.stringify(doc(e))).not.toContain('"type":"tab"');
+  });
   it("Tab in an ordinary paragraph after a list still inserts a tab when it has text before the caret", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one")] }, { type: "paragraph", content: [{ type: "text", text: "plain" }] }] });
     caretAtEnd(e, "plain");
