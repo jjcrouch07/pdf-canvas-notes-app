@@ -71,6 +71,20 @@ export const ListCues = Extension.create({
       Backspace: ({ editor }) => {
         const { state } = editor;
         const { $from, empty } = state.selection;
+        // An empty bullet with a sibling next to it: Backspace deletes it. The stock behaviour lifts it a level at a
+        // time and drags the siblings below it along as its children, so it never goes away.
+        if (empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && $from.depth >= 3) {
+          const item = $from.node($from.depth - 1);
+          const list = $from.node($from.depth - 2);
+          if (item.type.name === "listItem" && item.childCount === 1 && $from.index($from.depth - 1) === 0 && list.childCount > 1 && (list.type.name === "orderedList" || list.type.name === "bulletList")) {
+            const from = $from.before($from.depth - 1);
+            const tr = state.tr.delete(from, $from.after($from.depth - 1));
+            // To the end of the line above; the first of a list's items has only its parent's line above it.
+            const target = from > 0 ? Math.max(0, from - 1) : 0;
+            editor.view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(target)), -1)).scrollIntoView());
+            return true;
+          }
+        }
         // The empty first line of a marker-less item, with more lines under it: delete just that line. The next line
         // becomes the item's first, and the rest of the item (its lines and nested items) stays where it is.
         if (empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && $from.depth >= 2) {

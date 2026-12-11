@@ -199,4 +199,30 @@ describe("Backspace takes only the marker off; Tab puts it back", () => {
     expect(item2).toEqual(["paragraph", "paragraph", "orderedList"]); // T1, T2, nested list
     expect(stripAttr(e)).not.toBe(before);
   });
+  it("Backspace on an empty bullet that has a sibling deletes it: the lines around it stay put and the caret goes to the line above", () => {
+    const e = make(ol(item("Opt", ol(item("Phases", ol(item(undefined), item("Test"))), item("after")))));
+    // caret in the empty bullet
+    let empty = -1;
+    e.state.doc.descendants((n, pos) => { if (empty < 0 && n.type.name === "paragraph" && n.content.size === 0 && e.state.doc.resolve(pos).depth >= 5) empty = pos + 1; });
+    e.commands.setTextSelection(empty);
+    key(e, "Backspace");
+    const j = e.getJSON() as J;
+    const phases = (j.content![0].content![0].content![1] as J).content![0]; // Opt's nested list, first item
+    expect(JSON.stringify(phases)).not.toContain('"paragraph"},'); // no empty line left
+    const inner = (phases.content![1] as J).content!;
+    expect(inner).toHaveLength(1); // only "Test" is left in Phases' list
+    expect(JSON.stringify(inner[0])).toContain("Test");
+    expect(JSON.stringify(j)).toContain("after");
+    expect(e.state.selection.$from.parent.textContent).toBe("Phases"); // caret at the end of the line above
+    expect(e.state.selection.$from.parentOffset).toBe(6);
+  });
+  it("Backspace on the only item of a list still lifts it out, as before", () => {
+    const e = make(ol(item("one"), item("two", ol(item(undefined)))));
+    let empty = -1;
+    e.state.doc.descendants((n, pos) => { if (empty < 0 && n.type.name === "paragraph" && n.content.size === 0 && e.state.doc.resolve(pos).depth >= 5) empty = pos + 1; });
+    e.commands.setTextSelection(empty);
+    key(e, "Backspace");
+    expect(JSON.stringify(e.getJSON())).not.toContain('"paragraph"},{"type":"orderedList"'); // not stuck: it moved out
+    expect(Array.from(e.view.dom.querySelectorAll("li")).length).toBeGreaterThan(0);
+  });
 });
