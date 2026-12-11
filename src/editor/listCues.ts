@@ -19,12 +19,28 @@ function activeItem(state: EditorState): { pos: number; size: number } | null {
 /**
  * Visual cues for lists, as decorations only: a side bar on the item the caret is in (including the paragraphs
  * under it), so it is clear whether you are in a list, under an item, or outside. Also, Backspace at the very start of
- * a non-empty item first highlights its marker; a second Backspace does the normal thing. Typing or moving the caret
+ * a non-empty item first highlights its marker; a second Backspace takes the marker off (the item keeps its place,
+ * its sub-items and the items below stay where they are, and Tab puts the marker back). Typing or moving the caret
  * cancels the highlight.
  */
 export const ListCues = Extension.create({
   name: "listCues",
   priority: 210,
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["listItem"],
+        attributes: {
+          // The item's number or bullet is hidden (Backspace at its start); the item stays where it is in the list.
+          noMarker: {
+            default: false,
+            parseHTML: (el) => el.hasAttribute("data-no-marker"),
+            renderHTML: (attrs) => (attrs.noMarker ? { "data-no-marker": "" } : {}),
+          },
+        },
+      },
+    ];
+  },
   addProseMirrorPlugins() {
     return [
       new Plugin({
@@ -57,8 +73,14 @@ export const ListCues = Extension.create({
         const { $from, empty } = state.selection;
         if (!empty || $from.parentOffset !== 0 || $from.parent.type.name !== "paragraph" || $from.parent.content.size === 0) return false;
         if ($from.depth < 2 || $from.node($from.depth - 1).type.name !== "listItem" || $from.index($from.depth - 1) !== 0) return false;
+        const item = $from.node($from.depth - 1);
+        if (item.attrs.noMarker) return false; // no marker left to take off: the normal Backspace
         const pos = $from.before($from.depth - 1);
-        if (key.getState(state)?.armed === pos) return false; // second press: the normal Backspace
+        if (key.getState(state)?.armed === pos) {
+          // Second press: only the marker goes. Nothing is lifted, so what is nested under the item stays nested.
+          editor.view.dispatch(state.tr.setNodeMarkup(pos, undefined, { ...item.attrs, noMarker: true }));
+          return true;
+        }
         editor.view.dispatch(state.tr.setMeta(key, { armed: pos }));
         return true;
       },

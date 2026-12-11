@@ -148,7 +148,11 @@ markers below and typo autocorrect are the only typing rules.
 A marker typed at the start of a list item (even one with text) restyles it; on a later item the items above keep their
 style. A new nested list reuses the style last used at that level in the same outline, else the 1. / a. / i. ladder. The
 marker (number or bullet) takes the font, size and color of the item's first text. Shift+Tab out of a list, then
-Tab, puts the line back at the end of that list. Switching numbers to bullets keeps the level.
+Tab, puts the line back into that list (at its end, or at the start of the list below when it was the first item).
+At the start of an item's text, one Backspace highlights its marker and a second takes the marker off: the item keeps
+its place, its sub-items and the items below stay put, and the hidden marker does not use up a number. Tab on that
+line (caret anywhere in its first line) puts the marker back. A Tab that cannot nest an item (nothing above it) does
+nothing instead of moving focus to the toolbar. Switching numbers to bullets keeps the level.
 
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
 are set from its menu in the switcher while it is open, are cached in the recent list, and filter the switcher with

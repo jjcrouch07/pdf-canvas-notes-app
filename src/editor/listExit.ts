@@ -50,6 +50,17 @@ export const ListExit = Extension.create({
         return liftRemembering(editor, this.storage);
       },
       Tab: ({ editor }) => {
+        // A line whose marker was taken off (Backspace) gets its marker back before Tab does anything else.
+        const sel = editor.state.selection;
+        if (sel.empty && sel.$from.depth >= 2 && sel.$from.parent.type.name === "paragraph") {
+          const d = sel.$from.depth - 1;
+          const li = sel.$from.node(d);
+          if (li.type.name === "listItem" && li.attrs.noMarker && sel.$from.index(d) === 0) {
+            this.storage.lifted = false;
+            editor.view.dispatch(editor.state.tr.setNodeMarkup(sel.$from.before(d), undefined, { ...li.attrs, noMarker: false }));
+            return true;
+          }
+        }
         const lifted = this.storage.lifted as boolean;
         this.storage.lifted = false;
         const { state } = editor;

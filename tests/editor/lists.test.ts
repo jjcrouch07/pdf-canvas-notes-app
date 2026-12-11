@@ -172,7 +172,8 @@ describe("leaving and removing", () => {
     type(e, "1. hello"); e.commands.setTextSelection(3); press();
     expect(lists(doc(e))).toHaveLength(1);
     press();
-    expect(lists(doc(e))).toHaveLength(0);
+    expect(lists(doc(e))).toHaveLength(1); // the item stays in its list; only the marker is hidden
+    expect(JSON.stringify(doc(e))).toContain('"noMarker":true');
     expect(JSON.stringify(doc(e))).toContain("hello");
   });
   it("numbering stays sequential when a middle item is deleted", () => {
@@ -324,11 +325,10 @@ describe("Tab after Shift+Tab out of a list", () => {
     e.state.doc.descendants((n, p) => { if (n.isText && n.text === text) pos = p; });
     e.commands.setTextSelection(pos);
   };
-  it("after Backspace takes the marker off a middle item, Tab at the line start puts the marker back", () => {
+  it("after Shift+Tab lifts a middle item, Tab at the line start puts it back as a numbered item", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b"), li("c")] }] });
     caretAtStart(e, "b");
-    press(e, "Backspace"); // first press only highlights the marker
-    press(e, "Backspace"); // second lifts the item out of the list
+    press(e, "Tab", true);
     expect(doc(e).content?.slice(0, 3).map((n) => n.type)).toEqual(["orderedList", "paragraph", "orderedList"]);
     press(e, "Tab");
     const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
@@ -337,11 +337,10 @@ describe("Tab after Shift+Tab out of a list", () => {
     expect((lists3[0].content?.[1] as JSONContent).content).toHaveLength(1); // a numbered item, not a continuation line under "a"
     expect(JSON.stringify(doc(e))).not.toContain('"type":"tab"');
   });
-  it("after Backspace takes the marker off the first item, Tab puts the marker back", () => {
+  it("after Shift+Tab lifts the first item, Tab puts it back at the start of the list below", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
     caretAtStart(e, "a");
-    press(e, "Backspace");
-    press(e, "Backspace");
+    press(e, "Tab", true);
     expect(doc(e).content?.[0].type).toBe("paragraph");
     press(e, "Tab");
     const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
