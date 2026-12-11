@@ -158,8 +158,10 @@ are. If the empty bullet holds sub-items, they move under the bullet above and k
 list still lifts out of it.) Tab on the first item of a list joins the same kind of list right above it and nests under that list's last item;
 with no such list it indents the item one more level inside an invisible placeholder item (no marker, no line of its
 own; it disappears when the item is lifted back out). Tab never moves focus to the toolbar.
-Tab moves an item together with everything under it. Cmd+] moves only the line: its sub-items stay at their level
-and become its siblings (it goes under the item above, or into a placeholder when it is the first item). Switching numbers to bullets keeps the level.
+Tab and Shift+Tab move only the line the caret is on: its sub-items keep their indent (they become its siblings when
+it moves in; an invisible placeholder holds the level they skip when it moves out) and the items after it keep theirs.
+Ctrl+Tab and Ctrl+Shift+Tab move the item together with everything under it. (A top-level item with sub-items still
+takes them along when it leaves the list.) Switching numbers to bullets keeps the level.
 
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
 are set from its menu in the switcher while it is open, are cached in the recent list, and filter the switcher with

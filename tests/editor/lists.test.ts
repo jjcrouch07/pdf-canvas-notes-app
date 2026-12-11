@@ -390,41 +390,75 @@ describe("Tab after Shift+Tab out of a list", () => {
   const bl = (...items: JSONContent[]): JSONContent => ({ type: "bulletList", content: items });
   const withSubs = (text: string, ...subs: JSONContent[]): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }, bl(...subs)] });
   const texts = (n: JSONContent): string[] => (n.type === "text" ? [n.text as string] : (n.content ?? []).flatMap(texts));
-  /** Cmd+] (Ctrl+] off a Mac): the keymap builds one combined "Mod-]" name, so only the platform's modifier is set. */
-  const pressLineIndent = (e: Editor) => {
-    const mac = /Mac|iPod|iPhone|iPad/.test(navigator.platform);
-    e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: "]", metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true })));
+  /** A real key press with the Control key held (Ctrl+Tab and Ctrl+Shift+Tab move a whole block). */
+  const pressCtrl = (e: Editor, k: string, shiftKey = false) => {
+    e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: k, ctrlKey: true, shiftKey, bubbles: true, cancelable: true })));
   };
-  it("Tab still moves an item together with its sub-items", () => {
-    const e = make({ type: "doc", content: [bl(withSubs("Opt", li("Phases"), withSubs("Mid", li("Test")), li("After")))] });
+  const family = () => ({ type: "doc", content: [bl(withSubs("Opt", li("Phases"), withSubs("Mid", li("Test")), li("After")))] });
+  const level2Of = (e: Editor) => ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+
+  it("Tab moves only the line: its sub-items stay at their level as siblings of it", () => {
+    const e = make(family());
     caretAtStart(e, "Mid");
     press(e, "Tab");
-    const level2 = ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
-    const underPhases = (level2[0].content?.[1] as JSONContent).content as JSONContent[];
-    expect(underPhases).toHaveLength(1); // Mid, with Test still under it
-    expect(texts(underPhases[0])).toEqual(["Mid", "Test"]);
-    expect((underPhases[0].content?.[1] as JSONContent).type).toBe("bulletList");
-  });
-  it("Cmd+] moves only the line: its sub-items stay at their level as siblings of it", () => {
-    const e = make({ type: "doc", content: [bl(withSubs("Opt", li("Phases"), withSubs("Mid", li("Test")), li("After")))] });
-    caretAtStart(e, "Mid");
-    pressLineIndent(e);
-    const level2 = ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+    const level2 = level2Of(e);
     expect(level2.map((n) => texts(n)[0])).toEqual(["Phases", "After"]);
     const underPhases = (level2[0].content?.[1] as JSONContent).content as JSONContent[];
     expect(underPhases.map((n) => texts(n).join("|"))).toEqual(["Mid", "Test"]); // Test is Mid's sibling now, not its child
     expect(e.state.selection.$from.parent.textContent).toBe("Mid");
     expect(e.state.selection.$from.parentOffset).toBe(0);
   });
-  it("Cmd+] on a first item that has sub-items: only it indents (placeholder), the sub-items stay at their level", () => {
+  it("Ctrl+Tab moves the item together with its sub-items", () => {
+    const e = make(family());
+    caretAtStart(e, "Mid");
+    pressCtrl(e, "Tab");
+    const underPhases = (level2Of(e)[0].content?.[1] as JSONContent).content as JSONContent[];
+    expect(underPhases).toHaveLength(1); // Mid, with Test still under it
+    expect(texts(underPhases[0])).toEqual(["Mid", "Test"]);
+    expect((underPhases[0].content?.[1] as JSONContent).type).toBe("bulletList");
+  });
+  it("Tab on a first item that has sub-items: only it indents (placeholder), the sub-items stay at their level", () => {
     const e = make({ type: "doc", content: [bl(withSubs("Opt", withSubs("Phases", li("Test")), li("Other")))] });
     caretAtStart(e, "Phases");
-    pressLineIndent(e);
-    const level2 = ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+    press(e, "Tab");
+    const level2 = level2Of(e);
     expect(level2).toHaveLength(2); // the placeholder and Other
     const inner = (level2[0].content?.[1] as JSONContent).content as JSONContent[];
     expect(inner.map((n) => texts(n).join("|"))).toEqual(["Phases", "Test"]); // siblings, one level in
     expect(e.state.selection.$from.parent.textContent).toBe("Phases");
+  });
+  it("Ctrl+Tab on a first item with sub-items nests it with them", () => {
+    const e = make({ type: "doc", content: [bl(withSubs("Opt", withSubs("Phases", li("Test")), li("Other")))] });
+    caretAtStart(e, "Phases");
+    pressCtrl(e, "Tab");
+    const inner = ((level2Of(e)[0].content?.[1] as JSONContent).content as JSONContent[]);
+    expect(inner).toHaveLength(1);
+    expect(texts(inner[0])).toEqual(["Phases", "Test"]);
+    expect((inner[0].content?.[1] as JSONContent).type).toBe("bulletList"); // Test is still under Phases
+  });
+  it("Shift+Tab moves only the line out: its sub-items keep their indent, the items after it stay at their level", () => {
+    const e = make(family());
+    caretAtStart(e, "Mid");
+    press(e, "Tab", true);
+    const top = (doc(e).content?.[0].content) as JSONContent[];
+    expect(top.map((n) => texts(n)[0])).toEqual(["Opt", "Mid"]); // Mid is at Opt's level now
+    expect(texts(top[0])).toEqual(["Opt", "Phases"]);
+    const midKids = (top[1].content?.[1] as JSONContent).content as JSONContent[]; // what sits one level in under Mid
+    expect(midKids).toHaveLength(2);
+    expect(midKids[0].attrs?.placeholder).toBe(true); // holds Test, one level deeper than After
+    expect(texts(midKids[0])).toEqual(["Test"]);
+    expect(texts(midKids[1])).toEqual(["After"]);
+    expect(e.state.selection.$from.parent.textContent).toBe("Mid");
+  });
+  it("Ctrl+Shift+Tab moves the item out together with its sub-items", () => {
+    const e = make(family());
+    caretAtStart(e, "Mid");
+    pressCtrl(e, "Tab", true);
+    const top = (doc(e).content?.[0].content) as JSONContent[];
+    expect(top.map((n) => texts(n)[0])).toEqual(["Opt", "Mid"]);
+    const midKids = (top[1].content?.[1] as JSONContent).content as JSONContent[];
+    expect(midKids[0].attrs?.placeholder).toBeFalsy();
+    expect(texts(midKids[0])[0]).toBe("Test"); // Test stays Mid's child
   });
   it("Tab on a list item that can nest still nests it", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });

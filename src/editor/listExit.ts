@@ -65,6 +65,41 @@ function indentLineOnly(state: EditorState): Transaction | null {
 }
 
 /**
+ * Shift+Tab on a nested item that has sub-items moves only that line out, to the level of the item it sat under. Its
+ * sub-items keep their indent (an invisible placeholder holds the level they skip) and the items after it keep theirs
+ * (they end up under it). Returns null when the caret's item is not nested or has no sub-items: the stock lift applies.
+ */
+function outdentLineOnly(state: EditorState): Transaction | null {
+  const { $from, empty } = state.selection;
+  if (!empty) return null;
+  let d = $from.depth;
+  while (d > 1 && $from.node(d).type.name !== "listItem") d--;
+  if (d < 3 || $from.node(d).type.name !== "listItem" || $from.node(d - 2).type.name !== "listItem") return null;
+  const item = $from.node(d);
+  const subs = item.lastChild;
+  if ($from.index(d) !== 0 || item.childCount < 2 || !isList(subs)) return null;
+  const list = $from.node(d - 1); // the list the item sits in, inside the item it is nested under
+  const parent = $from.node(d - 2);
+  if (!isList(parent.lastChild) || parent.lastChild !== list) return null; // the list must be the parent item's last child
+  const at = $from.index(d - 1);
+  const before: PmNode[] = [];
+  const after: PmNode[] = [];
+  list.forEach((c, _o, i) => { if (i < at) before.push(c); else if (i > at) after.push(c); });
+  const nodes = state.schema.nodes;
+  const parentKids: PmNode[] = [];
+  parent.forEach((c, _o, i) => { if (i < parent.childCount - 1) parentKids.push(c); });
+  if (before.length) parentKids.push(list.type.create(list.attrs, before));
+  const keptParent = parent.copy(Fragment.from(parentKids));
+  const own = item.content.cut(0, item.content.size - subs.nodeSize);
+  const holder = nodes.listItem.create({ placeholder: true }, [nodes.paragraph.create(), subs]);
+  const below = [holder, ...after];
+  const moved = item.type.create(item.attrs, own.append(Fragment.from(list.type.create(list.attrs, below))));
+  const parentPos = $from.before(d - 2);
+  const tr = state.tr.replaceWith(parentPos, $from.after(d - 2), Fragment.from([keptParent, moved]));
+  return tr.setSelection(TextSelection.create(tr.doc, parentPos + keptParent.nodeSize + ($from.pos - $from.before(d)))).scrollIntoView();
+}
+
+/**
  * Shift+Tab lifts a list item out of its list. If that left the text as a plain paragraph, Tab (with nothing typed
  * in between) puts it back at the end of the list it came from, instead of inserting a tab character.
  */
@@ -105,7 +140,8 @@ export const ListExit = Extension.create({
         this.storage.lifted = false;
         const { state } = editor;
         if (!lifted || !state.selection.empty) {
-          if (!editor.isActive("listItem") || editor.can().sinkListItem("listItem")) return false;
+          if (!editor.isActive("listItem")) return false;
+          if (editor.can().sinkListItem("listItem")) return lineOnly ? false : editor.commands.sinkListItem("listItem"); // lineOnly: the stock Tab does it
           // The first item of a list cannot nest. When another list of the same kind sits right above, join onto it
           // so the item nests under that list's last item; otherwise do nothing, since an unhandled Tab would move
           // focus to the toolbar buttons.
@@ -168,10 +204,18 @@ export const ListExit = Extension.create({
         return true;
     };
     return {
+      // Plain Tab and Shift+Tab move only the line the caret is on (sub-items keep their indent). Ctrl+Tab and
+      // Ctrl+Shift+Tab move the item together with everything under it.
       "Shift-Tab": ({ editor }) => {
         if (!editor.isActive("listItem")) return false;
+        const line = outdentLineOnly(editor.state);
+        if (line) {
+          editor.view.dispatch(line);
+          return true;
+        }
         return liftRemembering(editor, this.storage);
       },
+      "Ctrl-Shift-Tab": ({ editor }) => (editor.isActive("listItem") ? liftRemembering(editor, this.storage) : false),
       // The second Backspace at an item's start (ListCues takes the first) lifts it out the same way, so Tab can
       // put the marker back. Mid-line carets and non-first paragraphs of an item keep the stock behaviour.
       Backspace: ({ editor }) => {
@@ -181,8 +225,8 @@ export const ListExit = Extension.create({
         if (item.type.name !== "listItem" || $from.index($from.depth - 1) !== 0) return false;
         return liftRemembering(editor, this.storage);
       },
-      Tab: ({ editor }) => tab(editor, false),
-      "Mod-]": ({ editor }) => tab(editor, true),
+      Tab: ({ editor }) => tab(editor, true),
+      "Ctrl-Tab": ({ editor }) => tab(editor, false),
     };
   },
 });
