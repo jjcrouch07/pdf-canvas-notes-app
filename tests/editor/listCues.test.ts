@@ -135,3 +135,108 @@ describe("marker highlight before Backspace removes an item", () => {
     expect(armed(e)).toEqual([]);
   });
 });
+
+describe("Backspace takes only the marker off; Tab puts it back", () => {
+  const noMarker = (e: Editor) => Array.from(e.view.dom.querySelectorAll("li[data-no-marker]")).map((li) => li.firstElementChild?.textContent);
+  /** Structure with markers ignored: what is nested in what. */
+  const shape = (n: J): unknown => ({ t: n.type, text: n.text, c: n.content?.map(shape) });
+  const stripAttr = (e: Editor) => JSON.stringify(shape(e.getJSON() as J));
+  const family = () => ol(item("a"), item("b", ol(item("b1"), item("b2"))), item("c"));
+
+  it("the second Backspace hides that item's marker and changes nothing else: sub-items and later items stay put", () => {
+    const e = make(family());
+    at(e, "b", 0);
+    const before = stripAttr(e); // after the first transaction, which adds the editor's trailing empty paragraph
+    key(e, "Backspace");
+    key(e, "Backspace");
+    expect(noMarker(e)).toEqual(["b"]);
+    expect(stripAttr(e)).toBe(before); // same nesting, same lists, same order
+  });
+  it("Backspace on an item that already has no marker is not armed again", () => {
+    const e = make(family());
+    at(e, "b", 0);
+    key(e, "Backspace");
+    key(e, "Backspace");
+    key(e, "Backspace");
+    expect(e.view.dom.querySelectorAll("li.li-marker-armed")).toHaveLength(0);
+  });
+  it("Tab on a line without a marker puts the marker back, wherever the caret is in its text", () => {
+    const e = make(family());
+    at(e, "b", 0);
+    const before = stripAttr(e);
+    key(e, "Backspace");
+    key(e, "Backspace");
+    at(e, "b", 1);
+    key(e, "Tab");
+    expect(noMarker(e)).toEqual([]);
+    expect(stripAttr(e)).toBe(before);
+  });
+  it("the marker state is saved with the note and loads back", () => {
+    const e = make(family());
+    at(e, "b", 0);
+    key(e, "Backspace");
+    key(e, "Backspace");
+    const saved = e.getJSON();
+    const e2 = new Editor({ element: document.createElement("div"), extensions: noteExtensions(), content: saved });
+    expect(Array.from(e2.view.dom.querySelectorAll("li[data-no-marker]")).map((li) => li.firstElementChild?.textContent)).toEqual(["b"]);
+    e2.destroy();
+  });
+  it("Backspace on the empty first line of a marker-less item deletes just that line: the rest of the item stays in place", () => {
+    const e = make(ol(item("Deadlocks"), item("gone", "T1", "T2", ol(item("W1"), item("W2"))), item("next")));
+    at(e, "gone", 0);
+    key(e, "Backspace");
+    key(e, "Backspace"); // marker off
+    // empty the line
+    e.view.dispatch(e.state.tr.delete(e.state.selection.from, e.state.selection.from + 4));
+    expect(noMarker(e)).toEqual([""]); // the item's first line is now empty
+    const before = stripAttr(e);
+    key(e, "Backspace");
+    expect(noMarker(e)).toEqual(["T1"]); // still marker-less, now starting at T1
+    const j = e.getJSON() as J;
+    const topItems = j.content![0].content!;
+    expect(topItems).toHaveLength(3); // nothing lifted out of the list
+    const item2 = topItems[1].content!.map((n) => n.type);
+    expect(item2).toEqual(["paragraph", "paragraph", "orderedList"]); // T1, T2, nested list
+    expect(stripAttr(e)).not.toBe(before);
+  });
+  it("Backspace on an empty bullet that has a sibling deletes it: the lines around it stay put and the caret goes to the line above", () => {
+    const e = make(ol(item("Opt", ol(item("Phases", ol(item(undefined), item("Test"))), item("after")))));
+    // caret in the empty bullet
+    let empty = -1;
+    e.state.doc.descendants((n, pos) => { if (empty < 0 && n.type.name === "paragraph" && n.content.size === 0 && e.state.doc.resolve(pos).depth >= 5) empty = pos + 1; });
+    e.commands.setTextSelection(empty);
+    key(e, "Backspace");
+    const j = e.getJSON() as J;
+    const phases = (j.content![0].content![0].content![1] as J).content![0]; // Opt's nested list, first item
+    expect(JSON.stringify(phases)).not.toContain('"paragraph"},'); // no empty line left
+    const inner = (phases.content![1] as J).content!;
+    expect(inner).toHaveLength(1); // only "Test" is left in Phases' list
+    expect(JSON.stringify(inner[0])).toContain("Test");
+    expect(JSON.stringify(j)).toContain("after");
+    expect(e.state.selection.$from.parent.textContent).toBe("Phases"); // caret at the end of the line above
+    expect(e.state.selection.$from.parentOffset).toBe(6);
+  });
+  it("Backspace on the only item of a list still lifts it out, as before", () => {
+    const e = make(ol(item("one"), item("two", ol(item(undefined)))));
+    let empty = -1;
+    e.state.doc.descendants((n, pos) => { if (empty < 0 && n.type.name === "paragraph" && n.content.size === 0 && e.state.doc.resolve(pos).depth >= 5) empty = pos + 1; });
+    e.commands.setTextSelection(empty);
+    key(e, "Backspace");
+    expect(JSON.stringify(e.getJSON())).not.toContain('"paragraph"},{"type":"orderedList"'); // not stuck: it moved out
+    expect(Array.from(e.view.dom.querySelectorAll("li")).length).toBeGreaterThan(0);
+  });
+  it("Backspace on an empty bullet that holds sub-items deletes it: its sub-items move under the bullet above and keep their indent", () => {
+    const e = make(ol(item("Opt", ol(item("Phases"), item(undefined, ol(item("Test"))), item(undefined)))));
+    let empty = -1;
+    e.state.doc.descendants((n, pos) => { if (empty < 0 && n.type.name === "paragraph" && n.content.size === 0 && e.state.doc.resolve(pos).depth >= 4) empty = pos + 1; });
+    e.commands.setTextSelection(empty);
+    key(e, "Backspace");
+    const j = e.getJSON() as J;
+    const level2 = ((j.content![0].content![0].content![1]) as J).content!; // Opt's nested list: its items
+    expect(level2).toHaveLength(2); // Phases (now with Test under it) and the last empty bullet
+    expect(level2[0].content!.map((n) => n.type)).toEqual(["paragraph", "orderedList"]);
+    expect(JSON.stringify(level2[0])).toContain("Test"); // still one level below Phases
+    expect(e.state.selection.$from.parent.textContent).toBe("Phases");
+    expect(e.state.selection.$from.parentOffset).toBe(6);
+  });
+});

@@ -172,7 +172,8 @@ describe("leaving and removing", () => {
     type(e, "1. hello"); e.commands.setTextSelection(3); press();
     expect(lists(doc(e))).toHaveLength(1);
     press();
-    expect(lists(doc(e))).toHaveLength(0);
+    expect(lists(doc(e))).toHaveLength(1); // the item stays in its list; only the marker is hidden
+    expect(JSON.stringify(doc(e))).toContain('"noMarker":true');
     expect(JSON.stringify(doc(e))).toContain("hello");
   });
   it("numbering stays sequential when a middle item is deleted", () => {
@@ -318,6 +319,152 @@ describe("Tab after Shift+Tab out of a list", () => {
     expect(lists3).toHaveLength(1);
     expect(lists3[0].content).toHaveLength(3);
     expect(JSON.stringify(lists3[0])).toMatch(/a.*b.*c/);
+  });
+  const caretAtStart = (e: Editor, text: string) => {
+    let pos = 0;
+    e.state.doc.descendants((n, p) => { if (n.isText && n.text === text) pos = p; });
+    e.commands.setTextSelection(pos);
+  };
+  it("after Shift+Tab lifts a middle item, Tab at the line start puts it back as a numbered item", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b"), li("c")] }] });
+    caretAtStart(e, "b");
+    press(e, "Tab", true);
+    expect(doc(e).content?.slice(0, 3).map((n) => n.type)).toEqual(["orderedList", "paragraph", "orderedList"]);
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(3);
+    expect((lists3[0].content?.[1] as JSONContent).content).toHaveLength(1); // a numbered item, not a continuation line under "a"
+    expect(JSON.stringify(doc(e))).not.toContain('"type":"tab"');
+  });
+  it("after Shift+Tab lifts the first item, Tab puts it back at the start of the list below", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
+    caretAtStart(e, "a");
+    press(e, "Tab", true);
+    expect(doc(e).content?.[0].type).toBe("paragraph");
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "orderedList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(2);
+    expect(JSON.stringify(doc(e))).not.toContain('"type":"tab"');
+  });
+  it("Tab on a list item that cannot nest (nothing above it) stays in the editor instead of moving focus to the buttons", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
+    caretAtStart(e, "a");
+    const ev = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    const handled = e.view.someProp("handleKeyDown", (f) => f(e.view, ev));
+    expect(handled).toBe(true); // an unhandled Tab goes to the browser, which focuses the next button
+    expect(doc(e).content?.[0].content).toHaveLength(2); // and the list is unchanged
+  });
+  it("Tab on the first item of a list that follows another list joins it and nests under that list's last item", () => {
+    const bl = (...items: JSONContent[]): JSONContent => ({ type: "bulletList", content: items });
+    const e = make({ type: "doc", content: [bl(li("x")), bl(li("y"), li("z"))] });
+    caretAtStart(e, "y");
+    press(e, "Tab");
+    const lists3 = (doc(e).content ?? []).filter((n) => n.type === "bulletList");
+    expect(lists3).toHaveLength(1);
+    expect(lists3[0].content).toHaveLength(2); // x (with y nested under it) and z
+    const xItem = lists3[0].content?.[0] as JSONContent;
+    expect(xItem.content?.map((n) => n.type)).toEqual(["paragraph", "bulletList"]);
+    expect(JSON.stringify(xItem)).toContain("y");
+    expect(JSON.stringify(lists3[0].content?.[1])).toContain("z");
+  });
+  it("Tab on the first item of a list with nothing above to nest under indents it one more level (invisible placeholder)", () => {
+    // Opt > [Phases, Other]: Phases is first in its list and the line above it is not a list
+    const e = make({ type: "doc", content: [{ type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Opt" }] }, { type: "bulletList", content: [li("Phases"), li("Other")] }] }] }] });
+    caretAtStart(e, "Phases");
+    press(e, "Tab");
+    const nested = ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+    expect(nested).toHaveLength(2); // the placeholder item and Other
+    expect((nested[0].attrs as Record<string, unknown>).placeholder).toBe(true);
+    expect(JSON.stringify(nested[0])).toContain("Phases");
+    expect(e.view.dom.querySelectorAll("li[data-placeholder]")).toHaveLength(1);
+    expect(e.state.selection.$from.parent.textContent).toBe("Phases"); // caret stays in its text
+    // Shift+Tab takes it back out and the empty placeholder goes away
+    press(e, "Tab", true);
+    expect(e.view.dom.querySelectorAll("li[data-placeholder]")).toHaveLength(0);
+    const back = ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+    expect(back).toHaveLength(2);
+    expect(JSON.stringify(back[0])).toContain("Phases");
+  });
+  const bl = (...items: JSONContent[]): JSONContent => ({ type: "bulletList", content: items });
+  const withSubs = (text: string, ...subs: JSONContent[]): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }, bl(...subs)] });
+  const texts = (n: JSONContent): string[] => (n.type === "text" ? [n.text as string] : (n.content ?? []).flatMap(texts));
+  /** A real key press with the Control key held (Ctrl+Tab and Ctrl+Shift+Tab move a whole block). */
+  const pressCtrl = (e: Editor, k: string, shiftKey = false) => {
+    e.view.someProp("handleKeyDown", (f) => f(e.view, new KeyboardEvent("keydown", { key: k, ctrlKey: true, shiftKey, bubbles: true, cancelable: true })));
+  };
+  const family = () => ({ type: "doc", content: [bl(withSubs("Opt", li("Phases"), withSubs("Mid", li("Test")), li("After")))] });
+  const level2Of = (e: Editor) => ((doc(e).content?.[0].content?.[0] as JSONContent).content?.[1] as JSONContent).content as JSONContent[];
+
+  it("Tab moves only the line: its sub-items stay at their level as siblings of it", () => {
+    const e = make(family());
+    caretAtStart(e, "Mid");
+    press(e, "Tab");
+    const level2 = level2Of(e);
+    expect(level2.map((n) => texts(n)[0])).toEqual(["Phases", "After"]);
+    const underPhases = (level2[0].content?.[1] as JSONContent).content as JSONContent[];
+    expect(underPhases.map((n) => texts(n).join("|"))).toEqual(["Mid", "Test"]); // Test is Mid's sibling now, not its child
+    expect(e.state.selection.$from.parent.textContent).toBe("Mid");
+    expect(e.state.selection.$from.parentOffset).toBe(0);
+  });
+  it("Ctrl+Tab moves the item together with its sub-items", () => {
+    const e = make(family());
+    caretAtStart(e, "Mid");
+    pressCtrl(e, "Tab");
+    const underPhases = (level2Of(e)[0].content?.[1] as JSONContent).content as JSONContent[];
+    expect(underPhases).toHaveLength(1); // Mid, with Test still under it
+    expect(texts(underPhases[0])).toEqual(["Mid", "Test"]);
+    expect((underPhases[0].content?.[1] as JSONContent).type).toBe("bulletList");
+  });
+  it("Tab on a first item that has sub-items: only it indents (placeholder), the sub-items stay at their level", () => {
+    const e = make({ type: "doc", content: [bl(withSubs("Opt", withSubs("Phases", li("Test")), li("Other")))] });
+    caretAtStart(e, "Phases");
+    press(e, "Tab");
+    const level2 = level2Of(e);
+    expect(level2).toHaveLength(2); // the placeholder and Other
+    const inner = (level2[0].content?.[1] as JSONContent).content as JSONContent[];
+    expect(inner.map((n) => texts(n).join("|"))).toEqual(["Phases", "Test"]); // siblings, one level in
+    expect(e.state.selection.$from.parent.textContent).toBe("Phases");
+  });
+  it("Ctrl+Tab on a first item with sub-items nests it with them", () => {
+    const e = make({ type: "doc", content: [bl(withSubs("Opt", withSubs("Phases", li("Test")), li("Other")))] });
+    caretAtStart(e, "Phases");
+    pressCtrl(e, "Tab");
+    const inner = ((level2Of(e)[0].content?.[1] as JSONContent).content as JSONContent[]);
+    expect(inner).toHaveLength(1);
+    expect(texts(inner[0])).toEqual(["Phases", "Test"]);
+    expect((inner[0].content?.[1] as JSONContent).type).toBe("bulletList"); // Test is still under Phases
+  });
+  it("Shift+Tab moves only the line out: its sub-items keep their indent, the items after it stay at their level", () => {
+    const e = make(family());
+    caretAtStart(e, "Mid");
+    press(e, "Tab", true);
+    const top = (doc(e).content?.[0].content) as JSONContent[];
+    expect(top.map((n) => texts(n)[0])).toEqual(["Opt", "Mid"]); // Mid is at Opt's level now
+    expect(texts(top[0])).toEqual(["Opt", "Phases"]);
+    const midKids = (top[1].content?.[1] as JSONContent).content as JSONContent[]; // what sits one level in under Mid
+    expect(midKids).toHaveLength(2);
+    expect(midKids[0].attrs?.placeholder).toBe(true); // holds Test, one level deeper than After
+    expect(texts(midKids[0])).toEqual(["Test"]);
+    expect(texts(midKids[1])).toEqual(["After"]);
+    expect(e.state.selection.$from.parent.textContent).toBe("Mid");
+  });
+  it("Ctrl+Shift+Tab moves the item out together with its sub-items", () => {
+    const e = make(family());
+    caretAtStart(e, "Mid");
+    pressCtrl(e, "Tab", true);
+    const top = (doc(e).content?.[0].content) as JSONContent[];
+    expect(top.map((n) => texts(n)[0])).toEqual(["Opt", "Mid"]);
+    const midKids = (top[1].content?.[1] as JSONContent).content as JSONContent[];
+    expect(midKids[0].attrs?.placeholder).toBeFalsy();
+    expect(texts(midKids[0])[0]).toBe("Test"); // Test stays Mid's child
+  });
+  it("Tab on a list item that can nest still nests it", () => {
+    const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("a"), li("b")] }] });
+    caretAtStart(e, "b");
+    press(e, "Tab");
+    expect(doc(e).content?.[0].content).toHaveLength(1);
   });
   it("Tab in an ordinary paragraph after a list still inserts a tab when it has text before the caret", () => {
     const e = make({ type: "doc", content: [{ type: "orderedList", attrs: { listStyle: "decimal", start: 1 }, content: [li("one")] }, { type: "paragraph", content: [{ type: "text", text: "plain" }] }] });
