@@ -1,6 +1,6 @@
 import { Extension, type Editor } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
+import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 const LIFTED = "listExit.lifted";
 const isList = (n: PmNode | null | undefined): n is PmNode => !!n && (n.type.name === "orderedList" || n.type.name === "bulletList");
@@ -15,6 +15,53 @@ function liftRemembering(editor: Editor, storage: Record<string, unknown>): bool
   storage.liftedParas = plain ? item.childCount : 1;
   storage.liftedCaret = plain ? $from.index(d) : 0;
   return editor.chain().liftListItem("listItem").setMeta(LIFTED, true).run();
+}
+
+/**
+ * Tab on an item that has sub-items moves only that line one level in: its sub-items stay where they are, now siblings of
+ * it. The item goes under the item above it (joining the list right above first when it is the first of its list), or,
+ * with nothing above to go under, into an invisible placeholder item that holds the extra level. Returns null when the
+ * caret's item has no sub-items (the stock Tab then applies).
+ */
+function indentLineOnly(state: EditorState): Transaction | null {
+  const { $from, empty } = state.selection;
+  if (!empty) return null;
+  let d = $from.depth;
+  while (d > 1 && $from.node(d).type.name !== "listItem") d--;
+  const item = $from.node(d);
+  if (d < 2 || item.type.name !== "listItem" || $from.index(d) !== 0 || item.childCount < 2 || !isList(item.lastChild)) return null;
+  const subs = item.lastChild;
+  const own = item.copy(item.content.cut(0, item.content.size - subs.nodeSize));
+  const moved = Fragment.from(own).append(subs.content);
+  const tr = state.tr;
+  let itemPos = $from.before(d);
+  let list = $from.node(d - 1);
+  let at = $from.index(d - 1);
+  if (at === 0) {
+    const aboveList = $from.index(d - 2) > 0 ? $from.node(d - 2).child($from.index(d - 2) - 1) : null;
+    if (aboveList && isList(aboveList) && aboveList.type === list.type) {
+      tr.join($from.before(d - 1)); // the item now has the list's last item above it
+      itemPos = tr.mapping.map(itemPos);
+      list = tr.doc.resolve(itemPos).parent;
+      at = tr.doc.resolve(itemPos).index();
+    } else {
+      // Nothing to go under: one more level of indent inside an invisible placeholder item.
+      const nodes = state.schema.nodes;
+      const holder = nodes.listItem.create({ placeholder: true }, [nodes.paragraph.create(), list.type.create(list.attrs, moved)]);
+      tr.replaceWith(itemPos, itemPos + item.nodeSize, holder);
+      return tr.setSelection(TextSelection.create(tr.doc, itemPos + 4 + ($from.pos - itemPos))).scrollIntoView();
+    }
+  }
+  const prev = list.child(at - 1);
+  const tail = prev.lastChild;
+  const joinTail = prev.childCount > 1 && !!tail && tail.type === list.type;
+  const newPrev = joinTail
+    ? prev.copy(prev.content.replaceChild(prev.childCount - 1, tail.copy(tail.content.append(moved))))
+    : prev.copy(prev.content.addToEnd(list.type.create(list.attrs, moved)));
+  const prevStart = itemPos - prev.nodeSize;
+  tr.replaceWith(prevStart, itemPos + item.nodeSize, newPrev);
+  const ownStart = prevStart + newPrev.nodeSize - 2 - moved.size; // prev's close and the inner list's close are the 2
+  return tr.setSelection(TextSelection.create(tr.doc, ownStart + ($from.pos - $from.before(d)))).scrollIntoView();
 }
 
 /**
@@ -35,21 +82,8 @@ export const ListExit = Extension.create({
     else if (transaction.docChanged || transaction.selectionSet) this.storage.lifted = false;
   },
   addKeyboardShortcuts() {
-    return {
-      "Shift-Tab": ({ editor }) => {
-        if (!editor.isActive("listItem")) return false;
-        return liftRemembering(editor, this.storage);
-      },
-      // The second Backspace at an item's start (ListCues takes the first) lifts it out the same way, so Tab can
-      // put the marker back. Mid-line carets and non-first paragraphs of an item keep the stock behaviour.
-      Backspace: ({ editor }) => {
-        const { $from, empty } = editor.state.selection;
-        if (!empty || $from.parentOffset !== 0 || $from.parent.type.name !== "paragraph" || $from.depth < 2) return false;
-        const item = $from.node($from.depth - 1);
-        if (item.type.name !== "listItem" || $from.index($from.depth - 1) !== 0) return false;
-        return liftRemembering(editor, this.storage);
-      },
-      Tab: ({ editor }) => {
+    // Tab moves an item with everything under it (stock); Cmd+] moves only the line, its sub-items staying put.
+    const tab = (editor: Editor, lineOnly: boolean): boolean => {
         // A line whose marker was taken off (Backspace) gets its marker back before Tab does anything else.
         const sel = editor.state.selection;
         if (sel.empty && sel.$from.depth >= 2 && sel.$from.parent.type.name === "paragraph") {
@@ -60,6 +94,12 @@ export const ListExit = Extension.create({
             editor.view.dispatch(editor.state.tr.setNodeMarkup(sel.$from.before(d), undefined, { ...li.attrs, noMarker: false }));
             return true;
           }
+        }
+        const line = lineOnly ? indentLineOnly(editor.state) : null;
+        if (line) {
+          this.storage.lifted = false;
+          editor.view.dispatch(line);
+          return true;
         }
         const lifted = this.storage.lifted as boolean;
         this.storage.lifted = false;
@@ -126,7 +166,23 @@ export const ListExit = Extension.create({
         tr.setSelection(TextSelection.create(tr.doc, itemStart + 1 + before + 1 + $from.parentOffset));
         editor.view.dispatch(tr.scrollIntoView());
         return true;
+    };
+    return {
+      "Shift-Tab": ({ editor }) => {
+        if (!editor.isActive("listItem")) return false;
+        return liftRemembering(editor, this.storage);
       },
+      // The second Backspace at an item's start (ListCues takes the first) lifts it out the same way, so Tab can
+      // put the marker back. Mid-line carets and non-first paragraphs of an item keep the stock behaviour.
+      Backspace: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        if (!empty || $from.parentOffset !== 0 || $from.parent.type.name !== "paragraph" || $from.depth < 2) return false;
+        const item = $from.node($from.depth - 1);
+        if (item.type.name !== "listItem" || $from.index($from.depth - 1) !== 0) return false;
+        return liftRemembering(editor, this.storage);
+      },
+      Tab: ({ editor }) => tab(editor, false),
+      "Mod-]": ({ editor }) => tab(editor, true),
     };
   },
 });
