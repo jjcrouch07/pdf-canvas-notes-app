@@ -9,6 +9,7 @@ import { tableKeys, tableTabFallback } from "./keys";
 import { CellRangeSelection, rangeSelectionPlugin } from "./selection";
 import { highlightCells, hiddenSides, setCellAttrs, type CellAlign, type CellValign } from "./format";
 import type { CellBorders } from "./nodes";
+import { structureCommands } from "./structure";
 
 export { tableRows } from "./nodes";
 
@@ -62,6 +63,7 @@ export const NoteTable = Extension.create({
 
   addCommands() {
     return {
+      ...structureCommands,
       insertNoteTable: ({ rows, cols }) => ({ state, tr, dispatch }) => {
         const { $from } = state.selection;
         if ($from.depth > 1 || !Number.isInteger(rows) || !Number.isInteger(cols) || rows < 1 || cols < 1) return false;

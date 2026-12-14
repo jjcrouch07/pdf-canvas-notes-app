@@ -16,7 +16,7 @@ function tableOf($cell: ResolvedPos): { table: PMNode; tablePos: number } | null
 }
 
 /** Document position before the cell at row/index of the table at `tablePos`. */
-function cellPosIn(table: PMNode, tablePos: number, row: number, index: number): number {
+export function cellPosIn(table: PMNode, tablePos: number, row: number, index: number): number {
   let pos = tablePos + 1;
   for (let r = 0; r < row; r++) pos += table.child(r).nodeSize;
   pos += 1;

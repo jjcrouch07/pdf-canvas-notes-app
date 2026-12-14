@@ -162,3 +162,162 @@ export function cellsInRange(rows: CellSpec[][], a: { row: number; index: number
     .filter((p) => p.x < x1 && x0 < p.x + p.w && p.row <= r1 && r0 < p.row + p.rowspan)
     .map((p) => ({ row: p.row, index: p.index }));
 }
+
+/** Makes a new cell from the neighbour it is sized from, so extra fields (a caller's attrs) are inherited. */
+export type Spawn<T extends CellSpec> = (src: T, w: number, rowspan: number) => T;
+const cloneSpawn = <T extends CellSpec>(src: T, w: number, rowspan: number): T => ({ ...src, w, rowspan });
+
+interface Item<T extends CellSpec> { row: number; x: number; w: number; rowspan: number; spec: T }
+interface Parsed<T extends CellSpec> { items: Item<T>[]; n: number; tableW: number }
+
+/** The cells with their layout, or null when the table is not valid (or has a row with no cells). Structure ops all go through this and `build`. */
+function parse<T extends CellSpec>(rows: T[][]): Parsed<T> | null {
+  if (rows.length === 0 || rows.some((r) => r.length === 0)) return null;
+  const tableW = tableWidth(rows);
+  if (!validTable(rows, tableW)) return null;
+  return { items: layoutRows(rows, tableW).map((p) => ({ row: p.row, x: p.x, w: p.w, rowspan: p.rowspan, spec: rows[p.row][p.index] })), n: rows.length, tableW };
+}
+
+/** Rows rebuilt from items (each row left to right), or null when the result is not a valid table or a row has no cell of its own. */
+function build<T extends CellSpec>(items: Item<T>[], n: number, tableW: number): T[][] | null {
+  const out: T[][] = Array.from({ length: n }, () => []);
+  for (const it of [...items].sort((a, b) => a.row - b.row || a.x - b.x)) out[it.row].push({ ...it.spec, w: it.w, rowspan: it.rowspan });
+  return out.every((r) => r.length > 0) && validTable(out, tableW) ? out : null;
+}
+
+const find = <T extends CellSpec>(p: Parsed<T>, row: number, index: number): Item<T> | null => {
+  const inRow = p.items.filter((i) => i.row === row).sort((a, b) => a.x - b.x);
+  return inRow[index] ?? null;
+};
+
+/**
+ * Inserts a cell beside the one at row/index. The new cell takes the floor of half the neighbour's width (the neighbour keeps the rest);
+ * null when either would be under TABLE_MIN_CELL_W. A neighbour that spans rows gets a sibling with the same rowspan, so the lower rows
+ * stay as they are. The new cell inherits the neighbour's attributes through `spawn`.
+ */
+export function insertCell<T extends CellSpec>(rows: T[][], row: number, index: number, side: 'left' | 'right', spawn: Spawn<T> = cloneSpawn): T[][] | null {
+  const p = parse(rows);
+  const nb = p && find(p, row, index);
+  if (!p || !nb) return null;
+  const half = Math.floor(nb.w / 2);
+  const rest = nb.w - half;
+  if (half < TABLE_MIN_CELL_W || rest < TABLE_MIN_CELL_W) return null;
+  const fresh: Item<T> = { row: nb.row, rowspan: nb.rowspan, w: half, x: side === 'left' ? nb.x : nb.x + rest, spec: spawn(nb.spec, half, nb.rowspan) };
+  if (side === 'left') nb.x += half;
+  nb.w = rest;
+  return build([...p.items, fresh], p.n, p.tableW);
+}
+
+/**
+ * Deletes the cell at row/index (a spanning cell leaves every row it covered). The cells beside it on the right take its width, or on the
+ * left when the right side does not line up; null when neither side is made only of cells that lie inside the deleted cell's rows
+ * (so a cell beside a taller one cannot be deleted), or when a row would be left with no cells.
+ */
+export function deleteCell<T extends CellSpec>(rows: T[][], row: number, index: number): T[][] | null {
+  const p = parse(rows);
+  const gone = p && find(p, row, index);
+  if (!p || !gone) return null;
+  const lo = gone.row;
+  const hi = gone.row + gone.rowspan;
+  const beside = (edge: (i: Item<T>) => boolean): Item<T>[] | null => {
+    const hits = p.items.filter((i) => i !== gone && i.row < hi && lo < i.row + i.rowspan && edge(i));
+    return hits.length > 0 && hits.every((i) => i.row >= lo && i.row + i.rowspan <= hi) ? hits : null;
+  };
+  const right = beside((i) => i.x === gone.x + gone.w);
+  const left = right ? null : beside((i) => i.x + i.w === gone.x);
+  const takers = right ?? left;
+  if (!takers) return null;
+  for (const t of takers) {
+    if (right) t.x = gone.x;
+    t.w += gone.w;
+  }
+  return build(p.items.filter((i) => i !== gone), p.n, p.tableW);
+}
+
+/** Replaces the cell at row/index with n cells of splitEven widths (null for n < 2 or a piece under TABLE_MIN_CELL_W). The first piece is the original cell; a spanning cell becomes n spanning cells. */
+export function splitRowEven<T extends CellSpec>(rows: T[][], row: number, index: number, n: number, spawn: Spawn<T> = cloneSpawn): T[][] | null {
+  const p = parse(rows);
+  const it = p && find(p, row, index);
+  if (!p || !it || !Number.isInteger(n) || n < 2) return null;
+  const widths = splitEven(it.w, n);
+  if (widths.some((w) => w < TABLE_MIN_CELL_W)) return null;
+  const src = it.spec;
+  const x0 = it.x;
+  it.w = widths[0];
+  let x = x0 + widths[0];
+  for (let k = 1; k < n; k++) {
+    p.items.push({ row: it.row, rowspan: it.rowspan, w: widths[k], x, spec: spawn(src, widths[k], it.rowspan) });
+    x += widths[k];
+  }
+  return build(p.items, p.n, p.tableW);
+}
+
+/** The cell directly below the one at row/index that has exactly the same x-range (as its owner's row and index), or null. */
+export function sameRangeBelow<T extends CellSpec>(rows: T[][], row: number, index: number): { row: number; index: number } | null {
+  const p = parse(rows);
+  const it = p && find(p, row, index);
+  if (!p || !it) return null;
+  const low = p.items.find((i) => i.row === it.row + it.rowspan && i.x === it.x && i.w === it.w);
+  if (!low) return null;
+  return { row: low.row, index: p.items.filter((i) => i.row === low.row && i.x < low.x).length };
+}
+
+/** Joins the cell at row/index with the one directly below that has the same x-range: the upper cell's rowspan grows by the lower's and the lower is removed. Null when the ranges differ or the lower row would be left empty. */
+export function mergeDown<T extends CellSpec>(rows: T[][], row: number, index: number): T[][] | null {
+  const below = sameRangeBelow(rows, row, index);
+  const p = parse(rows);
+  const it = p && find(p, row, index);
+  const low = p && below && find(p, below.row, below.index);
+  if (!p || !it || !low) return null;
+  it.rowspan += low.rowspan;
+  return build(p.items.filter((i) => i !== low), p.n, p.tableW);
+}
+
+/** Turns a cell with rowspan n into rowspan 1 and gives each lower row it covered a new cell of the same x-range and width. Null when the cell does not span. */
+export function splitSpan<T extends CellSpec>(rows: T[][], row: number, index: number, spawn: Spawn<T> = cloneSpawn): T[][] | null {
+  const p = parse(rows);
+  const it = p && find(p, row, index);
+  if (!p || !it || it.rowspan < 2) return null;
+  for (let r = it.row + 1; r < it.row + it.rowspan; r++) p.items.push({ row: r, rowspan: 1, w: it.w, x: it.x, spec: spawn(it.spec, it.w, 1) });
+  it.rowspan = 1;
+  return build(p.items, p.n, p.tableW);
+}
+
+/**
+ * Inserts a row above or below `row`. The new row has a rowspan-1 cell for every cell covering `row` (same x-range and width, attributes
+ * inherited through `spawn`), except where a spanning cell runs across the new row: that cell's rowspan grows by one and the new row
+ * leaves its range out. Null when the new row would have no cell of its own.
+ */
+export function insertRow<T extends CellSpec>(rows: T[][], row: number, side: 'above' | 'below', spawn: Spawn<T> = cloneSpawn): T[][] | null {
+  const p = parse(rows);
+  if (!p || row < 0 || row >= p.n) return null;
+  const at = side === 'above' ? row : row + 1;
+  const crossing = (i: Item<T>): boolean => i.row < at && at < i.row + i.rowspan;
+  const added: Item<T>[] = p.items
+    .filter((i) => i.row <= row && row < i.row + i.rowspan && !crossing(i))
+    .map((i) => ({ row: at, rowspan: 1, w: i.w, x: i.x, spec: spawn(i.spec, i.w, 1) }));
+  for (const i of p.items) {
+    if (crossing(i)) i.rowspan++;
+    else if (i.row >= at) i.row++;
+  }
+  return build([...p.items, ...added], p.n + 1, p.tableW);
+}
+
+/** Deletes a row. Spanning cells that cover it shorten by one; a spanning cell owned by it moves to the next row with one row less, and a cell of rowspan 1 owned by it is removed. Null for the last row. */
+export function deleteRow<T extends CellSpec>(rows: T[][], row: number): T[][] | null {
+  const p = parse(rows);
+  if (!p || row < 0 || row >= p.n || p.n < 2) return null;
+  const kept: Item<T>[] = [];
+  for (const i of p.items) {
+    if (i.row === row) {
+      if (i.rowspan > 1) { i.rowspan--; kept.push(i); }
+    } else if (i.row < row) {
+      if (row < i.row + i.rowspan) i.rowspan--;
+      kept.push(i);
+    } else {
+      i.row--;
+      kept.push(i);
+    }
+  }
+  return build(kept, p.n - 1, p.tableW);
+}

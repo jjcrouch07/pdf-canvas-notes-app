@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { boundaryRun, cellAbove, cellBelow, cellsInRange, dragBoundary, isSpanEdge, layoutRows, snap, snapTargets, splitEven, validTable } from '../../src/core/tableGeometry';
+import { boundaryRun, cellAbove, cellBelow, cellsInRange, deleteCell, deleteRow, dragBoundary, insertCell, insertRow, isSpanEdge, layoutRows, mergeDown, sameRangeBelow, snap, snapTargets, splitEven, splitRowEven, splitSpan, validTable, type CellSpec } from '../../src/core/tableGeometry';
 
 describe('tableGeometry', () => {
   it("layoutRows places a spanned cell's x in the covered row", () => {
@@ -170,5 +170,195 @@ describe('tableGeometry', () => {
     expect(cellsInRange(rows, { row: 1, index: 0 }, { row: 0, index: 0 })).toEqual([{ row: 0, index: 0 }, { row: 0, index: 1 }, { row: 1, index: 0 }]);
     // Row 0's right cell (100-300) to row 1's right cell (200-300): x 100-300 over both rows.
     expect(cellsInRange(rows, { row: 0, index: 1 }, { row: 1, index: 1 })).toEqual([{ row: 0, index: 1 }, { row: 1, index: 0 }, { row: 1, index: 1 }]);
+  });
+});
+
+const c = (w: number, rowspan = 1): CellSpec => ({ w, rowspan });
+const W = 600;
+const ok = (rows: CellSpec[][] | null): CellSpec[][] => {
+  expect(rows).not.toBeNull();
+  expect(validTable(rows!, W)).toBe(true);
+  return rows!;
+};
+/** Two bit rows under a label that spans both: [label 200 rs2 | 400], [400]. */
+const labelled = (): CellSpec[][] => [[c(200, 2), c(400)], [c(400)]];
+
+describe('table structure (pure)', () => {
+  it('insertCell halves the neighbour and keeps the sum', () => {
+    const out = ok(insertCell([[c(300), c(300)]], 0, 0, 'right'));
+    expect(out[0]).toEqual([c(150), c(150), c(300)]);
+    const left = ok(insertCell([[c(301), c(299)]], 0, 0, 'left'));
+    expect(left[0].map((x) => x.w)).toEqual([150, 151, 299]);
+    expect(left[0].reduce((s, x) => s + x.w, 0)).toBe(W);
+  });
+
+  it('insertCell is null when either half would be under 24 px', () => {
+    expect(insertCell([[c(47), c(553)]], 0, 0, 'left')).toBeNull();
+    expect(insertCell([[c(48), c(552)]], 0, 0, 'left')).not.toBeNull();
+  });
+
+  it('insertCell next to a spanning cell makes a sibling with the same rowspan', () => {
+    const out = ok(insertCell(labelled(), 0, 0, 'right'));
+    expect(out[0]).toEqual([c(100, 2), c(100, 2), c(400)]);
+    expect(out[1]).toEqual([c(400)]);
+  });
+
+  it('deleteCell gives the width to the right neighbour, else the left', () => {
+    expect(ok(deleteCell([[c(100), c(200), c(300)]], 0, 1))[0]).toEqual([c(100), c(500)]);
+    expect(ok(deleteCell([[c(100), c(200), c(300)]], 0, 2))[0]).toEqual([c(100), c(500)]);
+  });
+
+  it('deleteCell refuses the only cell of a row and a cell no neighbour can absorb', () => {
+    expect(deleteCell([[c(600)]], 0, 0)).toBeNull();
+    // row 1's only own cell sits beside a tall cell: nothing covers exactly its row
+    expect(deleteCell(labelled(), 1, 0)).toBeNull();
+  });
+
+  it('deleteCell on a spanning cell removes it from every covered row', () => {
+    const rows = [[c(200, 2), c(400)], [c(400)]];
+    const out = ok(deleteCell(rows, 0, 0));
+    expect(out).toEqual([[c(600)], [c(600)]]);
+  });
+
+  it('splitRowEven(…,4) gives widths summing to the cell\'s width', () => {
+    const out = ok(splitRowEven([[c(301), c(299)]], 0, 0, 4));
+    expect(out[0].slice(0, 4).map((x) => x.w)).toEqual(splitEven(301, 4));
+    expect(out[0].slice(0, 4).reduce((s, x) => s + x.w, 0)).toBe(301);
+  });
+
+  it('splitRowEven is null for n < 2 or a piece under 24 px', () => {
+    expect(splitRowEven([[c(300), c(300)]], 0, 0, 1)).toBeNull();
+    expect(splitRowEven([[c(100), c(500)]], 0, 0, 5)).toBeNull();
+  });
+
+  it('splitRowEven on a spanning cell makes n spanning cells', () => {
+    const out = ok(splitRowEven(labelled(), 0, 0, 2));
+    expect(out[0]).toEqual([c(100, 2), c(100, 2), c(400)]);
+  });
+
+  it('mergeDown joins two cells with the same x-range', () => {
+    const rows = [[c(300), c(300)], [c(300), c(150), c(150)]];
+    const out = ok(mergeDown(rows, 0, 0));
+    expect(out).toEqual([[c(300, 2), c(300)], [c(150), c(150)]]);
+  });
+
+  it('mergeDown is null when x-ranges differ', () => {
+    expect(mergeDown([[c(300), c(300)], [c(200), c(400)]], 0, 0)).toBeNull();
+    expect(sameRangeBelow([[c(300), c(300)], [c(200), c(400)]], 0, 0)).toBeNull();
+    expect(mergeDown([[c(600)]], 0, 0)).toBeNull();
+  });
+
+  it('mergeDown is null when it would leave the lower row with no cells', () => {
+    expect(mergeDown([[c(600)], [c(600)]], 0, 0)).toBeNull();
+  });
+
+  it('mergeDown grows by the lower cell\'s rowspan', () => {
+    const rows: CellSpec[][] = [[c(300), c(300)], [c(300, 2), c(300)], [c(300)]];
+    const out = ok(mergeDown(rows, 0, 0));
+    expect(out[0][0].rowspan).toBe(3);
+  });
+
+  it('splitSpan gives each covered row a cell of the same x-range and width', () => {
+    const rows: CellSpec[][] = [[c(200), c(200, 3), c(200)], [c(200), c(200)], [c(200), c(200)]];
+    const out = ok(splitSpan(rows, 0, 1));
+    expect(out).toEqual([[c(200), c(200), c(200)], [c(200), c(200), c(200)], [c(200), c(200), c(200)]]);
+    expect(splitSpan(rows, 0, 0)).toBeNull();
+  });
+
+  it('insertRow copies the row\'s boundaries with rowspan-1 cells', () => {
+    const rows = [[c(200), c(400)], [c(300), c(300)]];
+    expect(ok(insertRow(rows, 0, 'below'))).toEqual([[c(200), c(400)], [c(200), c(400)], [c(300), c(300)]]);
+    expect(ok(insertRow(rows, 1, 'above'))).toEqual([[c(200), c(400)], [c(300), c(300)], [c(300), c(300)]]);
+  });
+
+  it('insertRow inside a span grows it and omits its range', () => {
+    const out = ok(insertRow(labelled(), 0, 'below'));
+    expect(out).toEqual([[c(200, 3), c(400)], [c(400)], [c(400)]]);
+    const above = ok(insertRow(labelled(), 1, 'above'));
+    expect(above).toEqual([[c(200, 3), c(400)], [c(400)], [c(400)]]);
+  });
+
+  it('insertRow above a span-owner row gives the new row a cell for the range', () => {
+    expect(ok(insertRow(labelled(), 0, 'above'))).toEqual([[c(200), c(400)], [c(200, 2), c(400)], [c(400)]]);
+  });
+
+  it('insertRow below the row where a span ends covers that range too', () => {
+    expect(ok(insertRow(labelled(), 1, 'below'))).toEqual([[c(200, 2), c(400)], [c(400)], [c(200), c(400)]]);
+  });
+
+  it('deleteRow under a spanning cell shortens the span', () => {
+    const out = ok(deleteRow(labelled(), 1));
+    expect(out).toEqual([[c(200), c(400)]]);
+  });
+
+  it('deleteRow of the span\'s owner row hands the cell to the next row', () => {
+    const rows: CellSpec[][] = [[c(200, 3), c(400)], [c(400)], [c(400)]];
+    const out = ok(deleteRow(rows, 0));
+    expect(out).toEqual([[c(200, 2), c(400)], [c(400)]]);
+    // a span of 1 that is owned by the deleted row disappears
+    expect(ok(deleteRow([[c(300), c(300)], [c(300), c(300)]], 0))).toEqual([[c(300), c(300)]]);
+  });
+
+  it('deleteRow refuses the last row', () => {
+    expect(deleteRow([[c(600)]], 0)).toBeNull();
+  });
+
+  it('refuses results that would leave a row with no cell of its own (mergeDown)', () => {
+    // merging the two full-width cells would leave row 1 with nothing of its own
+    expect(mergeDown([[c(600)], [c(600)]], 0, 0)).toBeNull();
+    // the same table with a second column is fine, so the refusal is about the empty row
+    expect(mergeDown([[c(300), c(300)], [c(300), c(300)]], 0, 0)).not.toBeNull();
+    // a row of only spanned-in cells is not a valid input either
+    expect(insertCell([[c(300, 2), c(300, 2)], []], 0, 0, 'right')).toBeNull();
+  });
+
+  it('ops return null for an invalid input table or an out-of-range cell', () => {
+    expect(insertCell([[c(100), c(100)], [c(150)]], 0, 0, 'left')).toBeNull();
+    expect(splitSpan([[c(600)]], 4, 0)).toBeNull();
+    expect(deleteRow([[c(600)], [c(600)]], 5)).toBeNull();
+  });
+});
+
+/** Deterministic generator so a failing fuzz run reproduces. */
+function lcg(seed: number): () => number {
+  let s = seed;
+  return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+}
+
+describe('table structure fuzz', () => {
+  it('every op on random valid tables leaves a valid table', () => {
+    const rnd = lcg(20261213);
+    const pick = (n: number): number => Math.floor(rnd() * n);
+    let applied = 0;
+    let spanned = 0;
+    let merged = 0;
+    for (let run = 0; run < 60; run++) {
+      let rows: CellSpec[][] = [[c(200), c(200), c(200)], [c(300), c(300)], [c(600)]];
+      for (let step = 0; step < 40; step++) {
+        const row = pick(rows.length);
+        const index = pick(rows[row].length);
+        const op = pick(8);
+        const next = [
+          () => insertCell(rows, row, index, rnd() < 0.5 ? 'left' : 'right'),
+          () => deleteCell(rows, row, index),
+          () => splitRowEven(rows, row, index, 2 + pick(3)),
+          () => mergeDown(rows, row, index),
+          () => splitSpan(rows, row, index),
+          () => insertRow(rows, row, rnd() < 0.5 ? 'above' : 'below'),
+          () => deleteRow(rows, row),
+          () => mergeDown(rows, row, index),
+        ][op]();
+        if (next === null) continue;
+        expect(validTable(next, W), `run ${run} step ${step} op ${op}`).toBe(true);
+        expect(next.every((r) => r.length > 0)).toBe(true);
+        if (op === 3 || op === 7) merged++;
+        rows = next;
+        applied++;
+        if (rows.some((r) => r.some((x) => x.rowspan > 1))) spanned++;
+      }
+    }
+    expect(applied).toBeGreaterThan(500);
+    expect(spanned).toBeGreaterThan(0);
+    expect(merged).toBeGreaterThan(0);
   });
 });
