@@ -42,6 +42,19 @@ describe("CellRangeSelection", () => {
     expect(e.commands.setCellSelection(cellOf(e, "aa"), 1)).toBe(false);
   });
 
+  it("anchor and head are the anchor and head cells' content starts, also for a reversed range", () => {
+    const e = make(grid());
+    e.commands.setCellSelection(cellOf(e, "aa"), cellOf(e, "dd"));
+    expect(e.state.selection.anchor).toBe(cellOf(e, "aa") + 1);
+    expect(e.state.selection.head).toBe(cellOf(e, "dd") + 1);
+    expect(e.state.selection.from).toBe(cellOf(e, "aa") + 2);
+    e.commands.setCellSelection(cellOf(e, "dd"), cellOf(e, "aa"));
+    expect(e.state.selection.anchor).toBe(cellOf(e, "dd") + 1);
+    expect(e.state.selection.head).toBe(cellOf(e, "aa") + 1);
+    expect(e.state.selection.from).toBe(cellOf(e, "aa") + 2);
+    expect(e.state.selection.to).toBe(cellOf(e, "dd") + 2 + 2);
+  });
+
   it("paints a class on each selected cell", () => {
     const e = make(grid());
     e.commands.setCellSelection(cellOf(e, "aa"), cellOf(e, "bb"));
@@ -173,9 +186,10 @@ describe("keys with a range", () => {
     expect(cellText(e)).toEqual(["", "", "", ""]);
     expect(e.commands.undo()).toBe(true);
     expect(cellText(e)).toEqual(["aa", "bb", "cc", "dd"]);
-    expect(() => e.state.selection.$from.pos).not.toThrow();
-    expect(e.state.selection.from).toBeGreaterThanOrEqual(0);
-    expect(e.state.selection.to).toBeLessThanOrEqual(e.state.doc.content.size);
+    expect(e.state.selection).toBeInstanceOf(CellRangeSelection);
+    expect(range(e).$anchorCell.pos).toBe(cellOf(e, "aa"));
+    expect(range(e).$headCell.pos).toBe(cellOf(e, "dd"));
+    expect(range(e).ranges).toHaveLength(4);
     expect(e.commands.redo()).toBe(true);
     expect(cellText(e)).toEqual(["", "", "", ""]);
   });

@@ -49,7 +49,8 @@ export class CellRangeSelection extends Selection {
       return new SelectionRange(doc.resolve(pos + 1), doc.resolve(pos + cell.nodeSize - 1));
     });
     if (ranges.length === 0) throw new RangeError("CellRangeSelection needs two cells of one table");
-    super(ranges[0].$from, ranges[0].$to, ranges);
+    // $anchor/$head are the anchor and head cells' content starts (scroll-follow and `head` use them); $from/$to still come from ranges[0] / the last range.
+    super(doc.resolve($anchorCell.pos + 1), doc.resolve($headCell.pos + 1), ranges);
     this.$anchorCell = $anchorCell;
     this.$headCell = $headCell;
   }
