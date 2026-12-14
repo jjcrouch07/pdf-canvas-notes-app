@@ -163,6 +163,55 @@ it moves in; an invisible placeholder holds the level they skip when it moves ou
 Ctrl+Tab and Ctrl+Shift+Tab move the item together with everything under it. (A top-level item with sub-items still
 takes them along when it leaves the list.) Switching numbers to bullets keeps the level.
 
+**Tables.** Insert tab, Table adds a 3 by 3 table after the block the caret is in. Each row owns its cell widths, so rows may
+break at different x positions: a label cell can sit exactly under the bit cells it names (`11000010` over `C144`). The table
+is always the text width (a fixed pixel total per row, so it never overflows the page); a cell is at least 24 px wide; a cell
+may span rows (a label centered across two bit lines), and then every row it covers keeps a boundary at both its edges. Tables
+are top level only, never inside a list item or another cell; a cell holds paragraphs and lists, and the tab-stop code skips
+table lines. While the caret is in a table, the Insert tab shows a Table group with the cell commands below and Delete table.
+
+- **Keys.** Tab and Shift+Tab move cell to cell (Tab in the last cell adds a row with the current row's widths; spans from above
+  are not continued). Left and Right at a cell's edge move to the neighbouring cell. Up and Down on the first or last line of a
+  cell go to the cell in the next row whose x-range holds the caret's x, not the neighbour by index. Inside a list in a cell, Tab and
+  Shift+Tab keep their list meaning; they move cell only when the list keys decline.
+- **Boundary drag.** Hover a boundary to get a hit zone with a chip: "This row" or "N rows that line up" (adjacent rows with a
+  boundary at the same x). Click the chip, or hold Shift while dragging, to move the whole run. The edge of a merged cell is
+  labelled "Rows 1-2 (merged cell)" and always moves every row it covers. The neighbour on the other side gives the width back,
+  so the table never grows. The boundary snaps to neighbouring rows' boundaries within 6 px; hold Alt to turn snap off. The
+  widths preview live and are written once on release (one undo step); Escape cancels.
+- **Cell selection.** Drag across cells, or Shift+arrows from a cell's edge, selects the rectangle between anchor and head by
+  x-range over the rows between them (a spanning cell that is touched is included whole). Escape collapses to the caret; Delete or
+  Backspace clears the cells' contents. Plain arrows collapse the range to a caret.
+- **Cell formatting** (Insert tab, in-table group, applies to the range or the caret's cell): horizontal align, vertical
+  align (top, middle, bottom), fill colour, and four borders (all, none, or each side). Each cell owns its four sides; a shared
+  edge is drawn if either cell has it. **Highlight cells** colours the text in every selected cell with the usual highlight
+  colours (text only; the gaps and cell backgrounds are not coloured, use fill for that) and removes it again when all of it
+  already has that colour.
+- **Structure.** Insert row above or below (the new row copies that row's widths and formatting; inside a spanning cell the
+  span grows). Delete row (not the last). Insert cell left or right (halves the cell it is beside) and Delete cell (a neighbour
+  takes the width). **Split into N** (2 to 8) replaces a cell with N equal cells, the content staying in the first; a
+  spanning cell becomes N spanning cells; it refuses when a piece would be under 24 px. **Merge down** needs the cell below to have
+  the same x-range and appends its content after the upper cell's. **Split merged** gives the top row the content and
+  the rows below empty cells. New cells inherit align, vertical align, fill and borders from the cell they came from.
+- **Swap handle.** A small mouse-only handle follows the hovered cell (or the cell with the caret). Drag it onto another cell to
+  swap their contents; widths, spans and formatting stay with their cells. One undo step. It is hidden over a multi-cell range.
+- **Copy, cut and paste.** Copying a cell range puts cells (widths, spans, formatting) on the clipboard for this app, plus
+  tab-separated, newline-separated plain text for other apps. Cut also clears the cells. Pasting into a table (cell range, or
+  caret in a cell) overwrites contents and formatting of the cells in reading order and never changes the table's shape; extra
+  cells are ignored. Plain text pastes the same way (tab between cells, newline between rows) when a cell range is selected.
+  Pasting copied cells with no table under the caret inserts a new table after the block, stretched to the text width.
+  Clipboard data is untrusted, so it is checked: it must be well-formed cells (no nested tables, at most 2000 cells); align, vertical align
+  and borders fall back to defaults; colours must be plain CSS colours (hex, `rgb()`/`hsl()`, or a colour word); font size and
+  family are pattern-checked; links must be `http`, `https` or `mailto`. A mark with a bad value is dropped and its text stays; a
+  payload that fails outright pastes as plain text. An HTML table from another app pastes through the stock paste (text, no table).
+- **Old notes.** The earlier stock table is gone. A saved stock table node is dropped, with its text, when the note loads, so
+  the note still opens.
+
+Not built yet: bit-line auto-split (typing `11000010` fills one cell per bit), converting tab-stop lines to a table, a bit-number
+header row, a monospace default font per table, locked boundaries, and table width or zoom.
+Only unit-tested so far (jsdom, no layout), not yet checked in a real window: boundary drag handles and snap, span layout, the
+selection paint, the swap handle, and the clipboard round trip.
+
 **Tags (not chapter tags).** Notebooks and notes carry free-form tags. A notebook's tags (for example Gen-Ed, Major)
 are set from its menu in the switcher while it is open, are cached in the recent list, and filter the switcher with
 chips. A note's tags (for example Test 1) are set from its row menu; the Notes header has a "Group by tag" toggle.
