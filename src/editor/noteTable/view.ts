@@ -1,6 +1,7 @@
 import type { NodeViewRenderer } from "@tiptap/core";
 import type { ViewMutationRecord } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { safeColour } from "../../core/tableSanitize";
 import { boundaryDrag } from "./drag";
 import { swapHandle } from "./swap";
 
@@ -14,7 +15,7 @@ const paintCell = (dom: HTMLElement, node: PMNode): void => {
   s.width = `${a.w}px`;
   s.textAlign = String(a.align);
   s.justifyContent = a.valign === "middle" ? "center" : a.valign === "bottom" ? "flex-end" : "flex-start";
-  s.background = a.fill ? String(a.fill) : "";
+  s.background = safeColour(a.fill) ?? ""; // a saved or pasted value that is not a plain colour is never written to CSS
   dom.classList.toggle("nt-span", Number(a.rowspan) > 1);
   dom.setAttribute("data-rowspan", String(a.rowspan));
 };

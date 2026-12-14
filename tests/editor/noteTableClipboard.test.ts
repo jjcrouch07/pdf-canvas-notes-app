@@ -167,24 +167,95 @@ describe("paste outside a range", () => {
     expect(e.state.doc.child(2).textContent).toMatch(/aa.*bb/); // pasted as text, a tab node between
   });
 
-  it("malformed or hostile payloads fall back to plain text without throwing", () => {
-    const e = make([...grid(), para("")]);
-    e.commands.setTextSelection(e.state.doc.content.size - 1);
-    for (const bad of ["{not json", '{"v":1,"rows":"x"}', '{"v":1,"rows":[[{"type":"noteTable"}]]}', '{"v":1,"rows":[[{"type":"script","content":[]}]]}', "null"]) {
-      expect(() => paste(e, { [TABLE_MIME]: bad, "text/plain": "fallback" })).not.toThrow();
+  it("malformed or hostile payloads paste their plain text and add no table", () => {
+    const bad = ["{not json", '{"v":1,"rows":"x"}', '{"v":1,"rows":[[{"type":"noteTable"}]]}', '{"v":1,"rows":[[{"type":"script","content":[]}]]}', "null",
+      JSON.stringify({ v: 1, rows: [[{ type: "noteCell", attrs: { w: 200 }, content: [{ type: "noteTable", content: [] }] }]] }), // nested table
+    ];
+    for (const b of bad) {
+      const e = make([...grid(), para("")]);
+      e.commands.setTextSelection(e.state.doc.content.size - 1);
+      expect(paste(e, { [TABLE_MIME]: b, "text/plain": "fallback" })).toBe(true);
+      expect(topTables(e)).toBe(1);
+      expect(e.state.doc.lastChild!.textContent).toBe("fallback");
+      e.destroy();
     }
-    expect(topTables(e)).toBe(1);
   });
 
-  it("external table html does not throw and leaves no stock node", () => {
+  it("widths and spans that cannot form a table fall back to plain text", () => {
+    const mk = (attrs: Record<string, unknown>[]) => JSON.stringify({ v: 1, rows: [attrs.map((a) => ({ type: "noteCell", attrs: a, content: [para("zz")] }))] });
+    for (const b of [mk([{ w: -5, rowspan: 1 }, { w: 300, rowspan: 1 }]), mk([{ w: null, rowspan: 1 }]), mk([{ w: 300, rowspan: 5 }]), mk([{ w: 300, rowspan: 1.5 }])]) {
+      const e = make([para("")]);
+      e.commands.setTextSelection(1);
+      expect(paste(e, { [TABLE_MIME]: b, "text/plain": "fb" })).toBe(true);
+      expect(topTables(e)).toBe(0);
+      expect(e.state.doc.textContent).toContain("zz"); // the slice's own text, not a table
+      e.destroy();
+    }
+  });
+
+  it("attrs from the payload are sanitised before they reach the document", () => {
+    const hostile = JSON.stringify({ v: 1, rows: [[{ type: "noteCell", attrs: { w: 600, align: "justify", valign: "x", fill: "url(https://x.test/a.png)", borders: "junk" },
+      content: [{ type: "paragraph", content: [{ type: "text", text: "zz", marks: [{ type: "textStyle", attrs: { color: "red;x" } }, { type: "bold" }] }] }] }]] });
+    const e = make(grid());
+    select(e, "aa", "aa");
+    expect(paste(e, { [TABLE_MIME]: hostile })).toBe(true);
+    expect(cellAttrs(e)[0]).toMatchObject({ align: "left", valign: "top", fill: null, borders: { t: true, r: true, b: true, l: true } });
+    expect(JSON.stringify(e.getJSON())).not.toContain("url(");
+    expect(JSON.stringify(e.getJSON())).not.toContain("textStyle");
+    expect(cellText(e)[0]).toBe("zz");
+    const e2 = make([para("")]);
+    e2.commands.setTextSelection(1);
+    paste(e2, { [TABLE_MIME]: hostile });
+    expect(JSON.stringify(e2.getJSON())).not.toContain("url(");
+    expect(topTables(e2)).toBe(1);
+  });
+
+  it("ordinary pasting outside tables is not swallowed", () => {
     const e = make([para("x")]);
     e.commands.setTextSelection(2);
-    const html = "<table><tbody><tr><td>p</td><td>q</td></tr><tr><td>r</td><td>s</td></tr></tbody></table>";
-    expect(() => paste(e, { "text/html": html, "text/plain": "p\tq\nr\ts" })).not.toThrow();
+    expect(paste(e, { "text/plain": "hello" })).toBe(false);
+    expect(paste(e, { "text/html": "<p>hello</p>", "text/plain": "hello" })).toBe(false);
+  });
+
+  it("external table html goes through stock paste: no throw, no stock node, formatting kept", () => {
+    const e = make([para("x")]);
+    e.commands.setTextSelection(2);
+    const html = "<p>see <strong>bold</strong></p><table><tbody><tr><td>p</td><td>q</td></tr></tbody></table>";
+    expect(paste(e, { "text/html": html, "text/plain": "see bold\np\tq" })).toBe(false);
+    expect(() => e.view.pasteHTML(html)).not.toThrow();
     const types = new Set<string>();
     e.state.doc.descendants((n) => { types.add(n.type.name); });
     expect([...types].some((t) => /^table/i.test(t))).toBe(false);
     expect(topTables(e)).toBe(0);
-    expect(e.state.doc.textContent).toContain("pq");
+    expect(types.has("paragraph")).toBe(true);
+    expect(e.getHTML()).toContain("<strong>bold</strong>");
+    expect(e.state.doc.textContent).toContain("p");
+    expect(e.state.doc.textContent).toContain("q");
+  });
+});
+
+describe("paste with the caret in a cell", () => {
+  it("fills forward in reading order, stops at the table's end and adds no rows", () => {
+    const e = make(grid());
+    select(e, "aa", "ee");
+    const { data } = clip(e, "copy"); // aa bb dd ee
+    e.commands.setTextSelection(cellOf(e, "ee") + 3);
+    expect(paste(e, data)).toBe(true);
+    expect(cellText(e)).toHaveLength(6);
+    expect(e.state.doc.firstChild!.childCount).toBe(2);
+    expect(cellText(e).slice(0, 4)).toEqual(["aa", "bb", "cc", "dd"]);
+    expect(cellText(e)[4]).toBe("aa");
+    expect(cellText(e)[5]).toBe("bb");
+    e.commands.undo();
+    expect(cellText(e)).toEqual(["aa", "bb", "cc", "dd", "ee", "ff"]);
+  });
+});
+
+describe("rendering a saved fill", () => {
+  it("only a plain colour reaches the cell's CSS", () => {
+    const e = make([{ type: "noteTable", content: [row(cell(300, "a", { fill: "url(https://x.test/a.png)" }), cell(300, "b", { fill: "#ffcc00" }))] }]);
+    const cells = Array.from(e.view.dom.querySelectorAll<HTMLElement>("[data-note-cell]"));
+    expect(cells[0].style.background).toBe("");
+    expect(cells[1].style.background).not.toBe("");
   });
 });

@@ -1,6 +1,7 @@
 import { Fragment, DOMSerializer, type Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import { sanitizeCellJSON } from "../../core/tableSanitize";
 import { cellsToText, scaleToWidth, textToCells } from "../../core/tableGeometry";
 import { TEXT_W_PX } from "../../ui/ribbon/rulerGeometry";
 import { CELL_NAME, ROW_NAME, TABLE_NAME } from "./names";
@@ -37,8 +38,9 @@ export function readPayload(raw: string, state: EditorState): PMNode[][] | null 
       if (!Array.isArray(r) || r.length === 0) return null;
       const cells: PMNode[] = [];
       for (const c of r) {
-        if (++count > MAX_CELLS || !c || (c as { type?: unknown }).type !== CELL_NAME) return null;
-        const node = state.schema.nodeFromJSON(c);
+        const clean = ++count > MAX_CELLS ? null : sanitizeCellJSON(c);
+        if (!clean) return null;
+        const node = state.schema.nodeFromJSON(clean);
         node.check();
         let nested = false;
         node.descendants((n) => { if (n.type.name === TABLE_NAME || n.type.name === CELL_NAME) nested = true; });
@@ -153,8 +155,8 @@ export function clipboardPlugin(): Plugin {
           if (state.selection instanceof CellRangeSelection) return text ? fill(view, textToCells(text).flat()) : false;
           return false;
         }
-        const external = /<table[\s>]/i.test(data.getData("text/html"));
-        if (!cells) return external ? asText(view, text) : false;
+        // A payload that is there but unusable (malformed, hostile) pastes its plain text; with none, ProseMirror's own paste runs (an HTML <table> from elsewhere loses its wrapper there and keeps its text and formatting).
+        if (!cells) return data.getData(TABLE_MIME) ? asText(view, text) : false;
         // A new table goes after the top-level block the caret is in; anywhere deeper (a list item) the slice pastes as text.
         const { $from } = state.selection;
         // The copied cells may cover only part of a table's width: stretch them to the text width, or paste text when they do not form a table.
