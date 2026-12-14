@@ -1,22 +1,19 @@
 import type { NodeViewRenderer } from "@tiptap/core";
 import type { ViewMutationRecord } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import type { CellBorders } from "./nodes";
 import { boundaryDrag } from "./drag";
 
 /**
  * Rows are flex lines of fixed-width cells. A cell with rowspan > 1 is taken out of flow (absolute, at the top of its row) and
- * sized to the rows it covers; the plugin in index.ts gives every in-flow cell the left margin that leaves room for it.
+ * sized to the rows it covers; hidden borders are drawn by the `data-hide` attribute the plugin in index.ts sets (a shared edge needs both cells); the plugin in index.ts gives every in-flow cell the left margin that leaves room for it.
  */
 const paintCell = (dom: HTMLElement, node: PMNode): void => {
   const a = node.attrs;
-  const b = a.borders as CellBorders;
   const s = dom.style;
   s.width = `${a.w}px`;
   s.textAlign = String(a.align);
   s.justifyContent = a.valign === "middle" ? "center" : a.valign === "bottom" ? "flex-end" : "flex-start";
   s.background = a.fill ? String(a.fill) : "";
-  s.borderTopWidth = b.t ? "" : "0"; s.borderRightWidth = b.r ? "" : "0"; s.borderBottomWidth = b.b ? "" : "0"; s.borderLeftWidth = b.l ? "" : "0";
   dom.classList.toggle("nt-span", Number(a.rowspan) > 1);
   dom.setAttribute("data-rowspan", String(a.rowspan));
 };
