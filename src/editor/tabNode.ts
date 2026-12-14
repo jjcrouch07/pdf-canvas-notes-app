@@ -98,7 +98,7 @@ export const Tab = Node.create({
     return {
       Tab: () => {
         const e = this.editor;
-        if (e.isActive("listItem") || e.isActive("tableCell") || e.isActive("tableHeader")) return false;
+        if (e.isActive("listItem") || e.isActive("noteCell")) return false;
         return e.commands.insertTab();
       },
     };

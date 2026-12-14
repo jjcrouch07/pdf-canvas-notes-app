@@ -9,6 +9,7 @@ import type { Highlight } from "../core/types";
 import { noteExtensions } from "../editor/extensions";
 import { NOTE_EDITOR_ATTRIBUTES } from "../editor/editorAttributes";
 import { replaceDocument } from "../editor/replaceDocument";
+import { dropStockTables } from "../editor/noteTable/legacy";
 import { toolbarState } from "../editor/toolbarState";
 import { HIGHLIGHT_DRAG_TYPE } from "./LibraryPane";
 import { NotesRibbon } from "./ribbon/NotesRibbon";
@@ -74,7 +75,7 @@ export function NotesPane(props: Props) {
 
   const editor = useEditor({
     extensions,
-    content: props.doc ?? EMPTY,
+    content: dropStockTables(props.doc ?? EMPTY),
     onUpdate: ({ editor: e }) => latest.current.onChange(latest.current.pageId, e.getJSON()),
     onFocus: () => { focused.current = true; },
     editorProps: {
@@ -96,7 +97,7 @@ export function NotesPane(props: Props) {
   // Swap the document when the page changes (the parent has already saved the old one).
   useEffect(() => {
     if (!editor) return;
-    replaceDocument(editor, latest.current.doc ?? EMPTY);
+    replaceDocument(editor, dropStockTables(latest.current.doc ?? EMPTY));
     focused.current = false;
   }, [editor, props.resetKey]);
 

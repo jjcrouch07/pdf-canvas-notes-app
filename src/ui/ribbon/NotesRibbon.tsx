@@ -129,7 +129,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
       {tab === "insert" && (
         <div className="ribbon" role="toolbar" aria-label="Insert">
           <div className="grp"><div className="rows"><div className="rrow">
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table size={20} strokeWidth={2.2} />Table</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.insertNoteTable({ rows: 3, cols: 3 }).run())}><Table size={20} strokeWidth={2.2} />Table</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.setHorizontalRule().run())}><Minus size={20} strokeWidth={2.2} />Divider</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={() => setLinkOpen(true)}><Link size={20} strokeWidth={2.2} />Link</button>
           </div></div><div className="gl">Insert</div></div>
@@ -144,13 +144,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
           {state?.inTable && (
             <div className="grp"><div className="rows">
               <div className="rrow">
-                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.addRowAfter().run())}>Add row</button>
-                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.addColumnAfter().run())}>Add column</button>
-              </div>
-              <div className="rrow">
-                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteRow().run())}>Delete row</button>
-                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteColumn().run())}>Delete column</button>
-                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteTable().run())}>Delete table</button>
+                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteNoteTable().run())}>Delete table</button>
               </div>
             </div><div className="gl">Table</div></div>
           )}

@@ -72,7 +72,7 @@ export function toolbarState(editor: Editor | null): ToolbarState {
     indent: Number(e?.state.selection.$from.parent.attrs.indent ?? 0) || 0,
     tabStops,
     tabKinds: selectionKinds(e, tabStops),
-    inTable: !!e?.isActive("table"), showSpaces: !!(e && showSpacesKey.getState(e.state)),
+    inTable: !!e?.isActive("noteTable"), showSpaces: !!(e && showSpacesKey.getState(e.state)),
     canUndo: !!e?.can().undo(), canRedo: !!e?.can().redo(),
   };
 }

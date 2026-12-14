@@ -9,7 +9,7 @@ afterEach(() => { editor?.destroy(); editor = null; });
 const para = (t: string, tabStops: number[] = []): JSONContent => ({ type: "paragraph", attrs: { tabStops }, content: [{ type: "text", text: t }] });
 const make = (content: JSONContent[]): Editor => (editor = new Editor({ element: document.createElement("div"), extensions: noteExtensions(), content: { type: "doc", content } }));
 const stopsOf = (e: Editor): number[][] => tabBlocks(e.state.doc).map((b) => b.stops);
-const table: JSONContent = { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [para("cell", [96])] }] }] };
+const table: JSONContent = { type: "noteTable", content: [{ type: "noteRow", content: [{ type: "noteCell", attrs: { w: 624 }, content: [para("cell", [96])] }] }] };
 
 describe("tabBlocks and tabRuns", () => {
   it("lists paragraphs and headings in document order, including inside lists, and flags table cells", () => {

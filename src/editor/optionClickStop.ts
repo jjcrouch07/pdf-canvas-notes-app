@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { exactStop } from "../core/tabKinds";
+import { isTableCell } from "./noteTable/names";
 import { offsetFromRoot } from "./tabMeasure";
 
 /** A click this far (px) right of the last character of a line is in empty space, not on text. */
@@ -43,7 +44,7 @@ export const OptionClickStop = Extension.create<{ maxPx: number }>({
               const { $from } = view.state.selection;
               for (let d = $from.depth; d > 0; d--) {
                 const name = $from.node(d).type.name;
-                if (name === "tableCell" || name === "tableHeader") return false;
+                if (isTableCell(name)) return false;
               }
               const px = stopFromClick(view, event.clientX, event.clientY, options.maxPx);
               if (px === null) return false;

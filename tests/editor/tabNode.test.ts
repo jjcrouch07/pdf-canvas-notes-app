@@ -51,13 +51,11 @@ describe("the Tab key", () => {
     expect(hasTab(e)).toBe(false);
     expect(e.getJSON().content![0].content).toHaveLength(1);
   });
-  it("still moves between table cells and inserts no tab there", () => {
+  it("inserts no tab inside a table cell", () => {
     const e = make({ type: "doc", content: [para("")] });
-    e.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
-    const before = e.state.selection.from;
+    e.commands.insertNoteTable({ rows: 2, cols: 2 });
     pressTab(e);
     expect(hasTab(e)).toBe(false);
-    expect(e.state.selection.from).not.toBe(before);
   });
   it("a note saved before tabs existed loads unchanged", () => {
     const e = make({ type: "doc", content: [para("plain")] });
