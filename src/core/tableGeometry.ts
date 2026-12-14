@@ -321,3 +321,28 @@ export function deleteRow<T extends CellSpec>(rows: T[][], row: number): T[][] |
   }
   return build(kept, p.n - 1, p.tableW);
 }
+
+/** Plain text of a table range: cells joined by tabs, rows by newlines. A tab or line break inside a cell becomes a space. */
+export function cellsToText(rows: string[][]): string {
+  return rows.map((r) => r.map((c) => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+}
+
+/** The reverse for pasted text: lines are rows, tabs split cells; one trailing newline is ignored. */
+export function textToCells(text: string): string[][] {
+  const lines = text.split(/\r\n?|\n/);
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines.map((l) => l.split('\t'));
+}
+
+/** The same table stretched or shrunk to `tableW` (each column edge scaled, so rows still line up). Null when the rows do not form a table of one width, or a cell would be narrower than TABLE_MIN_CELL_W. */
+export function scaleToWidth(rows: CellSpec[][], tableW: number): CellSpec[][] | null {
+  if (rows.length === 0 || rows[0].length === 0) return null;
+  const from = rows[0].reduce((s, c) => s + c.w, 0);
+  if (!(from > 0)) return null;
+  const placed = walk(rows, from);
+  if (!placed) return null;
+  const k = tableW / from;
+  const out = rows.map((r) => r.map((c) => ({ ...c })));
+  for (const p of placed) out[p.row][p.index].w = Math.round((p.x + p.w) * k) - Math.round(p.x * k);
+  return validTable(out, tableW) ? out : null;
+}

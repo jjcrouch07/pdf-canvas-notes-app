@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { boundaryRun, cellAbove, cellBelow, cellsInRange, deleteCell, deleteRow, dragBoundary, insertCell, insertRow, isSpanEdge, layoutRows, mergeDown, sameRangeBelow, snap, snapTargets, splitEven, splitRowEven, splitSpan, validTable, type CellSpec } from '../../src/core/tableGeometry';
+import { scaleToWidth, cellsToText, textToCells, boundaryRun, cellAbove, cellBelow, cellsInRange, deleteCell, deleteRow, dragBoundary, insertCell, insertRow, isSpanEdge, layoutRows, mergeDown, sameRangeBelow, snap, snapTargets, splitEven, splitRowEven, splitSpan, validTable, type CellSpec } from '../../src/core/tableGeometry';
 
 describe('tableGeometry', () => {
   it("layoutRows places a spanned cell's x in the covered row", () => {
@@ -360,5 +360,33 @@ describe('table structure fuzz', () => {
     expect(applied).toBeGreaterThan(500);
     expect(spanned).toBeGreaterThan(0);
     expect(merged).toBeGreaterThan(0);
+  });
+});
+
+describe('table clipboard text', () => {
+  it('cellsToText joins with tabs and newlines', () => {
+    expect(cellsToText([['a', 'b'], ['c', 'd']])).toBe('a\tb\nc\td');
+    expect(cellsToText([['one line\tx\ny']])).toBe('one line x y');
+    expect(cellsToText([])).toBe('');
+  });
+
+  it('textToCells splits by newline then tab and drops one trailing newline', () => {
+    expect(textToCells('a\tb\r\nc\td\n')).toEqual([['a', 'b'], ['c', 'd']]);
+    expect(textToCells('solo')).toEqual([['solo']]);
+    expect(textToCells('')).toEqual([]);
+  });
+});
+
+describe('scaleToWidth', () => {
+  it('scales column edges so every row still sums to the new width', () => {
+    const rows = [[{ w: 100, rowspan: 2 }, { w: 100, rowspan: 1 }], [{ w: 100, rowspan: 1 }]];
+    const out = scaleToWidth(rows, 601)!;
+    expect(out[0].reduce((s, c) => s + c.w, 0)).toBe(601);
+    expect(out[0][0].rowspan).toBe(2);
+    expect(validTable(out, 601)).toBe(true);
+  });
+  it('refuses ragged rows and too-narrow results', () => {
+    expect(scaleToWidth([[{ w: 100, rowspan: 1 }], [{ w: 50, rowspan: 1 }]], 600)).toBeNull();
+    expect(scaleToWidth([[{ w: 100, rowspan: 1 }, { w: 100, rowspan: 1 }]], 30)).toBeNull();
   });
 });

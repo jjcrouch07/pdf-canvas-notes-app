@@ -10,6 +10,7 @@ import { CellRangeSelection, rangeSelectionPlugin } from "./selection";
 import { highlightCells, hiddenSides, setCellAttrs, type CellAlign, type CellValign } from "./format";
 import type { CellBorders } from "./nodes";
 import { structureCommands } from "./structure";
+import { clipboardPlugin } from "./clipboard";
 import { swapCommands } from "./swap";
 
 export { tableRows } from "./nodes";
@@ -132,6 +133,7 @@ export const NoteTable = Extension.create({
   addProseMirrorPlugins() {
     return [
       rangeSelectionPlugin(),
+      clipboardPlugin(),
       // Tables live at the top level only: pasted or otherwise arriving inside a cell or list item, one becomes an empty paragraph.
       new Plugin({
         key: new PluginKey("noteTableTopLevel"),
