@@ -154,7 +154,21 @@ export const NoteTable = Extension.create({
             state.doc.descendants((node, pos) => {
               if (node.type.name !== TABLE_NAME) return;
               const rows = tableRows(node);
-              if (!validTable(rows, TEXT_W_PX)) return false;
+              if (!validTable(rows, TEXT_W_PX)) {
+                // No layout to find neighbours in: each cell hides the sides its own attrs turn off.
+                let rowAt = pos + 1;
+                node.forEach((rowNode) => {
+                  let cellAt = rowAt + 1;
+                  rowNode.forEach((cell) => {
+                    const b = cell.attrs.borders as CellBorders;
+                    const own = (["t", "r", "b", "l"] as const).filter((k) => !b[k]).join("");
+                    if (own) decos.push(Decoration.node(cellAt, cellAt + cell.nodeSize, { "data-hide": own }));
+                    cellAt += cell.nodeSize;
+                  });
+                  rowAt += rowNode.nodeSize;
+                });
+                return false;
+              }
               const placed = layoutRows(rows, TEXT_W_PX);
               const at = (r: number, c: number) => placed.find((x) => x.row === r && x.index === c)!;
               const hidden = hiddenSides(placed, (p) => node.child(p.row).child(p.index).attrs.borders as CellBorders);

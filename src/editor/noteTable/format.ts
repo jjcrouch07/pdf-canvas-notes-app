@@ -3,18 +3,25 @@ import type { EditorState, Transaction } from "@tiptap/pm/state";
 import type { PlacedCell } from "../../core/tableGeometry";
 import { CELL_NAME } from "./names";
 import type { CellBorders } from "./nodes";
-import { CellRangeSelection } from "./selection";
 
 export type CellAlign = "left" | "center" | "right";
 export type CellValign = "top" | "middle" | "bottom";
 
-/** Position (right before the cell) and node of every cell the selection covers: the range's cells, or the caret's cell. Empty outside a table. */
+/**
+ * Position (right before the cell) and node of every cell the selection covers: one per range (a CellRangeSelection has one range
+ * per cell), each resolved to the cell around it. Empty outside a table.
+ */
 export function selectedCells(state: EditorState): { pos: number; node: PMNode }[] {
-  const sel = state.selection;
-  if (sel instanceof CellRangeSelection) return sel.ranges.map((r) => ({ pos: r.$from.pos - 1, node: state.doc.nodeAt(r.$from.pos - 1)! }));
-  const { $from } = sel;
-  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === CELL_NAME) return [{ pos: $from.before(d), node: $from.node(d) }];
-  return [];
+  const out: { pos: number; node: PMNode }[] = [];
+  for (const r of state.selection.ranges) {
+    const { $from } = r;
+    for (let d = $from.depth; d > 0; d--) {
+      if ($from.node(d).type.name !== CELL_NAME) continue;
+      if (!out.some((c) => c.pos === $from.before(d))) out.push({ pos: $from.before(d), node: $from.node(d) });
+      break;
+    }
+  }
+  return out;
 }
 
 /** Writes `attrs(cell)` onto every selected cell, all in the dispatched transaction (one undo step). False outside a table. */

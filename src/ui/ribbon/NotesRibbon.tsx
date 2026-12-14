@@ -124,7 +124,24 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
               {btn("Align right", ic(AlignRight), run((c) => c.setTextAlign("right").run()), state?.align === "right")}
             </div>
           </div><div className="gl">Paragraph</div></div>
+        </div>
+      )}
 
+      {tab === "insert" && (
+        <div className="ribbon" role="toolbar" aria-label="Insert">
+          <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.insertNoteTable({ rows: 3, cols: 3 }).run())}><Table size={20} strokeWidth={2.2} />Table</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.setHorizontalRule().run())}><Minus size={20} strokeWidth={2.2} />Divider</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={() => setLinkOpen(true)}><Link size={20} strokeWidth={2.2} />Link</button>
+          </div></div><div className="gl">Insert</div></div>
+          <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !!editor?.state.selection.empty} title={editor?.state.selection.empty ? "Select text to comment on" : "Comment on the selected text (Cmd+Option+M)"} onClick={run((c) => c.addComment().run())}><MessageSquare size={20} strokeWidth={2.2} />Comment</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} title="Add a text box you can drag and resize on the page" onClick={() => { if (editor) editor.chain().focus().insertNoteBox(defaultBoxPosition(editor)).run(); }}><SquarePen size={20} strokeWidth={2.2} />Text box</button>
+          </div></div><div className="gl">Annotate</div></div>
+          <div className="grp"><div className="rows"><div className="rrow">
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
+            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
+          </div></div><div className="gl">Textbook</div></div>
           {state?.inTable && cell && (
             <div className="grp"><div className="rows">
               <div className="rrow">
@@ -153,24 +170,6 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
               </div>
             </div><div className="gl">Table</div></div>
           )}
-        </div>
-      )}
-
-      {tab === "insert" && (
-        <div className="ribbon" role="toolbar" aria-label="Insert">
-          <div className="grp"><div className="rows"><div className="rrow">
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.insertNoteTable({ rows: 3, cols: 3 }).run())}><Table size={20} strokeWidth={2.2} />Table</button>
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={run((c) => c.setHorizontalRule().run())}><Minus size={20} strokeWidth={2.2} />Divider</button>
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={() => setLinkOpen(true)}><Link size={20} strokeWidth={2.2} />Link</button>
-          </div></div><div className="gl">Insert</div></div>
-          <div className="grp"><div className="rows"><div className="rrow">
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !!editor?.state.selection.empty} title={editor?.state.selection.empty ? "Select text to comment on" : "Comment on the selected text (Cmd+Option+M)"} onClick={run((c) => c.addComment().run())}><MessageSquare size={20} strokeWidth={2.2} />Comment</button>
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} title="Add a text box you can drag and resize on the page" onClick={() => { if (editor) editor.chain().focus().insertNoteBox(defaultBoxPosition(editor)).run(); }}><SquarePen size={20} strokeWidth={2.2} />Text box</button>
-          </div></div><div className="gl">Annotate</div></div>
-          <div className="grp"><div className="rows"><div className="rrow">
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
-            <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
-          </div></div><div className="gl">Textbook</div></div>
         </div>
       )}
 

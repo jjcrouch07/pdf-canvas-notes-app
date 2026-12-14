@@ -121,18 +121,52 @@ describe("cell formatting", () => {
     expect(hlOf(e, "dd")).toEqual([null]);
   });
 
-  it("format of one cell range is one undo step", () => {
+  it("each command is exactly one transaction, for a range and for a caret cell", () => {
     const e = make(grid());
-    selectAll4(e);
-    const start = e.state.doc;
-    for (const run of [() => e.commands.setCellAlign("right"), () => e.commands.setCellValign("middle"), () => e.commands.setCellFill("#fecaca"), () => e.commands.setCellBorders({ t: false }), () => e.commands.highlightCells("#f5c542")]) {
-      const was = e.state.doc;
-      run();
-      expect(e.state.doc.eq(was)).toBe(false);
-      e.commands.undo();
-      expect(e.state.doc.eq(was)).toBe(true);
+    let count = 0;
+    e.on("transaction", ({ transaction }) => { if (transaction.docChanged) count++; });
+    const cmds = [() => e.commands.setCellAlign("right"), () => e.commands.setCellValign("middle"), () => e.commands.setCellFill("#fecaca"), () => e.commands.setCellBorders({ t: false }), () => e.commands.highlightCells("#f5c542")];
+    const selections = [() => selectAll4(e), () => { e.commands.setTextSelection(cellOf(e, "bb") + 2); }];
+    for (const sel of selections) {
+      for (const run of cmds) {
+        sel();
+        const was = e.state.doc;
+        count = 0;
+        run();
+        expect(count).toBe(1);
+        expect(e.state.doc.eq(was)).toBe(false);
+        e.commands.undo();
+        expect(e.state.doc.eq(was)).toBe(true);
+      }
     }
-    expect(e.state.doc.eq(start)).toBe(true);
+  });
+
+  it("highlightCells over mixed cells applies the colour to all rather than toggling off", () => {
+    const e = make(grid());
+    e.commands.setCellSelection(cellOf(e, "aa"), cellOf(e, "aa"));
+    e.commands.highlightCells("#f5c542");
+    selectAll4(e);
+    e.commands.highlightCells("#f5c542");
+    for (const t of ["aa", "bb", "cc", "dd"]) expect(hlOf(e, t)).toEqual(["#f5c542"]);
+  });
+
+  it("an invalid table (widths not summing) still hides a cell's own off sides", () => {
+    const e = make({ type: "doc", content: [{ type: "noteTable", content: [row(cell(100, "aa", { borders: { t: false, r: true, b: true, l: true } }), cell(100, "bb"))] }, para("tail")] });
+    expect(domCell(e, "aa").getAttribute("data-hide")).toBe("t");
+    expect(domCell(e, "bb").getAttribute("data-hide")).toBeNull();
+  });
+
+  it("a rowspan cell's shared edge is drawn if either facing cell has the side on", () => {
+    const off = { t: true, r: false, b: true, l: false };
+    const e = make({ type: "doc", content: [{ type: "noteTable", content: [
+      row(cell(312, "ss", { rowspan: 2, borders: off }), cell(312, "tt", { borders: off })),
+      row(cell(312, "uu", { borders: { ...off, l: true } })),
+    ] }, para("tail")] });
+    // ss.r is off, tt.l off, but uu.l on: the edge is drawn on the spanning cell.
+    expect(domCell(e, "ss").getAttribute("data-hide")).toBe("l");
+    e.commands.setCellSelection(cellOf(e, "uu"), cellOf(e, "uu"));
+    e.commands.setCellBorders({ l: false });
+    expect(domCell(e, "ss").getAttribute("data-hide")).toBe("rl");
   });
 });
 
@@ -167,6 +201,15 @@ describe("highlightCells with no colour", () => {
 });
 
 describe("table ribbon group", () => {
+  it("lives in the Insert tab beside the Table button, not on Home", () => {
+    const home = ribbonTsx.slice(ribbonTsx.indexOf('{tab === "home"'), ribbonTsx.indexOf('{tab === "insert"'));
+    const insert = ribbonTsx.slice(ribbonTsx.indexOf('{tab === "insert"'), ribbonTsx.indexOf('{tab === "view"'));
+    expect(home).not.toContain("inTable");
+    expect(insert).toContain("state?.inTable");
+    expect(insert.match(/Delete table/g)).toHaveLength(1);
+    expect(ribbonTsx.match(/Delete table/g)).toHaveLength(1);
+  });
+
   it("has labelled buttons for each cell format and keeps Delete table", () => {
     for (const label of ["Cell align left", "Cell centre", "Cell align right", "Cell align top", "Cell align middle", "Cell align bottom", "Cell fill", "Highlight cells", "All borders", "No borders", "Top border", "Right border", "Bottom border", "Left border"]) expect(ribbonTsx).toContain(`"${label}"`);
     expect(ribbonTsx).toContain("Delete table");
