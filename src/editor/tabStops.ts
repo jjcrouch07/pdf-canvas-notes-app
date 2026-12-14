@@ -1,5 +1,6 @@
 import { Extension, type CommandProps } from "@tiptap/core";
 import { exactStop, kindAt, parseTabKinds, pruneKinds, withKind, type TabKind, type TabKinds } from "../core/tabKinds";
+import { isTableNode } from "./noteTable/names";
 import { blockRange, tabBlocks } from "./tabRuns";
 
 /** Tab stops sit on an eighth-inch grid (12 px at 96 dpi). */
@@ -81,7 +82,7 @@ export const TabStops = Extension.create({
   addCommands() {
     const edit = (change: (s: Stops) => Stops, skipTables = false) => ({ state, tr, dispatch }: CommandProps) => {
       state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
-        if (skipTables && (node.type.name === "table" || node.type.name === "tableCell" || node.type.name === "tableHeader")) return false;
+        if (skipTables && (isTableNode(node.type.name))) return false;
         if (node.type.name !== "paragraph" && node.type.name !== "heading") return;
         const before = read(node.attrs);
         const after = change(before);

@@ -79,8 +79,8 @@ describe("Option-click stop", () => {
     expect(tabBlocks(e.state.doc)[0].stops).toEqual([]);
   });
   it("adds no stop when the caret is in a table cell", () => {
-    const cell: JSONContent = { type: "tableCell", content: [para("x")] };
-    const e = make({ type: "doc", content: [{ type: "table", content: [{ type: "tableRow", content: [cell] }] }] });
+    const cell: JSONContent = { type: "noteCell", attrs: { w: 624 }, content: [para("x")] };
+    const e = make({ type: "doc", content: [{ type: "noteTable", content: [{ type: "noteRow", content: [cell] }] }] });
     e.commands.setTextSelection(4);
     mousedown(e, { altKey: true });
     expect(tabBlocks(e.state.doc).every((b) => b.stops.length === 0)).toBe(true);

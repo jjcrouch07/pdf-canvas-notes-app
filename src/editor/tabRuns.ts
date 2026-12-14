@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { isTableCell } from "./noteTable/names";
 import { kindAt, parseTabKinds, pruneKinds, type TabKind, type TabKinds } from "../core/tabKinds";
 
 /** A line that can carry tab stops: a paragraph or heading, at any depth (lists included). */
@@ -8,7 +9,6 @@ export interface TabBlock { pos: number; size: number; stops: number[]; kinds: T
 export interface TabRun { stop: number; kind: TabKind; a: number; b: number }
 
 const isLine = (name: string): boolean => name === "paragraph" || name === "heading";
-const isCell = (name: string): boolean => name === "tableCell" || name === "tableHeader";
 
 /** Every paragraph and heading in document order. Lines in table cells are flagged: their stops are measured from the table, so rails skip them. */
 export function tabBlocks(doc: PMNode): TabBlock[] {
@@ -17,7 +17,7 @@ export function tabBlocks(doc: PMNode): TabBlock[] {
     if (!isLine(node.type.name)) return true;
     const $pos = doc.resolve(pos);
     let inTable = false;
-    for (let d = $pos.depth; d > 0 && !inTable; d--) inTable = isCell($pos.node(d).type.name);
+    for (let d = $pos.depth; d > 0 && !inTable; d--) inTable = isTableCell($pos.node(d).type.name);
     const stops = (node.attrs.tabStops as number[] | undefined) ?? [];
     out.push({ pos, size: node.nodeSize, stops, kinds: pruneKinds(parseTabKinds(node.attrs.tabKinds), stops), inTable });
     return false;

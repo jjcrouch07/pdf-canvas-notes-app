@@ -169,21 +169,25 @@ export const ListExit = Extension.create({
           return true;
         }
         const { $from } = state.selection;
-        if ($from.depth !== 1 || $from.parent.type.name !== "paragraph") return false;
+        // The lifted paragraphs sit directly in the document or in a table cell: `box` is that container.
+        if ($from.depth < 1 || $from.parent.type.name !== "paragraph") return false;
+        const bd = $from.depth - 1;
+        const box = $from.node(bd);
+        if (bd > 0 && box.type.name !== "noteCell") return false;
         const count = this.storage.liftedParas as number;
         const caretIdx = this.storage.liftedCaret as number;
-        const first = $from.index(0) - caretIdx; // the lifted item's paragraphs run from here
-        const above = first > 0 ? state.doc.child(first - 1) : null;
-        if (first + count > state.doc.childCount) return false;
-        const belowList = first + count < state.doc.childCount ? state.doc.child(first + count) : null;
+        const first = $from.index(bd) - caretIdx; // the lifted item's paragraphs run from here
+        const above = first > 0 ? box.child(first - 1) : null;
+        if (first + count > box.childCount) return false;
+        const belowList = first + count < box.childCount ? box.child(first + count) : null;
         // An item lifted from the top of its list has no list above: it goes back to the start of the list below.
         if (!isList(above) && !isList(belowList)) return false;
         const paras: PmNode[] = [];
         for (let i = first; i < first + count; i++) {
-          if (state.doc.child(i).type.name !== "paragraph") return false;
-          paras.push(state.doc.child(i));
+          if (box.child(i).type.name !== "paragraph") return false;
+          paras.push(box.child(i));
         }
-        const paraStart = $from.before(1) - paras.slice(0, caretIdx).reduce((n, p) => n + p.nodeSize, 0);
+        const paraStart = $from.before(bd + 1) - paras.slice(0, caretIdx).reduce((n, p) => n + p.nodeSize, 0);
         const paraEnd = paraStart + paras.reduce((n, p) => n + p.nodeSize, 0);
         const item = state.schema.nodes.listItem.create(null, paras);
         const before = paras.slice(0, caretIdx).reduce((n, p) => n + p.nodeSize, 0);

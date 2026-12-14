@@ -188,8 +188,8 @@ describe("tab stop kinds", () => {
       expect(stops(e)).toEqual([]);
     });
     it("skips paragraphs inside table cells when the selection runs into a table", () => {
-      const cell: JSONContent = { type: "tableCell", content: [para("cell")] };
-      const e = make({ type: "doc", content: [para("above"), { type: "table", content: [{ type: "tableRow", content: [cell] }] }] });
+      const cell: JSONContent = { type: "noteCell", attrs: { w: 624 }, content: [para("cell")] };
+      const e = make({ type: "doc", content: [para("above"), { type: "noteTable", content: [{ type: "noteRow", content: [cell] }] }] });
       e.commands.setTextSelection({ from: 2, to: e.state.doc.content.size - 3 });
       e.commands.addTabStopExact(131, 624);
       expect(tabBlocks(e.state.doc).slice(0, 2).map((b) => [b.inTable, b.stops])).toEqual([[false, [131]], [true, []]]);
