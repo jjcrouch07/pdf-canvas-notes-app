@@ -9,7 +9,8 @@ const STOCK = new Set(["table", "tableRow", "tableCell", "tableHeader"]);
 export function dropStockTables(json: JSONContent): JSONContent {
   const walk = (n: JSONContent): JSONContent => {
     if (!n.content) return n;
-    const content = n.content.filter((c) => !(c.type && STOCK.has(c.type))).map(walk);
+    // A table is top level only: one nested in a cell or list item is replaced by an empty paragraph.
+    const content = n.content.filter((c) => !(c.type && STOCK.has(c.type))).map((c) => (c.type === "noteTable" && n.type !== "doc" ? { type: "paragraph" } : walk(c)));
     return { ...n, content: content.length === 0 && n.type === "doc" ? [{ type: "paragraph" }] : content };
   };
   return walk(json);

@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { layoutRows, splitEven, validTable } from "../../core/tableGeometry";
+import { layoutRows, splitEven, TABLE_MIN_CELL_W, validTable } from "../../core/tableGeometry";
 import { TEXT_W_PX } from "../../ui/ribbon/rulerGeometry";
 import { NoteCellNode, NoteRowNode, NoteTableNode, tableRows } from "./nodes";
 import { CELL_NAME, ROW_NAME, TABLE_NAME } from "./names";
@@ -33,9 +33,10 @@ export const NoteTable = Extension.create({
     return {
       insertNoteTable: ({ rows, cols }) => ({ state, tr, dispatch }) => {
         const { $from } = state.selection;
-        if ($from.depth > 1 || rows < 1 || cols < 1) return false;
+        if ($from.depth > 1 || !Number.isInteger(rows) || !Number.isInteger(cols) || rows < 1 || cols < 1) return false;
         const { schema } = state;
         const widths = splitEven(TEXT_W_PX, cols);
+        if (widths.some((w) => w < TABLE_MIN_CELL_W)) return false;
         const para = schema.nodes.paragraph;
         const row = () => schema.nodes[ROW_NAME].create(null, widths.map((w) => schema.nodes[CELL_NAME].create({ w }, para.create())));
         const table = schema.nodes[TABLE_NAME].create(null, Array.from({ length: rows }, row));
@@ -61,6 +62,24 @@ export const NoteTable = Extension.create({
 
   addProseMirrorPlugins() {
     return [
+      // Tables live at the top level only: pasted or otherwise arriving inside a cell or list item, one becomes an empty paragraph.
+      new Plugin({
+        key: new PluginKey("noteTableTopLevel"),
+        appendTransaction: (trs, _old, state) => {
+          if (!trs.some((t) => t.docChanged)) return null;
+          const nested: { from: number; to: number }[] = [];
+          state.doc.descendants((node, pos, parent) => {
+            if (node.type.name !== TABLE_NAME) return undefined;
+            const top = parent?.type.name === "doc";
+            if (!top) nested.push({ from: pos, to: pos + node.nodeSize });
+            return top;
+          });
+          if (nested.length === 0) return null;
+          const tr = state.tr;
+          for (const r of nested.reverse()) tr.replaceWith(r.from, r.to, state.schema.nodes.paragraph.create());
+          return tr;
+        },
+      }),
       new Plugin({
         key: gaps,
         props: {

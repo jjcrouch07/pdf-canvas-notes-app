@@ -22,6 +22,9 @@ const paintCell = (dom: HTMLElement, node: PMNode): void => {
 /** Sets the height of each spanning cell to the sum of the heights of the rows it covers (needs layout, so runs after paint). */
 export function syncSpans(table: HTMLElement): void {
   const rows = Array.from(table.querySelectorAll<HTMLElement>(":scope > .nt-row"));
+  rows.forEach((row) => {
+    row.style.minHeight = "";
+  });
   rows.forEach((row, i) => {
     row.querySelectorAll<HTMLElement>(":scope > .nt-span").forEach((c) => {
       const n = Number(c.getAttribute("data-rowspan"));
