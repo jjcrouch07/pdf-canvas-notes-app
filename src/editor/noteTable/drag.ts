@@ -24,6 +24,7 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
   let node = initial;
   let chipRun = false; // the chip's choice; Shift while dragging also selects "run"
   let drag: Drag | null = null;
+  let shiftHeld = false; // Shift state during a drag, from pointer events and Shift key events
   const layer = document.createElement("div");
   layer.className = "nt-drag";
   layer.contentEditable = "false";
@@ -50,7 +51,7 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
     });
   };
 
-  const scopeOf = (shift: boolean): Scope => (chipRun || shift ? "run" : "row");
+  const scopeOf = (): Scope => (chipRun || shiftHeld ? "run" : "row");
 
   const label = (z: HTMLElement): void => {
     const rows = specsOf(node);
@@ -60,8 +61,8 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
     const run = boundaryRun(rows, r, x);
     const span = isSpanEdge(rows, r, x);
     c.disabled = span || run.length < 2;
-    c.setAttribute("aria-pressed", String(!c.disabled && chipRun));
-    c.textContent = span ? `${rangeLabel(run)} (merged cell)` : !c.disabled && chipRun ? `${run.length} rows that line up` : "This row";
+    c.setAttribute("aria-pressed", String(!c.disabled && scopeOf() === "run"));
+    c.textContent = span ? `${rangeLabel(run)} (merged cell)` : !c.disabled && scopeOf() === "run" ? `${run.length} rows that line up` : "This row";
     c.title = c.disabled ? (span ? "A merged cell's edge moves every row it covers" : "No other row has a boundary here") : "Switch between this row and the rows that line up (or hold Shift while dragging)";
   };
 
@@ -92,7 +93,8 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "nt-chip";
-        chip.addEventListener("pointerdown", (e) => e.stopPropagation()); // the chip is a button, not a drag handle
+        chip.addEventListener("pointerdown", (e) => e.stopPropagation());
+        chip.addEventListener("keydown", (e) => e.stopPropagation()); // Enter and Space activate the button; they are not editor keys // the chip is a button, not a drag handle
         chip.addEventListener("click", (e) => {
           e.preventDefault();
           if (chip.disabled || drag) return;
@@ -117,18 +119,24 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
     const onMove = (ev: PointerEvent): void => step(ev);
     const onUp = (): void => finish(true);
     const onCancel = (): void => finish(false);
-    const onKey = (ev: KeyboardEvent): void => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); } };
+    const onKey = (ev: KeyboardEvent): void => {
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+      else if (ev.key === "Shift") { shiftHeld = ev.type === "keydown"; label(zone); }
+    };
     doc.addEventListener("pointermove", onMove);
     doc.addEventListener("pointerup", onUp);
     doc.addEventListener("pointercancel", onCancel);
     doc.addEventListener("keydown", onKey, true);
+    doc.addEventListener("keyup", onKey, true);
     const stop = (): void => {
       doc.removeEventListener("pointermove", onMove);
       doc.removeEventListener("pointerup", onUp);
       doc.removeEventListener("pointercancel", onCancel);
       doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("keyup", onKey, true);
     };
     try { zone.setPointerCapture?.(e.pointerId); } catch { /* synthetic or already released */ }
+    shiftHeld = e.shiftKey;
     drag = { zone, row: Number(zone.dataset.row), x: Number(zone.dataset.x), startX: e.clientX, zoom: zoom(), rows: specsOf(node), live: null, stop };
     zone.classList.add("nt-dragging");
     dom.classList.add("nt-active");
@@ -139,7 +147,8 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
     const d = toPageDelta(e.clientX - drag.startX, 0, drag.zoom).dx;
     let target = drag.x + d;
     if (!e.altKey) target = snap(target, snapTargets(drag.rows, drag.row));
-    const scope = scopeOf(e.shiftKey);
+    if (e.shiftKey !== shiftHeld) { shiftHeld = e.shiftKey; label(drag.zone); }
+    const scope = scopeOf();
     const next = dragBoundary(drag.rows, drag.row, drag.x, target - drag.x, scope, TEXT_W_PX);
     if (!next) return;
     drag.live = next;
@@ -152,6 +161,7 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
   const finish = (commit: boolean): void => {
     const d = drag;
     if (!d) return;
+    shiftHeld = false;
     drag = null; // cleared first: a second release or a throw below cannot write twice
     d.stop();
     d.zone.classList.remove("nt-dragging");
@@ -159,7 +169,7 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
     const pos = getPos();
     const changed = d.live && JSON.stringify(d.live) !== JSON.stringify(d.rows);
     if (commit && changed && pos != null && editor.commands.setTableWidths(pos, d.live!)) { rebuild(); return; }
-    paint(d.rows);
+    paint(specsOf(node)); // the document as it is now, which a cancelled drag must leave alone
     rebuild();
   };
 
@@ -167,7 +177,11 @@ export function boundaryDrag(dom: HTMLElement, body: HTMLElement, editor: Editor
   return {
     layer,
     place,
-    update(n: PMNode): void { node = n; rebuild(); },
+    update(n: PMNode): void {
+      node = n;
+      if (drag && JSON.stringify(specsOf(n)) !== JSON.stringify(drag.rows)) finish(false); // widths changed under the drag (undo, remote edit): do not overwrite them on release
+      else rebuild();
+    },
     destroy(): void { drag?.stop(); drag = null; layer.remove(); },
   };
 }

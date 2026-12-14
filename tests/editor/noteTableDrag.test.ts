@@ -173,13 +173,73 @@ describe("dragging a boundary", () => {
     move(10); up(10);
     expect(widths(e)).toEqual([[322, 302], [200, 424]]);
   });
-  it("stops listening after release and after destroy", () => {
+  it("removes every listener it added after release, after Escape and after destroy mid-drag", () => {
+    const added: [string, unknown, unknown][] = [];
+    const removed: [string, unknown, unknown][] = [];
+    const cap = (o: unknown): boolean => (typeof o === "boolean" ? o : !!(o as AddEventListenerOptions | undefined)?.capture);
+    const add = document.addEventListener.bind(document);
+    const rem = document.removeEventListener.bind(document);
+    document.addEventListener = ((t: string, l: EventListenerOrEventListenerObject, o?: boolean | AddEventListenerOptions) => { added.push([t, l, cap(o)]); add(t, l, o); }) as typeof document.addEventListener;
+    document.removeEventListener = ((t: string, l: EventListenerOrEventListenerObject, o?: boolean | EventListenerOptions) => { removed.push([t, l, cap(o)]); rem(t, l, o); }) as typeof document.removeEventListener;
+    try {
+      const leaked = (): [string, unknown, unknown][] => added.filter((a) => !removed.some((r) => r[0] === a[0] && r[1] === a[1] && r[2] === a[2]));
+      const e = make(row(cell(312), cell(312)));
+      down(zone(e, 0, 312), 0); move(0);
+      expect(added.length).toBeGreaterThan(0);
+      up(0);
+      expect(leaked()).toEqual([]);
+      added.length = 0; removed.length = 0;
+      down(zone(e, 0, 312), 0); move(10); esc();
+      expect(added.length).toBeGreaterThan(0);
+      expect(leaked()).toEqual([]);
+      added.length = 0; removed.length = 0;
+      down(zone(e, 0, 312), 0); move(10);
+      e.destroy(); editor = null;
+      expect(added.length).toBeGreaterThan(0);
+      expect(leaked()).toEqual([]);
+    } finally {
+      document.addEventListener = add as typeof document.addEventListener;
+      document.removeEventListener = rem as typeof document.removeEventListener;
+    }
+  });
+  it("preview moves dispatch no transactions and the release dispatches exactly one", () => {
     const e = make(row(cell(312), cell(312)));
-    down(zone(e, 0, 312), 0); up(0);
-    move(80); up(80);
-    expect(widths(e)).toEqual([[312, 312]]);
-    down(zone(e, 0, 312), 0); move(30);
-    e.destroy(); editor = null;
-    expect(() => { move(60); up(60); esc(); }).not.toThrow();
+    let n = 0;
+    e.on("transaction", () => { n++; });
+    down(zone(e, 0, 312), 0); move(10); move(40); move(25);
+    expect(n).toBe(0);
+    up(25);
+    expect(n).toBe(1);
+  });
+  it("the chip follows Shift while dragging, with or without pointer movement", () => {
+    const e = make(row(cell(312), cell(312)), row(cell(312), cell(312)));
+    const c = chip(zone(e, 0, 312));
+    down(zone(e, 0, 312), 0);
+    expect(c.textContent).toBe("This row");
+    move(5, { shiftKey: true });
+    expect(c.textContent).toBe("2 rows that line up");
+    move(6);
+    expect(c.textContent).toBe("This row");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", shiftKey: true, bubbles: true }));
+    expect(c.textContent).toBe("2 rows that line up");
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", bubbles: true }));
+    expect(c.textContent).toBe("This row");
+    up(6);
+  });
+  it("a change to the widths mid-drag cancels the drag; releasing does not overwrite it", () => {
+    const e = make(row(cell(312), cell(312)));
+    down(zone(e, 0, 312), 0); move(50);
+    e.commands.setTableWidths(0, [[{ w: 100, rowspan: 1 }, { w: 524, rowspan: 1 }]]);
+    const cells = tableEl(e).querySelectorAll<HTMLElement>(".nt-cell");
+    expect(cells[0].style.width).toBe("100px");
+    up(50);
+    expect(widths(e)).toEqual([[100, 524]]);
+  });
+  it("Enter and Space on the chip do not reach the editor's keymap", () => {
+    const e = make(row(cell(312), cell(312)), row(cell(312), cell(312)));
+    let seen = false;
+    e.view.dom.addEventListener("keydown", () => { seen = true; });
+    chip(zone(e, 0, 312)).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(seen).toBe(false);
   });
 });
