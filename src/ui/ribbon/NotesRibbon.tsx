@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import {
-  AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Baseline, Bold, Grid2x2, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
-  Minus, MessageSquare, PaintBucket, PanelBottom, PanelLeft, PanelRight, PanelTop, Pilcrow, SquarePen, Quote, Redo2, Ruler, SquareDashed, Strikethrough, Table, Tag, Underline, Undo2,
+  AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Baseline, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart, Bold, Grid2x2, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
+  Minus, MessageSquare, PaintBucket, PanelBottom, PanelLeft, PanelRight, PanelTop, Pilcrow, SquarePen, Quote, Redo2, Ruler, SquareDashed, Strikethrough, Table, TableCellsMerge, TableCellsSplit, Tag, Trash2, Underline, Undo2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { defaultBoxPosition } from "../../editor/noteBox";
@@ -65,6 +65,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
   const font = state?.fontFamily ?? DEFAULT_FAMILY;
   const size = state?.fontSize ?? DEFAULT_SIZE;
   const cell = state?.cell;
+  const ops = state?.cellOps;
   const ic = (C: typeof Bold) => <C size={15} strokeWidth={2.2} />;
 
   return (
@@ -165,6 +166,23 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
                 {btn("Right border", ic(PanelRight), run((c) => c.setCellBorders({ r: cell.borders.r !== true }).run()), cell.borders.r === true)}
                 {btn("Bottom border", ic(PanelBottom), run((c) => c.setCellBorders({ b: cell.borders.b !== true }).run()), cell.borders.b === true)}
                 {btn("Left border", ic(PanelLeft), run((c) => c.setCellBorders({ l: cell.borders.l !== true }).run()), cell.borders.l === true)}
+              </div>
+              <div className="rrow">
+                {btn("Insert row above", ic(BetweenHorizontalStart), run((c) => c.insertRowAbove().run()))}
+                {btn("Insert row below", ic(BetweenHorizontalEnd), run((c) => c.insertRowBelow().run()))}
+                {btn("Delete row", ic(Trash2), run((c) => c.deleteRow().run()), undefined, off || !ops?.canDeleteRow)}
+                <span className="sep" />
+                {btn("Insert cell left", ic(BetweenVerticalStart), run((c) => c.insertCellLeft().run()))}
+                {btn("Insert cell right", ic(BetweenVerticalEnd), run((c) => c.insertCellRight().run()))}
+                {btn("Delete cell", ic(Trash2), run((c) => c.deleteCell().run()), undefined, off || !ops?.canDeleteCell)}
+                <span className="sep" />
+                {btn("Merge down", ic(TableCellsMerge), run((c) => c.mergeDown().run()), undefined, off || !ops?.canMergeDown)}
+                {btn("Split merged", ic(TableCellsSplit), run((c) => c.splitSpan().run()), undefined, off || !ops?.canSplitSpan)}
+                <select className="field" aria-label="Split cell into equal cells" title="Split the cell into equal cells" disabled={off} value=""
+                  onChange={(e) => { const n = Number(e.target.value); if (editor && n >= 2) editor.chain().focus().splitCellEven(n).run(); }}>
+                  <option value="">Split into N</option>
+                  {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Split into {n}</option>)}
+                </select>
                 <span className="sep" />
                 <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteNoteTable().run())}>Delete table</button>
               </div>
