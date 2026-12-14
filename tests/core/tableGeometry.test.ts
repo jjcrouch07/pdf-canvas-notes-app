@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cellAbove, cellBelow, layoutRows, splitEven, validTable } from '../../src/core/tableGeometry';
+import { boundaryRun, cellAbove, cellBelow, dragBoundary, isSpanEdge, layoutRows, snap, snapTargets, splitEven, validTable } from '../../src/core/tableGeometry';
 
 describe('tableGeometry', () => {
   it("layoutRows places a spanned cell's x in the covered row", () => {
@@ -72,5 +72,77 @@ describe('tableGeometry', () => {
     expect(cellBelow(R, 1, 0, 149)).toEqual({ row: 2, index: 0 });
     expect(cellAbove(R, 2, 0, 100)).toEqual({ row: 1, index: 0 }); // D starts at 100 (A covers 0-100)
     expect(cellAbove(R, 2, 0, 99)).toEqual({ row: 0, index: 0 });
+  });
+
+  const c = (w: number, rowspan = 1) => ({ w, rowspan });
+  const widths = (rows: { w: number }[][]) => rows.map((r) => r.map((x) => x.w));
+
+  it('boundaryRun returns only adjacent rows that line up', () => {
+    const rows = [[c(100), c(200)], [c(100), c(200)], [c(150), c(150)], [c(100), c(200)]];
+    expect(boundaryRun(rows, 0, 100)).toEqual([0, 1]);
+    expect(boundaryRun(rows, 1, 100)).toEqual([0, 1]);
+    expect(boundaryRun(rows, 3, 100)).toEqual([3]);
+    expect(boundaryRun(rows, 2, 100)).toEqual([]);
+  });
+
+  it('boundaryRun includes every row covered by a spanning cell with that edge', () => {
+    // Row 0: A(100, rows 0-2) | B(200). Row 1: C(200). Row 2: D(200).
+    const rows = [[c(100, 3), c(200)], [c(200)], [c(200)]];
+    expect(boundaryRun(rows, 0, 100)).toEqual([0, 1, 2]);
+    expect(isSpanEdge(rows, 1, 100)).toBe(true);
+    expect(isSpanEdge([[c(100), c(200)]], 0, 100)).toBe(false);
+  });
+
+  it('dragBoundary row scope changes one row and keeps the sum', () => {
+    const rows = [[c(100), c(200)], [c(100), c(200)]];
+    const out = dragBoundary(rows, 0, 100, 30, 'row', 300);
+    expect(widths(out!)).toEqual([[130, 170], [100, 200]]);
+    expect(rows[0][0].w).toBe(100);
+  });
+
+  it('dragBoundary run scope moves the boundary in every row of the run', () => {
+    const rows = [[c(100), c(200)], [c(100), c(200)], [c(150), c(150)]];
+    const out = dragBoundary(rows, 1, 100, -40, 'run', 300);
+    expect(widths(out!)).toEqual([[60, 240], [60, 240], [150, 150]]);
+  });
+
+  it('a span edge ignores scope row and moves all covered rows', () => {
+    // A(100, rows 0-1) | B(200); row 1: D(200).
+    const rows = [[c(100, 2), c(200)], [c(200)]];
+    const out = dragBoundary(rows, 1, 100, 50, 'row', 300);
+    expect(widths(out!)).toEqual([[150, 150], [150]]);
+    expect(validTable(out!, 300)).toBe(true);
+  });
+
+  it('dragBoundary on a boundary beside a spanned-in range moves the owner and both neighbours', () => {
+    // Row 0: E(100) | A(100, rows 0-1) | F(100). Row 1: G(100) | spanned | H(100).
+    const rows = [[c(100), c(100, 2), c(100)], [c(100), c(100)]];
+    const out = dragBoundary(rows, 1, 200, -20, 'row', 300);
+    expect(widths(out!)).toEqual([[100, 80, 120], [100, 120]]);
+    expect(validTable(out!, 300)).toBe(true);
+    expect(dragBoundary(rows, 1, 100, 20, 'row', 300)).toEqual(dragBoundary(rows, 0, 100, 20, 'run', 300));
+  });
+
+  it('dragBoundary clamps at 24 px, for the whole run', () => {
+    const one = [[c(100), c(200)]];
+    expect(widths(dragBoundary(one, 0, 100, 500, 'row', 300)!)).toEqual([[276, 24]]);
+    expect(widths(dragBoundary(one, 0, 100, -500, 'row', 300)!)).toEqual([[24, 276]]);
+    // The second row's right cell is only 50 wide, so it limits dx for both rows.
+    const run = [[c(100), c(150), c(50)], [c(100), c(50), c(150)]];
+    expect(widths(dragBoundary(run, 0, 100, 100, 'run', 300)!)).toEqual([[126, 124, 50], [126, 24, 150]]);
+    expect(widths(dragBoundary(run, 0, 100, -100, 'run', 300)!)).toEqual([[24, 226, 50], [24, 126, 150]]);
+  });
+
+  it('dragBoundary returns null when x is not a boundary', () => {
+    expect(dragBoundary([[c(100), c(200)]], 0, 120, 10, 'row', 300)).toBeNull();
+  });
+
+  it('snapTargets lists boundaries of the rows above and below; snap pulls within 6 px', () => {
+    const rows = [[c(100), c(200)], [c(150), c(150)], [c(50), c(100), c(150)]];
+    expect(snapTargets(rows, 1)).toEqual([50, 100, 150]);
+    expect(snap(104, [100, 200])).toBe(100);
+    expect(snap(106, [100, 200])).toBe(100);
+    expect(snap(107, [100, 200])).toBe(107);
+    expect(snap(150, [])).toBe(150);
   });
 });

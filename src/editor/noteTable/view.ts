@@ -1,6 +1,8 @@
 import type { NodeViewRenderer } from "@tiptap/core";
+import type { ViewMutationRecord } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { CellBorders } from "./nodes";
+import { boundaryDrag } from "./drag";
 
 /**
  * Rows are flex lines of fixed-width cells. A cell with rowspan > 1 is taken out of flow (absolute, at the top of its row) and
@@ -47,21 +49,31 @@ const make = (cls: string, attr: string): HTMLElement => {
   return el;
 };
 
-export const tableView: NodeViewRenderer = () => {
+/** Cell and row styles are written by paint, syncSpans and the boundary-drag preview; ProseMirror must not re-read them as edits. */
+const ignoreStyle = (m: ViewMutationRecord): boolean => m.type === "attributes";
+
+/** The table is a wrapper: the rows are its content DOM, and the boundary-drag overlay sits beside them where ProseMirror does not look. */
+export const tableView: NodeViewRenderer = ({ node, editor, getPos }) => {
   const dom = make("note-table", "data-note-table");
-  const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => syncSpans(dom));
+  const body = document.createElement("div");
+  body.className = "nt-body";
+  dom.append(body);
+  const drag = boundaryDrag(dom, body, editor, getPos, node);
+  const sync = (): void => { syncSpans(body); drag.place(); };
+  const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
   ro?.observe(dom);
   return {
     dom,
-    contentDOM: dom,
-    update: (n) => { if (n.type.name !== "noteTable") return false; queueMicrotask(() => syncSpans(dom)); return true; },
-    destroy: () => ro?.disconnect(),
+    contentDOM: body,
+    update: (n) => { if (n.type.name !== "noteTable") return false; drag.update(n); queueMicrotask(sync); return true; },
+    ignoreMutation: (m) => !body.contains(m.target) && m.target !== body,
+    destroy: () => { ro?.disconnect(); drag.destroy(); },
   };
 };
 
 export const rowView: NodeViewRenderer = () => {
   const dom = make("nt-row", "data-note-row");
-  return { dom, contentDOM: dom, update: (n) => n.type.name === "noteRow" };
+  return { dom, contentDOM: dom, update: (n) => n.type.name === "noteRow", ignoreMutation: ignoreStyle };
 };
 
 export const cellView: NodeViewRenderer = ({ node: initial }) => {
@@ -70,6 +82,7 @@ export const cellView: NodeViewRenderer = ({ node: initial }) => {
   return {
     dom,
     contentDOM: dom,
+    ignoreMutation: (m) => m.type === "attributes" && m.target === dom,
     update: (n) => { if (n.type.name !== "noteCell") return false; paintCell(dom, n); return true; },
   };
 };

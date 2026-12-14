@@ -69,3 +69,71 @@ export function cellAbove(rows: CellSpec[][], row: number, index: number, x: num
 export function cellBelow(rows: CellSpec[][], row: number, index: number, x: number): { row: number; index: number } | null {
   return coverAt(rows, row + (rows[row]?.[index]?.rowspan ?? 1), x);
 }
+
+const tableWidth = (rows: CellSpec[][]): number => rows[0].reduce((s, c) => s + c.w, 0);
+const covers = (p: PlacedCell, row: number): boolean => p.row <= row && row < p.row + p.rowspan;
+/** Cells with an edge at x (interior) that cover `row`. */
+const edgeCells = (placed: PlacedCell[], row: number, x: number): PlacedCell[] => placed.filter((p) => covers(p, row) && (p.x === x || p.x + p.w === x));
+
+/** Rows adjacent through `row` that have a boundary at x. Rows covered by a spanning cell with that edge are included. */
+export function boundaryRun(rows: CellSpec[][], row: number, x: number): number[] {
+  if (!validTable(rows, tableWidth(rows))) return [];
+  const placed = layoutRows(rows, tableWidth(rows));
+  const has = (r: number): boolean => r >= 0 && r < rows.length && x > 0 && x < tableWidth(rows) && edgeCells(placed, r, x).length > 0;
+  if (!has(row)) return [];
+  let top = row;
+  let bottom = row;
+  while (has(top - 1)) top--;
+  while (has(bottom + 1)) bottom++;
+  return Array.from({ length: bottom - top + 1 }, (_, i) => top + i);
+}
+
+/** True when the boundary at x in `row` is an edge of a spanning cell (one that is taller than one row, or spanned in from above). */
+export function isSpanEdge(rows: CellSpec[][], row: number, x: number): boolean {
+  if (!validTable(rows, tableWidth(rows))) return false;
+  return edgeCells(layoutRows(rows, tableWidth(rows)), row, x).some((p) => p.rowspan > 1);
+}
+
+/** Moves the boundary at x by dx, the right neighbour giving the opposite, clamped so every touched cell stays >= TABLE_MIN_CELL_W. A span edge always moves every covered row. Null when x is not a boundary in `row`. */
+export function dragBoundary(rows: CellSpec[][], row: number, x: number, dx: number, scope: 'row' | 'run', tableW: number): CellSpec[][] | null {
+  if (!validTable(rows, tableW) || row < 0 || row >= rows.length) return null;
+  const placed = layoutRows(rows, tableW);
+  if (!(x > 0 && x < tableW) || edgeCells(placed, row, x).length === 0) return null;
+  const run = scope === 'run' || isSpanEdge(rows, row, x) ? boundaryRun(rows, row, x) : [row];
+  const touched = placed.filter((p) => run.some((r) => covers(p, r)) && (p.x === x || p.x + p.w === x));
+  const lefts = touched.filter((p) => p.x + p.w === x);
+  const rights = touched.filter((p) => p.x === x);
+  const lo = Math.max(...lefts.map((p) => TABLE_MIN_CELL_W - p.w));
+  const hi = Math.min(...rights.map((p) => p.w - TABLE_MIN_CELL_W));
+  const move = Math.min(Math.max(Math.round(dx), lo), hi);
+  const out = rows.map((r) => r.map((c) => ({ ...c })));
+  lefts.forEach((p) => { out[p.row][p.index].w += move; });
+  rights.forEach((p) => { out[p.row][p.index].w -= move; });
+  return validTable(out, tableW) ? out : null;
+}
+
+/** Distinct sorted interior x boundaries of the rows directly above and below `row`. */
+export function snapTargets(rows: CellSpec[][], row: number): number[] {
+  const tableW = tableWidth(rows);
+  if (!validTable(rows, tableW)) return [];
+  const placed = layoutRows(rows, tableW);
+  const xs = new Set<number>();
+  for (const r of [row - 1, row + 1]) {
+    for (const p of placed) {
+      if (!covers(p, r)) continue;
+      for (const e of [p.x, p.x + p.w]) if (e > 0 && e < tableW) xs.add(e);
+    }
+  }
+  return [...xs].sort((a, b) => a - b);
+}
+
+/** The nearest target within `dist` px of x, else x unchanged. */
+export function snap(x: number, targets: number[], dist = 6): number {
+  let best = x;
+  let bestD = dist + 1;
+  for (const t of targets) {
+    const d = Math.abs(t - x);
+    if (d <= dist && d < bestD) { best = t; bestD = d; }
+  }
+  return best;
+}

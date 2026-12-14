@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { layoutRows, splitEven, TABLE_MIN_CELL_W, validTable } from "../../core/tableGeometry";
+import { layoutRows, splitEven, TABLE_MIN_CELL_W, validTable, type CellSpec } from "../../core/tableGeometry";
 import { TEXT_W_PX } from "../../ui/ribbon/rulerGeometry";
 import { NoteCellNode, NoteRowNode, NoteTableNode, tableRows } from "./nodes";
 import { CELL_NAME, ROW_NAME, TABLE_NAME } from "./names";
@@ -16,6 +16,8 @@ declare module "@tiptap/core" {
       insertNoteTable: (opts: { rows: number; cols: number }) => ReturnType;
       /** Deletes the table the caret is in. */
       deleteNoteTable: () => ReturnType;
+      /** Writes the widths of `rows` onto the cells of the table at `tablePos` in one undo step. Refuses a table of another shape or widths that fail validTable. */
+      setTableWidths: (tablePos: number, rows: CellSpec[][]) => ReturnType;
     };
   }
 }
@@ -60,6 +62,25 @@ export const NoteTable = Extension.create({
           tr.insert(pos, pos >= state.doc.content.size ? [table, para.create()] : [table]);
           tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 4)));
           dispatch(tr.scrollIntoView());
+        }
+        return true;
+      },
+      setTableWidths: (tablePos, rows) => ({ state, tr, dispatch }) => {
+        const table = state.doc.nodeAt(tablePos);
+        if (table?.type.name !== TABLE_NAME || !validTable(rows, TEXT_W_PX)) return false;
+        const current = tableRows(table);
+        if (current.length !== rows.length || current.some((r, i) => r.length !== rows[i].length || r.some((c, j) => c.rowspan !== rows[i][j].rowspan))) return false;
+        if (dispatch) {
+          let rowPos = tablePos + 1;
+          table.forEach((rowNode, _o, r) => {
+            let cellAt = rowPos + 1;
+            rowNode.forEach((cellNode, _co, c) => {
+              if (cellNode.attrs.w !== rows[r][c].w) tr.setNodeMarkup(cellAt, undefined, { ...cellNode.attrs, w: rows[r][c].w });
+              cellAt += cellNode.nodeSize;
+            });
+            rowPos += rowNode.nodeSize;
+          });
+          dispatch(tr);
         }
         return true;
       },
