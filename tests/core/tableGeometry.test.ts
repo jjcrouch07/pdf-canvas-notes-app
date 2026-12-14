@@ -32,4 +32,10 @@ describe('tableGeometry', () => {
   it('validTable rejects a span past the last row', () => {
     expect(validTable([[{ w: 300, rowspan: 2 }]], 300)).toBe(false);
   });
+
+  it('rejects a cell that straddles a spanned range', () => {
+    const rows = [[{ w: 100, rowspan: 1 }, { w: 100, rowspan: 2 }, { w: 100, rowspan: 1 }], [{ w: 150, rowspan: 1 }, { w: 50, rowspan: 1 }, { w: 100, rowspan: 1 }]];
+    expect(validTable(rows, 300)).toBe(false);
+    expect(() => layoutRows(rows, 300)).toThrow('row width mismatch');
+  });
 });

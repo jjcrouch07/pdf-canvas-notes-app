@@ -12,17 +12,19 @@ function walk(rows: CellSpec[][], tableW: number): PlacedCell[] | null {
   const spans: Span[] = [];
   for (let row = 0; row < rows.length; row++) {
     let x = 0;
+    let bad = false;
     const skip = (): void => {
       for (let hit = spans.find((s) => s.until > row && s.x === x); hit; hit = spans.find((s) => s.until > row && s.x === x)) x += hit.w;
     };
     rows[row].forEach((c, index) => {
       skip();
+      if (spans.some((s) => s.until > row && s.x < x + c.w && x < s.x + s.w)) bad = true;
       placed.push({ row, index, x, w: c.w, rowspan: c.rowspan });
       if (c.rowspan > 1) spans.push({ x, w: c.w, until: row + c.rowspan });
       x += c.w;
     });
     skip();
-    if (x !== tableW) return null;
+    if (bad || x !== tableW) return null;
   }
   return placed;
 }
