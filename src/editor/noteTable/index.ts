@@ -5,6 +5,7 @@ import { layoutRows, splitEven, TABLE_MIN_CELL_W, validTable } from "../../core/
 import { TEXT_W_PX } from "../../ui/ribbon/rulerGeometry";
 import { NoteCellNode, NoteRowNode, NoteTableNode, tableRows } from "./nodes";
 import { CELL_NAME, ROW_NAME, TABLE_NAME } from "./names";
+import { tableKeys } from "./keys";
 
 export { tableRows } from "./nodes";
 
@@ -24,9 +25,14 @@ const gaps = new PluginKey("noteTableGaps");
 
 export const NoteTable = Extension.create({
   name: "noteTableSupport",
+  priority: 1000, // above tabNode (50), the list keymap and the default arrows, so a table claims its keys first and returns false elsewhere
 
   addExtensions() {
     return [NoteTableNode, NoteRowNode, NoteCellNode];
+  },
+
+  addKeyboardShortcuts() {
+    return tableKeys(this.editor);
   },
 
   addCommands() {

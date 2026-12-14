@@ -48,3 +48,24 @@ export function validTable(rows: CellSpec[][], tableW: number): boolean {
   const ok = rows.every((r, i) => r.every((c) => Number.isFinite(c.w) && c.w >= TABLE_MIN_CELL_W && Number.isInteger(c.rowspan) && c.rowspan >= 1 && i + c.rowspan <= rows.length));
   return ok && walk(rows, tableW) !== null;
 }
+
+/** The cell covering `x` (table-relative px) in `target` row, as its owner's row and index; spans from above count. */
+function coverAt(rows: CellSpec[][], target: number, x: number): { row: number; index: number } | null {
+  if (target < 0 || target >= rows.length) return null;
+  const tableW = rows[0].reduce((s, c) => s + c.w, 0); // row 0 has nothing spanned in, so it is the table width
+  const placed = layoutRows(rows, tableW);
+  const px = Math.min(Math.max(x, 0), tableW - 1);
+  const hit = placed.find((p) => p.row <= target && target < p.row + p.rowspan && p.x <= px && px < p.x + p.w);
+  return hit ? { row: hit.row, index: hit.index } : null;
+}
+
+/** The cell above `row`/`index` that covers `x`, or null at the top edge. A tall cell above counts once, as its owner. */
+export function cellAbove(rows: CellSpec[][], row: number, index: number, x: number): { row: number; index: number } | null {
+  void index;
+  return coverAt(rows, row - 1, x);
+}
+
+/** The cell below `row`/`index` that covers `x`, skipping the rows this cell itself spans; null at the bottom edge. */
+export function cellBelow(rows: CellSpec[][], row: number, index: number, x: number): { row: number; index: number } | null {
+  return coverAt(rows, row + (rows[row]?.[index]?.rowspan ?? 1), x);
+}

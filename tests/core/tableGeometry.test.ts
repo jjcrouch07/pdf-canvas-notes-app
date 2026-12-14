@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutRows, splitEven, validTable } from '../../src/core/tableGeometry';
+import { cellAbove, cellBelow, layoutRows, splitEven, validTable } from '../../src/core/tableGeometry';
 
 describe('tableGeometry', () => {
   it("layoutRows places a spanned cell's x in the covered row", () => {
@@ -37,5 +37,32 @@ describe('tableGeometry', () => {
     const rows = [[{ w: 100, rowspan: 1 }, { w: 100, rowspan: 2 }, { w: 100, rowspan: 1 }], [{ w: 150, rowspan: 1 }, { w: 50, rowspan: 1 }, { w: 100, rowspan: 1 }]];
     expect(validTable(rows, 300)).toBe(false);
     expect(() => layoutRows(rows, 300)).toThrow('row width mismatch');
+  });
+
+  // Row 0: A(w100, spans rows 0-1) | B(w100) | C(w100). Row 1: D(w100) | E(w100). Row 2: F(w150) | G(w150).
+  const R = [
+    [{ w: 100, rowspan: 2 }, { w: 100, rowspan: 1 }, { w: 100, rowspan: 1 }],
+    [{ w: 100, rowspan: 1 }, { w: 100, rowspan: 1 }],
+    [{ w: 150, rowspan: 1 }, { w: 150, rowspan: 1 }],
+  ];
+
+  it("cellBelow finds the spanning cell's owner row", () => {
+    // From row 2 going up at x=50 lands on A (owner row 0), not on a row 1 cell.
+    expect(cellAbove(R, 2, 0, 50)).toEqual({ row: 0, index: 0 });
+    expect(cellAbove(R, 2, 1, 250)).toEqual({ row: 1, index: 1 });
+    // Below B (row 0) is E in row 1; below A skips the rows it spans.
+    expect(cellBelow(R, 0, 1, 150)).toEqual({ row: 1, index: 0 });
+    expect(cellBelow(R, 0, 0, 50)).toEqual({ row: 2, index: 0 });
+  });
+
+  it('cellBelow and cellAbove use the x to pick among cells with different breaks', () => {
+    expect(cellBelow(R, 1, 0, 140)).toEqual({ row: 2, index: 0 });
+    expect(cellBelow(R, 1, 1, 160)).toEqual({ row: 2, index: 1 });
+  });
+
+  it('cellAbove and cellBelow return null at the table edge', () => {
+    expect(cellAbove(R, 0, 1, 150)).toBeNull();
+    expect(cellBelow(R, 2, 0, 10)).toBeNull();
+    expect(cellBelow(R, 1, 0, 10)).toEqual({ row: 2, index: 0 });
   });
 });

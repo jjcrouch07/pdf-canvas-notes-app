@@ -54,8 +54,10 @@ describe("the Tab key", () => {
   it("inserts no tab inside a table cell", () => {
     const e = make({ type: "doc", content: [para("")] });
     e.commands.insertNoteTable({ rows: 2, cols: 2 });
-    pressTab(e);
+    const from = e.state.selection.from;
+    expect(pressTab(e)).toBe(true);
     expect(hasTab(e)).toBe(false);
+    expect(e.state.selection.from).toBeGreaterThan(from); // it moved to the next cell instead
   });
   it("a note saved before tabs existed loads unchanged", () => {
     const e = make({ type: "doc", content: [para("plain")] });
