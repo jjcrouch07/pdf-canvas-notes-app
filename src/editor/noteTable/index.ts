@@ -6,6 +6,7 @@ import { TEXT_W_PX } from "../../ui/ribbon/rulerGeometry";
 import { NoteCellNode, NoteRowNode, NoteTableNode, tableRows } from "./nodes";
 import { CELL_NAME, ROW_NAME, TABLE_NAME } from "./names";
 import { tableKeys, tableTabFallback } from "./keys";
+import { CellRangeSelection, rangeSelectionPlugin } from "./selection";
 
 export { tableRows } from "./nodes";
 
@@ -16,6 +17,8 @@ declare module "@tiptap/core" {
       insertNoteTable: (opts: { rows: number; cols: number }) => ReturnType;
       /** Deletes the table the caret is in. */
       deleteNoteTable: () => ReturnType;
+      /** Selects the rectangle of cells between the cells at two positions (each right before a cell). Refuses positions that are not cells of one table. */
+      setCellSelection: (anchorPos: number, headPos: number) => ReturnType;
       /** Writes the widths of `rows` onto the cells of the table at `tablePos` in one undo step. Refuses a table of another shape or widths that fail validTable. */
       setTableWidths: (tablePos: number, rows: CellSpec[][]) => ReturnType;
     };
@@ -84,6 +87,12 @@ export const NoteTable = Extension.create({
         }
         return true;
       },
+      setCellSelection: (anchorPos, headPos) => ({ state, tr, dispatch }) => {
+        const sel = CellRangeSelection.create(state.doc, anchorPos, headPos);
+        if (!sel) return false;
+        if (dispatch) dispatch(tr.setSelection(sel));
+        return true;
+      },
       deleteNoteTable: () => ({ state, tr, dispatch }) => {
         const { $from } = state.selection;
         for (let d = $from.depth; d > 0; d--) {
@@ -98,6 +107,7 @@ export const NoteTable = Extension.create({
 
   addProseMirrorPlugins() {
     return [
+      rangeSelectionPlugin(),
       // Tables live at the top level only: pasted or otherwise arriving inside a cell or list item, one becomes an empty paragraph.
       new Plugin({
         key: new PluginKey("noteTableTopLevel"),

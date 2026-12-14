@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { boundaryRun, cellAbove, cellBelow, dragBoundary, isSpanEdge, layoutRows, snap, snapTargets, splitEven, validTable } from '../../src/core/tableGeometry';
+import { boundaryRun, cellAbove, cellBelow, cellsInRange, dragBoundary, isSpanEdge, layoutRows, snap, snapTargets, splitEven, validTable } from '../../src/core/tableGeometry';
 
 describe('tableGeometry', () => {
   it("layoutRows places a spanned cell's x in the covered row", () => {
@@ -144,5 +144,31 @@ describe('tableGeometry', () => {
     expect(snap(106, [100, 200])).toBe(100);
     expect(snap(107, [100, 200])).toBe(107);
     expect(snap(150, [])).toBe(150);
+  });
+
+  it('cellsInRange includes a touched spanning cell whole', () => {
+    // Row 0: a(0-100) S(100-200, 2 rows) b(200-300); row 1: c(0-100) d(200-300)
+    const rows = [[c(100), c(100, 2), c(100)], [c(100), c(100)]];
+    // Anchor a, focus b: the x-range is the full width over row 0 only; S is in the row, so it is included once, whole.
+    expect(cellsInRange(rows, { row: 0, index: 0 }, { row: 0, index: 2 })).toEqual([{ row: 0, index: 0 }, { row: 0, index: 1 }, { row: 0, index: 2 }]);
+    // Rows are not expanded to S's extra row: c and d (row 1) stay out of the result above.
+    // Anchor c, focus d over row 1: the x-range is the full width, and S covers row 1, so it is included.
+    expect(cellsInRange(rows, { row: 1, index: 0 }, { row: 1, index: 1 })).toEqual([{ row: 0, index: 1 }, { row: 1, index: 0 }, { row: 1, index: 1 }]);
+    // Anchor S itself: rows 0-1, x-range 100-200; nothing else overlaps.
+    expect(cellsInRange(rows, { row: 0, index: 1 }, { row: 0, index: 1 })).toEqual([{ row: 0, index: 1 }]);
+    // Anchor a, focus c: rows 0-1, x 0-100.
+    expect(cellsInRange(rows, { row: 0, index: 0 }, { row: 1, index: 0 })).toEqual([{ row: 0, index: 0 }, { row: 1, index: 0 }]);
+    // Anchor a, focus S: the rows are the union of the rows each covers (0-1), the x-range is 0-200: a, S, c.
+    expect(cellsInRange(rows, { row: 0, index: 0 }, { row: 0, index: 1 })).toEqual([{ row: 0, index: 0 }, { row: 0, index: 1 }, { row: 1, index: 0 }]);
+  });
+
+  it('cellsInRange with rows that break differently picks overlapping cells', () => {
+    const rows = [[c(100), c(200)], [c(200), c(100)]];
+    // x 0-100 (row 0, first) to x 0-200 (row 1, first): x-range 0-200 over both rows.
+    expect(cellsInRange(rows, { row: 0, index: 0 }, { row: 1, index: 0 })).toEqual([{ row: 0, index: 0 }, { row: 0, index: 1 }, { row: 1, index: 0 }]);
+    // Reversed anchor and focus give the same set.
+    expect(cellsInRange(rows, { row: 1, index: 0 }, { row: 0, index: 0 })).toEqual([{ row: 0, index: 0 }, { row: 0, index: 1 }, { row: 1, index: 0 }]);
+    // Row 0's right cell (100-300) to row 1's right cell (200-300): x 100-300 over both rows.
+    expect(cellsInRange(rows, { row: 0, index: 1 }, { row: 1, index: 1 })).toEqual([{ row: 0, index: 1 }, { row: 1, index: 0 }, { row: 1, index: 1 }]);
   });
 });

@@ -4,6 +4,7 @@ import { Selection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { cellAbove, cellBelow, layoutRows } from "../../core/tableGeometry";
 import { CELL_NAME, ROW_NAME } from "./names";
+import { clearCells, CellRangeSelection, collapseToHead } from "./selection";
 import { tableRows } from "./nodes";
 
 /** Where the caret sits in its cell: x in table-relative unzoomed px, and whether it is on the cell's first and last visual line. */
@@ -28,6 +29,11 @@ const readDom: CaretGeometry = (view, tablePos, pos, cellStart, cellEnd) => {
 export const caretGeometry: { current: CaretGeometry | null } = { current: null };
 
 interface Ctx { table: PMNode; tablePos: number; row: number; index: number }
+
+/** Where keys act: inside the head cell for a cell range, else the start of the selection. */
+function anchorOf(selection: Selection): ResolvedPos {
+  return selection instanceof CellRangeSelection ? selection.$headCell.doc.resolve(selection.$headCell.pos + 1) : selection.$from;
+}
 
 /** The table cell the selection head is in (the innermost cell), or null. */
 function context($from: ResolvedPos): Ctx | null {
@@ -98,7 +104,7 @@ function addRow(editor: Editor, ctx: Ctx): boolean {
  * ListExit and the list keymap own those. Whatever they decline reaches the low-priority pass, which always moves.
  */
 function tab(editor: Editor, back: boolean, listKeysFirst: boolean): boolean {
-  const { $from } = editor.state.selection;
+  const $from = anchorOf(editor.state.selection);
   const ctx = context($from);
   if (!ctx) return false;
   if (listKeysFirst) {
@@ -110,8 +116,51 @@ function tab(editor: Editor, back: boolean, listKeysFirst: boolean): boolean {
   return back ? true : addRow(editor, ctx);
 }
 
-function arrow(editor: Editor, key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"): boolean {
+/** Shift+arrow: extends a text selection at its cell's edge, or a cell range, by one cell in that direction. Elsewhere the browser extends the text. */
+function extend(editor: Editor, key: Arrow): boolean {
   const { selection } = editor.state;
+  const ctx = context(anchorOf(selection));
+  if (!ctx) return false;
+  const rows = tableRows(ctx.table);
+  let to: { row: number; index: number } | null;
+  if (selection instanceof CellRangeSelection) {
+    if (key === "ArrowLeft" || key === "ArrowRight") to = neighbour(ctx, key === "ArrowLeft" ? -1 : 1);
+    else {
+      const x = layoutRows(rows, rows[0].reduce((s, c) => s + c.w, 0)).find((p) => p.row === ctx.row && p.index === ctx.index)!.x;
+      to = (key === "ArrowUp" ? cellAbove : cellBelow)(rows, ctx.row, ctx.index, x);
+    }
+  } else {
+    const here = cellRange(editor, cellPos(ctx, ctx.row, ctx.index));
+    const pos = selection.head;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      if (pos !== (key === "ArrowLeft" ? here.start : here.end)) return false;
+      to = neighbour(ctx, key === "ArrowLeft" ? -1 : 1);
+    } else {
+      const geo = (caretGeometry.current ?? readDom)(editor.view, ctx.tablePos, pos, here.start, here.end);
+      if (!geo || !(key === "ArrowUp" ? geo.firstLine : geo.lastLine)) return false;
+      to = (key === "ArrowUp" ? cellAbove : cellBelow)(rows, ctx.row, ctx.index, geo.x);
+    }
+  }
+  if (!to) return true; // at the table's edge: swallow it rather than let the caret leave the table half-selected
+  const anchorPos = selection instanceof CellRangeSelection ? selection.$anchorCell.pos : cellPos(ctx, ctx.row, ctx.index);
+  const next = CellRangeSelection.create(editor.state.doc, anchorPos, cellPos(ctx, to.row, to.index));
+  if (!next) return false;
+  editor.view.dispatch(editor.state.tr.setSelection(next).scrollIntoView());
+  return true;
+}
+
+type Arrow = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
+
+function arrow(editor: Editor, key: Arrow): boolean {
+  const { selection } = editor.state;
+  if (selection instanceof CellRangeSelection) {
+    const ctx = context(anchorOf(selection));
+    if (!ctx) return false;
+    const { start, end } = cellRange(editor, cellPos(ctx, ctx.row, ctx.index));
+    const at = key === "ArrowLeft" || key === "ArrowUp" ? start : end;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)).scrollIntoView());
+    return true;
+  }
   if (!selection.empty) return false;
   const ctx = context(selection.$from);
   if (!ctx) return false;
@@ -139,7 +188,29 @@ export const tableKeys = (editor: Editor): Record<string, () => boolean> => ({
   ArrowRight: () => arrow(editor, "ArrowRight"),
   ArrowUp: () => arrow(editor, "ArrowUp"),
   ArrowDown: () => arrow(editor, "ArrowDown"),
+  "Shift-ArrowLeft": () => extend(editor, "ArrowLeft"),
+  "Shift-ArrowRight": () => extend(editor, "ArrowRight"),
+  "Shift-ArrowUp": () => extend(editor, "ArrowUp"),
+  "Shift-ArrowDown": () => extend(editor, "ArrowDown"),
+  Escape: () => {
+    const tr = collapseToHead(editor.state);
+    if (!tr) return false;
+    editor.view.dispatch(tr.scrollIntoView());
+    return true;
+  },
+  Delete: () => clearRange(editor),
+  Backspace: () => clearRange(editor),
 });
+
+/** Delete or Backspace over a cell range empties every selected cell. */
+function clearRange(editor: Editor): boolean {
+  const { selection } = editor.state;
+  if (!(selection instanceof CellRangeSelection)) return false;
+  const tr = editor.state.tr;
+  clearCells(tr, selection);
+  editor.view.dispatch(tr.scrollIntoView());
+  return true;
+}
 
 /** Low-priority pass (below tabNode): Tab and Shift-Tab nobody else claimed, e.g. a list item that cannot nest, move cell to cell. */
 export const tableTabFallback = (editor: Editor): Record<string, () => boolean> => ({

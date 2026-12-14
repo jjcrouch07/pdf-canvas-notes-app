@@ -137,3 +137,28 @@ export function snap(x: number, targets: number[], dist = 6): number {
   }
   return best;
 }
+
+/**
+ * The cells of a rectangular selection between an anchor and a focus cell (each given as its owner's row and index).
+ * The x-range is the union of the two cells' x-ranges and the row bounds are the union of the rows the two cells cover (a tall
+ * anchor or focus counts all its rows). Every cell whose x-range overlaps the x-range and whose rows overlap the row bounds is
+ * included, whole; the bounds are not widened by the cells found, so a spanning cell that reaches past them is still included
+ * but pulls in no further cells. Result in reading order (row, then index).
+ */
+export function cellsInRange(rows: CellSpec[][], a: { row: number; index: number }, b: { row: number; index: number }): { row: number; index: number }[] {
+  const placed = layoutRows(rows, tableWidth(rows));
+  const find = (k: { row: number; index: number }): PlacedCell => {
+    const p = placed.find((x) => x.row === k.row && x.index === k.index);
+    if (!p) throw new Error("no such cell");
+    return p;
+  };
+  const pa = find(a);
+  const pb = find(b);
+  const x0 = Math.min(pa.x, pb.x);
+  const x1 = Math.max(pa.x + pa.w, pb.x + pb.w);
+  const r0 = Math.min(pa.row, pb.row);
+  const r1 = Math.max(pa.row + pa.rowspan - 1, pb.row + pb.rowspan - 1);
+  return placed
+    .filter((p) => p.x < x1 && x0 < p.x + p.w && p.row <= r1 && r0 < p.row + p.rowspan)
+    .map((p) => ({ row: p.row, index: p.index }));
+}
