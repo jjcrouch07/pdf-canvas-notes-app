@@ -2,6 +2,7 @@ import type { NodeViewRenderer } from "@tiptap/core";
 import type { ViewMutationRecord } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { boundaryDrag } from "./drag";
+import { swapHandle } from "./swap";
 
 /**
  * Rows are flex lines of fixed-width cells. A cell with rowspan > 1 is taken out of flow (absolute, at the top of its row) and
@@ -56,15 +57,16 @@ export const tableView: NodeViewRenderer = ({ node, editor, getPos }) => {
   body.className = "nt-body";
   dom.append(body);
   const drag = boundaryDrag(dom, body, editor, getPos, node);
-  const sync = (): void => { syncSpans(body); drag.place(); };
+  const swap = swapHandle(dom, body, editor, getPos, node);
+  const sync = (): void => { syncSpans(body); drag.place(); swap.place(); };
   const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
   ro?.observe(dom);
   return {
     dom,
     contentDOM: body,
-    update: (n) => { if (n.type.name !== "noteTable") return false; drag.update(n); queueMicrotask(sync); return true; },
+    update: (n) => { if (n.type.name !== "noteTable") return false; drag.update(n); swap.update(n); queueMicrotask(sync); return true; },
     ignoreMutation: (m) => !body.contains(m.target) && m.target !== body,
-    destroy: () => { ro?.disconnect(); drag.destroy(); },
+    destroy: () => { ro?.disconnect(); drag.destroy(); swap.destroy(); },
   };
 };
 
