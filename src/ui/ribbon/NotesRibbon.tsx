@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import {
-  AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
-  Minus, MessageSquare, Pilcrow, SquarePen, Quote, Redo2, Ruler, Strikethrough, Table, Tag, Underline, Undo2,
+  AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Baseline, Bold, Grid2x2, Highlighter, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered,
+  Minus, MessageSquare, PaintBucket, PanelBottom, PanelLeft, PanelRight, PanelTop, Pilcrow, SquarePen, Quote, Redo2, Ruler, SquareDashed, Strikethrough, Table, Tag, Underline, Undo2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { defaultBoxPosition } from "../../editor/noteBox";
@@ -64,6 +64,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
 
   const font = state?.fontFamily ?? DEFAULT_FAMILY;
   const size = state?.fontSize ?? DEFAULT_SIZE;
+  const cell = state?.cell;
   const ic = (C: typeof Bold) => <C size={15} strokeWidth={2.2} />;
 
   return (
@@ -123,6 +124,35 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
               {btn("Align right", ic(AlignRight), run((c) => c.setTextAlign("right").run()), state?.align === "right")}
             </div>
           </div><div className="gl">Paragraph</div></div>
+
+          {state?.inTable && cell && (
+            <div className="grp"><div className="rows">
+              <div className="rrow">
+                {btn("Cell align left", ic(AlignLeft), run((c) => c.setCellAlign("left").run()), cell.align === "left")}
+                {btn("Cell centre", ic(AlignCenter), run((c) => c.setCellAlign("center").run()), cell.align === "center")}
+                {btn("Cell align right", ic(AlignRight), run((c) => c.setCellAlign("right").run()), cell.align === "right")}
+                <span className="sep" />
+                {btn("Cell align top", ic(AlignVerticalJustifyStart), run((c) => c.setCellValign("top").run()), cell.valign === "top")}
+                {btn("Cell align middle", ic(AlignVerticalJustifyCenter), run((c) => c.setCellValign("middle").run()), cell.valign === "middle")}
+                {btn("Cell align bottom", ic(AlignVerticalJustifyEnd), run((c) => c.setCellValign("bottom").run()), cell.valign === "bottom")}
+              </div>
+              <div className="rrow">
+                <ColorMenu label="Cell fill" colors={MARK_COLORS} current={cell.fillMixed ? null : cell.fill} icon={ic(PaintBucket)} disabled={off}
+                  onPick={(c) => { if (editor) editor.chain().focus().setCellFill(c).run(); }} />
+                <ColorMenu label="Highlight cells" colors={MARK_COLORS} current={null} icon={ic(Highlighter)} disabled={off}
+                  onPick={(c) => { if (editor) editor.chain().focus().highlightCells(c).run(); }} />
+                <span className="sep" />
+                {btn("All borders", ic(Grid2x2), run((c) => c.setCellBorders({ t: true, r: true, b: true, l: true }).run()), cell.borders.t === true && cell.borders.r === true && cell.borders.b === true && cell.borders.l === true)}
+                {btn("No borders", ic(SquareDashed), run((c) => c.setCellBorders({ t: false, r: false, b: false, l: false }).run()), cell.borders.t === false && cell.borders.r === false && cell.borders.b === false && cell.borders.l === false)}
+                {btn("Top border", ic(PanelTop), run((c) => c.setCellBorders({ t: cell.borders.t !== true }).run()), cell.borders.t === true)}
+                {btn("Right border", ic(PanelRight), run((c) => c.setCellBorders({ r: cell.borders.r !== true }).run()), cell.borders.r === true)}
+                {btn("Bottom border", ic(PanelBottom), run((c) => c.setCellBorders({ b: cell.borders.b !== true }).run()), cell.borders.b === true)}
+                {btn("Left border", ic(PanelLeft), run((c) => c.setCellBorders({ l: cell.borders.l !== true }).run()), cell.borders.l === true)}
+                <span className="sep" />
+                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteNoteTable().run())}>Delete table</button>
+              </div>
+            </div><div className="gl">Table</div></div>
+          )}
         </div>
       )}
 
@@ -141,13 +171,6 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off} onClick={onInsertTag}><Tag size={20} strokeWidth={2.2} />Chapter tag</button>
             <button type="button" className="btn ghost bigbtn" onMouseDown={keep} disabled={off || !canQuote} title={canQuote ? undefined : "Select text in the PDF first"} onClick={onInsertQuote}><Quote size={20} strokeWidth={2.2} />Highlight quote</button>
           </div></div><div className="gl">Textbook</div></div>
-          {state?.inTable && (
-            <div className="grp"><div className="rows">
-              <div className="rrow">
-                <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteNoteTable().run())}>Delete table</button>
-              </div>
-            </div><div className="gl">Table</div></div>
-          )}
         </div>
       )}
 
