@@ -52,7 +52,7 @@ describe("CellRangeSelection", () => {
     expect(e.state.selection.anchor).toBe(cellOf(e, "dd") + 1);
     expect(e.state.selection.head).toBe(cellOf(e, "aa") + 1);
     expect(e.state.selection.from).toBe(cellOf(e, "aa") + 1);
-    expect(e.state.selection.to).toBe(cellOf(e, "dd") + e.state.doc.nodeAt(cellOf(e, "dd"))!.nodeSize - 1);
+    expect(e.state.selection.to).toBe(cellOf(e, "aa") + e.state.doc.nodeAt(cellOf(e, "aa"))!.nodeSize - 1); // from/to span the first range only, as in ProseMirror
   });
 
   it("paints a class on each selected cell", () => {
