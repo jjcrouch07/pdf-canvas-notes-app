@@ -92,16 +92,19 @@ function addRow(editor: Editor, ctx: Ctx): boolean {
   return true;
 }
 
-function tab(editor: Editor, back: boolean): boolean {
-  const { selection } = editor.state;
-  const ctx = context(selection.$from);
+/**
+ * Moves to the next or previous cell, appending a row after the last cell. `listKeysFirst` (the high-priority pass) leaves
+ * the key alone when the caret is in a list item, or when a Shift-Tab lift was just made (Tab then restores the list):
+ * ListExit and the list keymap own those. Whatever they decline reaches the low-priority pass, which always moves.
+ */
+function tab(editor: Editor, back: boolean, listKeysFirst: boolean): boolean {
+  const { $from } = editor.state.selection;
+  const ctx = context($from);
   if (!ctx) return false;
-  // A list item inside the cell keeps its own Tab: nest when it can. Shift-Tab un-nests only an already nested item.
-  const { $from } = selection;
-  let items = 0;
-  for (let d = $from.depth; d > 0 && $from.node(d).type.name !== CELL_NAME; d--) if ($from.node(d).type.name === "listItem") items++;
-  if (items > 0 && !back && editor.commands.sinkListItem("listItem")) return true;
-  if (items > 1 && back && editor.commands.liftListItem("listItem")) return true;
+  if (listKeysFirst) {
+    for (let d = $from.depth; d > 0 && $from.node(d).type.name !== CELL_NAME; d--) if ($from.node(d).type.name === "listItem") return false;
+    if (!back && (editor.storage as unknown as { listExit?: { lifted?: boolean } }).listExit?.lifted) return false;
+  }
   const to = neighbour(ctx, back ? -1 : 1);
   if (to) return goTo(editor, ctx, to.row, to.index, "all");
   return back ? true : addRow(editor, ctx);
@@ -130,10 +133,16 @@ function arrow(editor: Editor, key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "Ar
 
 /** Shortcuts for moving between the cells of a note table; every one returns false outside a table. */
 export const tableKeys = (editor: Editor): Record<string, () => boolean> => ({
-  Tab: () => tab(editor, false),
-  "Shift-Tab": () => tab(editor, true),
+  Tab: () => tab(editor, false, true),
+  "Shift-Tab": () => tab(editor, true, true),
   ArrowLeft: () => arrow(editor, "ArrowLeft"),
   ArrowRight: () => arrow(editor, "ArrowRight"),
   ArrowUp: () => arrow(editor, "ArrowUp"),
   ArrowDown: () => arrow(editor, "ArrowDown"),
+});
+
+/** Low-priority pass (below tabNode): Tab and Shift-Tab nobody else claimed, e.g. a list item that cannot nest, move cell to cell. */
+export const tableTabFallback = (editor: Editor): Record<string, () => boolean> => ({
+  Tab: () => tab(editor, false, false),
+  "Shift-Tab": () => tab(editor, true, false),
 });

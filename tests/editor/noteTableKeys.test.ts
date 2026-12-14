@@ -2,7 +2,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { noteExtensions } from "../../src/editor/extensions";
 import { tableRows } from "../../src/editor/noteTable";
-import { caretGeometry, type CaretGeometry } from "../../src/editor/noteTable/keys";
+import { caretGeometry, tableKeys, type CaretGeometry } from "../../src/editor/noteTable/keys";
 
 let editor: Editor | null = null;
 afterEach(() => { editor?.destroy(); editor = null; caretGeometry.current = null; });
@@ -67,7 +67,7 @@ describe("Tab and Shift-Tab in a table", () => {
     expect(press(e, "Tab")).toBe(true); // tabNode inserts a tab, so the key is still handled, by it
     expect(JSON.stringify(e.getJSON())).toContain('"type":"tab"');
   });
-  it("in a list item inside a cell, Tab nests the item when it can, else moves to the next cell", () => {
+  it("in a list item inside a cell, Tab nests the item and the list keeps the key when it cannot nest further", () => {
     const li = (t: string): JSONContent => ({ type: "listItem", content: [para(t)] });
     const list: JSONContent = { type: "bulletList", content: [li("one"), li("two")] };
     const e = make({ type: "doc", content: [{ type: "noteTable", content: [row({ type: "noteCell", attrs: { w: 300 }, content: [list] }, cell(300, "zz"))] }] });
@@ -77,8 +77,39 @@ describe("Tab and Shift-Tab in a table", () => {
     expect(firstItem.childCount).toBe(2);
     expect(firstItem.child(1).type.name).toBe("bulletList");
     expect(selText(e)).toBe(""); // still in the list, not moved
-    expect(press(e, "Tab")).toBe(true); // cannot nest further
-    expect(selText(e)).toBe("zz");
+    expect(press(e, "Tab")).toBe(true); // cannot nest further: the list owns the key (as outside a table), no cell move
+    expect(e.state.selection.$from.parent.textContent).toBe("two");
+  });
+});
+
+describe("list keys inside a cell", () => {
+  const li = (t: string): JSONContent => ({ type: "listItem", content: [para(t)] });
+  const listCell = (): JSONContent => ({ type: "doc", content: [{ type: "noteTable", content: [row(cell(300, "pp"), { type: "noteCell", attrs: { w: 300 }, content: [{ type: "bulletList", content: [li("one"), li("two")] }] }, cell(300, "zz"))] }] });
+  const inCell = (e: Editor): PMNodeLike => e.state.selection.$from.node(e.state.selection.$from.depth - 1);
+  type PMNodeLike = { type: { name: string } };
+  it("Shift-Tab on a top-level item lifts it out of the list and stays in the cell", () => {
+    const e = make(listCell());
+    caretIn(e, "two", 1);
+    expect(press(e, "Tab", true)).toBe(true);
+    expect(e.state.selection.$from.parent.textContent).toBe("two");
+    expect(inCell(e).type.name).toBe("noteCell");
+  });
+  it("Tab right after that lift puts the line back in the list instead of moving cell", () => {
+    const e = make(listCell());
+    caretIn(e, "two", 1);
+    press(e, "Tab", true);
+    expect(press(e, "Tab")).toBe(true);
+    expect(e.state.selection.$from.parent.textContent).toBe("two");
+    expect(inCell(e).type.name).toBe("listItem");
+  });
+  it("Tab and Shift-Tab on a plain paragraph in a cell still move cell", () => {
+    const e = make(listCell());
+    caretIn(e, "pp", 1);
+    press(e, "Tab");
+    expect(selText(e)).toBe("onetwo");
+    caretIn(e, "zz", 1);
+    press(e, "Tab", true);
+    expect(selText(e)).toBe("onetwo");
   });
 });
 
@@ -100,11 +131,12 @@ describe("arrow keys across cells", () => {
   it("ArrowLeft in the first cell and ArrowRight in the last do not jump to another cell", () => {
     const e = make(grid());
     caretIn(e, "aa", 0);
-    press(e, "ArrowLeft"); // the table's keys decline; whatever default runs may or may not claim the key
-    expect(e.state.selection.$from.parent.textContent).not.toBe("bb");
+    const before = e.state.selection.from;
+    expect(tableKeys(e).ArrowLeft()).toBe(false); // the table's own handler declines
+    expect(e.state.selection.from).toBe(before);
     caretIn(e, "dd", 2);
-    press(e, "ArrowRight");
-    expect(e.state.selection.$from.parent.textContent).not.toBe("aa");
+    expect(tableKeys(e).ArrowRight()).toBe(false);
+    expect(e.state.selection.$from.parent.textContent).toBe("dd");
   });
   // Rows with different breaks: row 0 is 200|400, row 1 is 400|200.
   const uneven = (): JSONContent => ({ type: "doc", content: [{ type: "noteTable", content: [row(cell(200, "aa"), cell(400, "bb")), row(cell(400, "cc"), cell(200, "dd"))] }] });

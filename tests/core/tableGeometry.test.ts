@@ -65,4 +65,12 @@ describe('tableGeometry', () => {
     expect(cellBelow(R, 2, 0, 10)).toBeNull();
     expect(cellBelow(R, 1, 0, 10)).toEqual({ row: 2, index: 0 });
   });
+
+  it('an x exactly on a boundary belongs to the cell that starts there', () => {
+    // Row 2 breaks at 150; row 1 breaks at 100 and 200.
+    expect(cellBelow(R, 1, 0, 150)).toEqual({ row: 2, index: 1 });
+    expect(cellBelow(R, 1, 0, 149)).toEqual({ row: 2, index: 0 });
+    expect(cellAbove(R, 2, 0, 100)).toEqual({ row: 1, index: 0 }); // D starts at 100 (A covers 0-100)
+    expect(cellAbove(R, 2, 0, 99)).toEqual({ row: 0, index: 0 });
+  });
 });

@@ -5,7 +5,7 @@ import { layoutRows, splitEven, TABLE_MIN_CELL_W, validTable } from "../../core/
 import { TEXT_W_PX } from "../../ui/ribbon/rulerGeometry";
 import { NoteCellNode, NoteRowNode, NoteTableNode, tableRows } from "./nodes";
 import { CELL_NAME, ROW_NAME, TABLE_NAME } from "./names";
-import { tableKeys } from "./keys";
+import { tableKeys, tableTabFallback } from "./keys";
 
 export { tableRows } from "./nodes";
 
@@ -23,12 +23,21 @@ declare module "@tiptap/core" {
 /** Left margins that leave room for spanned cells: each in-flow cell is pushed to its laid-out x. */
 const gaps = new PluginKey("noteTableGaps");
 
+/** Runs below tabNode (50): a Tab or Shift-Tab in a cell that no list or tab handler claimed moves to the next or previous cell. */
+const NoteTableTabFallback = Extension.create({
+  name: "noteTableTabFallback",
+  priority: 10,
+  addKeyboardShortcuts() {
+    return tableTabFallback(this.editor);
+  },
+});
+
 export const NoteTable = Extension.create({
   name: "noteTableSupport",
   priority: 1000, // above tabNode (50), the list keymap and the default arrows, so a table claims its keys first and returns false elsewhere
 
   addExtensions() {
-    return [NoteTableNode, NoteRowNode, NoteCellNode];
+    return [NoteTableNode, NoteRowNode, NoteCellNode, NoteTableTabFallback];
   },
 
   addKeyboardShortcuts() {
