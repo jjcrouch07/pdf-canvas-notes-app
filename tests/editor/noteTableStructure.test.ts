@@ -1,11 +1,15 @@
 import { Editor, type JSONContent } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, createElement as h } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { SplitMenu } from "../../src/ui/ribbon/SplitMenu";
 import { noteExtensions } from "../../src/editor/extensions";
 import { tableRows } from "../../src/editor/noteTable";
 import { toolbarState } from "../../src/editor/toolbarState";
 import { validTable } from "../../src/core/tableGeometry";
 import ribbonTsx from "../../src/ui/ribbon/NotesRibbon.tsx?raw";
 
+beforeAll(() => { (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 let editor: Editor | null = null;
 (document as unknown as { elementFromPoint: () => null }).elementFromPoint = () => null;
 afterEach(() => { editor?.destroy(); editor = null; });
@@ -272,7 +276,62 @@ describe("toolbarState.cellOps", () => {
 
 describe("structure ribbon controls", () => {
   it("has labelled buttons for the row and cell commands", () => {
-    for (const label of ["Insert row above", "Insert row below", "Delete row", "Insert cell left", "Insert cell right", "Delete cell", "Merge down", "Split merged", "Split into"]) expect(ribbonTsx).toContain(label);
+    for (const label of ["Insert row above", "Insert row below", "Delete row", "Insert cell left", "Insert cell right", "Delete cell", "Merge down", "Split merged"]) expect(ribbonTsx).toContain(label);
     for (const cmd of ["insertRowAbove", "insertRowBelow", "deleteRow", "insertCellLeft", "insertCellRight", "deleteCell", "splitCellEven", "mergeDown", "splitSpan"]) expect(ribbonTsx).toContain(cmd);
+  });
+});
+
+describe("Split into N menu", () => {
+  const mountMenu = (e: Editor, disabled = false) => {
+    const el = document.createElement("div");
+    document.body.append(el);
+    const root = createRoot(el);
+    act(() => root.render(h(SplitMenu, { disabled, onPick: (n: number) => { e.chain().focus().splitCellEven(n).run(); } })));
+    const trigger = el.querySelector("button")!;
+    return { el, trigger, items: () => Array.from(el.querySelectorAll<HTMLElement>("[role=menuitem]")), done: () => { act(() => root.unmount()); el.remove(); } };
+  };
+
+  it("opening the menu changes nothing; choosing N is one transaction; Escape closes without a change", () => {
+    const e = make(grid());
+    caretIn(e, "aa");
+    const m = mountMenu(e);
+    const was = e.state.doc;
+    let count = 0;
+    e.on("transaction", ({ transaction }) => { if (transaction.docChanged) count++; });
+    expect(m.trigger.getAttribute("aria-haspopup")).toBe("menu");
+    expect(m.trigger.getAttribute("aria-expanded")).toBe("false");
+    act(() => m.trigger.click());
+    expect(m.trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(m.items().map((i) => i.textContent)).toEqual([2, 3, 4, 5, 6, 7, 8].map((n) => `Split into ${n}`));
+    expect(e.state.doc.eq(was)).toBe(true);
+    expect(count).toBe(0);
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(m.items()).toHaveLength(0);
+    expect(document.activeElement).toBe(m.trigger);
+    expect(e.state.doc.eq(was)).toBe(true);
+    act(() => m.trigger.click());
+    act(() => m.items()[2].click());
+    expect(count).toBe(1);
+    expect(shape(e)[0]).toEqual(["aa:78", ":78", ":78", ":78", "bb:312"]);
+    expect(m.items()).toHaveLength(0);
+    valid(e);
+    m.done();
+  });
+
+  it("menu items keep the editor's focus (mousedown is prevented)", () => {
+    const e = make(grid());
+    const m = mountMenu(e);
+    act(() => m.trigger.click());
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    m.items()[0].dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    m.done();
+  });
+
+  it("the trigger is disabled when told so", () => {
+    const e = make(grid());
+    const m = mountMenu(e, true);
+    expect(m.trigger.disabled).toBe(true);
+    m.done();
   });
 });

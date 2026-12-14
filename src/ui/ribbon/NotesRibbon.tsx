@@ -9,6 +9,7 @@ import { MARK_COLORS, TEXT_COLORS } from "../../editor/palette";
 import type { ToolbarState } from "../../editor/toolbarState";
 import { Modal } from "../Modal";
 import { ColorMenu } from "./ColorMenu";
+import { SplitMenu } from "./SplitMenu";
 
 type Tab = "home" | "insert" | "view";
 
@@ -178,11 +179,7 @@ export function NotesRibbon({ editor, state, disabled, ruler, onRuler, onZoomPre
                 <span className="sep" />
                 {btn("Merge down", ic(TableCellsMerge), run((c) => c.mergeDown().run()), undefined, off || !ops?.canMergeDown)}
                 {btn("Split merged", ic(TableCellsSplit), run((c) => c.splitSpan().run()), undefined, off || !ops?.canSplitSpan)}
-                <select className="field" aria-label="Split cell into equal cells" title="Split the cell into equal cells" disabled={off} value=""
-                  onChange={(e) => { const n = Number(e.target.value); if (editor && n >= 2) editor.chain().focus().splitCellEven(n).run(); }}>
-                  <option value="">Split into N</option>
-                  {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Split into {n}</option>)}
-                </select>
+                <SplitMenu disabled={off} onPick={(n) => { if (editor) editor.chain().focus().splitCellEven(n).run(); }} />
                 <span className="sep" />
                 <button type="button" className="btn ghost" onMouseDown={keep} onClick={run((c) => c.deleteNoteTable().run())}>Delete table</button>
               </div>

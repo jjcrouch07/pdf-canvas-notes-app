@@ -299,10 +299,17 @@ describe('table structure (pure)', () => {
     expect(ok(deleteRow([[c(300), c(300)], [c(300), c(300)]], 0))).toEqual([[c(300), c(300)]]);
   });
 
-  it('deleteRow refuses the last row and a result with an empty row', () => {
+  it('deleteRow refuses the last row', () => {
     expect(deleteRow([[c(600)]], 0)).toBeNull();
-    // deleting row 0 hands the span to row 1, which then has only that cell
-    expect(deleteRow([[c(300, 2), c(300)], [c(300)]], 0)).not.toBeNull();
+  });
+
+  it('refuses results that would leave a row with no cell of its own (mergeDown)', () => {
+    // merging the two full-width cells would leave row 1 with nothing of its own
+    expect(mergeDown([[c(600)], [c(600)]], 0, 0)).toBeNull();
+    // the same table with a second column is fine, so the refusal is about the empty row
+    expect(mergeDown([[c(300), c(300)], [c(300), c(300)]], 0, 0)).not.toBeNull();
+    // a row of only spanned-in cells is not a valid input either
+    expect(insertCell([[c(300, 2), c(300, 2)], []], 0, 0, 'right')).toBeNull();
   });
 
   it('ops return null for an invalid input table or an out-of-range cell', () => {
@@ -323,6 +330,8 @@ describe('table structure fuzz', () => {
     const rnd = lcg(20261213);
     const pick = (n: number): number => Math.floor(rnd() * n);
     let applied = 0;
+    let spanned = 0;
+    let merged = 0;
     for (let run = 0; run < 60; run++) {
       let rows: CellSpec[][] = [[c(200), c(200), c(200)], [c(300), c(300)], [c(600)]];
       for (let step = 0; step < 40; step++) {
@@ -342,10 +351,14 @@ describe('table structure fuzz', () => {
         if (next === null) continue;
         expect(validTable(next, W), `run ${run} step ${step} op ${op}`).toBe(true);
         expect(next.every((r) => r.length > 0)).toBe(true);
+        if (op === 3 || op === 7) merged++;
         rows = next;
         applied++;
+        if (rows.some((r) => r.some((x) => x.rowspan > 1))) spanned++;
       }
     }
     expect(applied).toBeGreaterThan(500);
+    expect(spanned).toBeGreaterThan(0);
+    expect(merged).toBeGreaterThan(0);
   });
 });
