@@ -47,12 +47,12 @@ describe("CellRangeSelection", () => {
     e.commands.setCellSelection(cellOf(e, "aa"), cellOf(e, "dd"));
     expect(e.state.selection.anchor).toBe(cellOf(e, "aa") + 1);
     expect(e.state.selection.head).toBe(cellOf(e, "dd") + 1);
-    expect(e.state.selection.from).toBe(cellOf(e, "aa") + 2);
+    expect(e.state.selection.from).toBe(cellOf(e, "aa") + 1);
     e.commands.setCellSelection(cellOf(e, "dd"), cellOf(e, "aa"));
     expect(e.state.selection.anchor).toBe(cellOf(e, "dd") + 1);
     expect(e.state.selection.head).toBe(cellOf(e, "aa") + 1);
-    expect(e.state.selection.from).toBe(cellOf(e, "aa") + 2);
-    expect(e.state.selection.to).toBe(cellOf(e, "dd") + 2 + 2);
+    expect(e.state.selection.from).toBe(cellOf(e, "aa") + 1);
+    expect(e.state.selection.to).toBe(cellOf(e, "dd") + e.state.doc.nodeAt(cellOf(e, "dd"))!.nodeSize - 1);
   });
 
   it("paints a class on each selected cell", () => {
