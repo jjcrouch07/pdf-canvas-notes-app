@@ -135,26 +135,66 @@ describe("swap handle", () => {
     const e = grid();
     const els = cellEls(e);
     const doc = e.state.doc;
+    let n = 0;
+    e.on("transaction", () => { n++; });
     hover(els[0]); down(e);
     swapDrag.hit.current = () => els[0]; move(); up();
     hover(els[0]); down(e);
     swapDrag.hit.current = () => document.body; move(); up();
+    expect(n).toBe(0);
     expect(tableNode(e).eq(doc.child(0))).toBe(true);
   });
-  it("Escape cancels with no transaction, and a second pointerdown during a drag is ignored", () => {
+  it("Escape cancels with no transaction", () => {
     const e = grid();
     const els = cellEls(e);
     const doc = e.state.doc;
     let n = 0;
     e.on("transaction", () => { n++; });
     hover(els[0]); down(e);
-    hover(els[1]); down(e); // ignored: still dragging cell 0
     swapDrag.hit.current = () => els[3]; move();
     esc();
     expect(els[3].classList.contains("nt-swap-target")).toBe(false);
     up();
     expect(n).toBe(0);
     expect(tableNode(e).eq(doc.child(0))).toBe(true);
+  });
+  it("a second pointerdown during a drag is ignored: the swap is still from the first cell", () => {
+    const e = grid();
+    const els = cellEls(e);
+    hover(els[0]); down(e);
+    hover(els[1]); down(e); // ignored
+    swapDrag.hit.current = () => els[3]; move(); up();
+    expect([text(e, 0, 0), text(e, 0, 1), text(e, 1, 0), text(e, 1, 1)]).toEqual(["four", "two", "three", "one"]);
+  });
+  it("the release location decides the commit, not the last pointermove target", () => {
+    const e = grid();
+    const els = cellEls(e);
+    hover(els[0]); down(e);
+    swapDrag.hit.current = () => els[2]; move();
+    swapDrag.hit.current = () => els[3]; up();
+    expect([text(e, 0, 0), text(e, 1, 0), text(e, 1, 1)]).toEqual(["four", "three", "one"]);
+  });
+  it("uses its own active class, leaving the boundary drag's nt-active alone", () => {
+    const e = grid();
+    const els = cellEls(e);
+    hover(els[0]); down(e);
+    expect(tableEl(e).classList.contains("nt-swap-active")).toBe(true);
+    expect(tableEl(e).classList.contains("nt-active")).toBe(false);
+    esc();
+    expect(tableEl(e).classList.contains("nt-swap-active")).toBe(false);
+    tableEl(e).classList.add("nt-active"); // a boundary drag in progress
+    hover(els[0]); down(e); esc();
+    expect(tableEl(e).classList.contains("nt-active")).toBe(true);
+  });
+  it("is hidden while a 2+ cell range is selected, even over a hovered cell, and shown for a single-cell range", () => {
+    const e = grid();
+    e.commands.setCellSelection(at(e, 0, 0), at(e, 0, 1));
+    hover(cellEls(e)[3]);
+    expect(handle(e).classList.contains("nt-on")).toBe(false);
+    tableEl(e).dispatchEvent(new MouseEvent("mouseleave"));
+    expect(handle(e).classList.contains("nt-on")).toBe(false);
+    e.commands.setCellSelection(at(e, 0, 0), at(e, 0, 0));
+    expect(handle(e).classList.contains("nt-on")).toBe(true);
   });
   it("a document change mid-drag cancels it: the release does not swap stale positions", () => {
     const e = grid();

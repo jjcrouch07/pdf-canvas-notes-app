@@ -273,6 +273,7 @@ input.field, select.field { height: 30px; border: 1px solid var(--line-strong); 
 .notes-editor .nt-chip[aria-pressed="true"] { background: var(--accent-tint); }
 .notes-editor .nt-zone:hover .nt-chip, .notes-editor .nt-zone.nt-dragging .nt-chip, .notes-editor .nt-chip:focus-visible { display: block; }
 .notes-editor .note-table.nt-active { cursor: col-resize; }
+.notes-editor .note-table.nt-swap-active { cursor: grabbing; }
 /* Table cell swap handle: one button in an overlay, moved onto the hovered or focused cell; never shifts layout */
 .notes-editor .nt-swap-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .notes-editor .nt-swap { display: none; position: absolute; width: 16px; height: 16px; padding: 0; border: 1px solid var(--accent); border-radius: 4px; background: var(--surface); color: var(--accent-ink); cursor: grab; touch-action: none; user-select: none; pointer-events: auto; font: 500 10px/1 var(--font-mono); }

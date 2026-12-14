@@ -48,6 +48,7 @@ export const swapCommands = {
 export const swapDrag: { hit: { current: ((x: number, y: number) => Element | null) | null } } = { hit: { current: null } };
 
 const HANDLE_W = 16;
+/** May return a boundary zone element at a column edge: that is not a cell, so the target is then none. */
 const hitAt = (doc: Document, x: number, y: number): Element | null => swapDrag.hit.current?.(x, y) ?? doc.elementFromPoint?.(x, y) ?? null;
 
 interface SwapDrag { table: PMNode; row: number; index: number; target: { row: number; index: number; el: HTMLElement } | null; stop: () => void }
@@ -87,9 +88,11 @@ export function swapHandle(dom: HTMLElement, body: HTMLElement, editor: Editor, 
   /** The cell the handle belongs to: the one being dragged, else the hovered one, else the one holding the selection head. */
   const current = (): { row: number; index: number; el: HTMLElement } | null => {
     if (drag) return { row: drag.row, index: drag.index, el: cellEls()[drag.row]?.[drag.index] };
-    if (hover && body.contains(hover)) return coords(hover);
     if (editor.isDestroyed) return null;
     try {
+      const sel = editor.state.selection;
+      if (sel instanceof CellRangeSelection && cellPositionsBetween(sel.$anchorCell, sel.$headCell).length >= 2) return null; // swap is not offered over a multi-cell range
+      if (hover && body.contains(hover)) return coords(hover);
       const t = targetCell(editor.state);
       if (t && t.tablePos === getPos()) { const el = cellEls()[t.row]?.[t.index]; if (el) return { row: t.row, index: t.index, el }; }
     } catch { /* the view is not ready yet */ }
@@ -115,18 +118,19 @@ export function swapHandle(dom: HTMLElement, body: HTMLElement, editor: Editor, 
     if (drag) drag.target = t;
   };
 
-  const finish = (commit: boolean): void => {
+  const finish = (commit: boolean, release?: PointerEvent): void => {
     const d = drag;
     if (!d) return;
     drag = null; // cleared first: a second release or a throw below cannot write twice
     d.stop();
     d.target?.el.classList.remove("nt-swap-target");
     handle.classList.remove("nt-swapping");
-    dom.classList.remove("nt-active");
+    dom.classList.remove("nt-swap-active");
+    const t = release ? coords(hitAt(dom.ownerDocument, release.clientX, release.clientY)) : null; // the release point decides, not the last move
     const pos = getPos();
     // Resolved from where the cells are now: a table that changed under the drag (undo, remote edit) is not swapped.
-    if (commit && d.target && pos != null && editor.state.doc.nodeAt(pos) === d.table && node === d.table) {
-      editor.commands.swapCells(cellPosIn(d.table, pos, d.row, d.index), cellPosIn(d.table, pos, d.target.row, d.target.index));
+    if (commit && t && !(t.row === d.row && t.index === d.index) && pos != null && editor.state.doc.nodeAt(pos) === d.table && node === d.table) {
+      editor.commands.swapCells(cellPosIn(d.table, pos, d.row, d.index), cellPosIn(d.table, pos, t.row, t.index));
     }
     place();
   };
@@ -143,7 +147,7 @@ export function swapHandle(dom: HTMLElement, body: HTMLElement, editor: Editor, 
       const t = coords(hitAt(doc, ev.clientX, ev.clientY));
       setTarget(t && !(t.row === drag.row && t.index === drag.index) ? t : null);
     };
-    const onUp = (): void => finish(true);
+    const onUp = (ev: PointerEvent): void => finish(true, ev);
     const onCancel = (): void => finish(false);
     const onKey = (ev: KeyboardEvent): void => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); } };
     doc.addEventListener("pointermove", onMove);
@@ -159,7 +163,7 @@ export function swapHandle(dom: HTMLElement, body: HTMLElement, editor: Editor, 
     try { handle.setPointerCapture?.(e.pointerId); } catch { /* synthetic or already released */ }
     drag = { table: node, row: c.row, index: c.index, target: null, stop };
     handle.classList.add("nt-swapping");
-    dom.classList.add("nt-active");
+    dom.classList.add("nt-swap-active");
   };
 
   handle.addEventListener("pointerdown", start);
