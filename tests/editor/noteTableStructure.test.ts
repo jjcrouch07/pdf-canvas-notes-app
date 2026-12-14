@@ -328,6 +328,30 @@ describe("Split into N menu", () => {
     m.done();
   });
 
+  it("Escape with the menu open closes it and reaches neither the window handler nor the editor's cell range; with it closed Escape passes through", () => {
+    const e = make(grid());
+    e.commands.setCellSelection(cellOf(e, "aa"), cellOf(e, "dd"));
+    const m = mountMenu(e);
+    let reached = 0;
+    const onWindow = (ev: KeyboardEvent) => { if (ev.key === "Escape") reached++; };
+    window.addEventListener("keydown", onWindow);
+    const esc = () => e.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    // closed: nothing is swallowed
+    act(() => { esc(); });
+    expect(reached).toBe(1);
+    expect(e.state.selection.constructor.name).not.toBe("CellRangeSelection");
+    e.commands.setCellSelection(cellOf(e, "aa"), cellOf(e, "dd"));
+    reached = 0;
+    act(() => m.trigger.click());
+    expect(m.items().length).toBeGreaterThan(0);
+    act(() => { esc(); });
+    expect(m.items()).toHaveLength(0);
+    expect(reached).toBe(0);
+    expect(e.state.selection.constructor.name).toBe("CellRangeSelection");
+    window.removeEventListener("keydown", onWindow);
+    m.done();
+  });
+
   it("the trigger is disabled when told so", () => {
     const e = make(grid());
     const m = mountMenu(e, true);
