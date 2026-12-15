@@ -36,7 +36,7 @@ describe('sanitizeCellJSON', () => {
       { type: 'bold' },
       { type: 'textStyle', attrs: { color: 'url(x)' } },
       { type: 'highlight', attrs: { color: '#ff0' } },
-      { type: 'comment', attrs: { id: 5, text: 'x' } },
+      { type: 'comment', attrs: { id: 'c1', text: 'a note about a student' } },
       { type: 'link', attrs: { href: 'javascript:alert(1)' } },
     ])) as any;
     expect(marksOf(out).map((m: any) => m.type)).toEqual(['bold', 'highlight']);

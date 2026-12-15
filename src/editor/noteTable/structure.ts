@@ -113,7 +113,11 @@ export const structureCommands = {
     const low = sameRangeBelow(rows, t.row, t.index);
     if (!low) return false;
     const upper = rows[t.row][t.index].node;
-    const merged = upper.type.create(upper.attrs, upper.content.append(Fragment.from(rows[low.row][low.index].node.content)), upper.marks);
+    const blank = (n: PMNode): boolean => n.childCount === 1 && n.child(0).type.name === "paragraph" && n.child(0).childCount === 0;
+    const lower = rows[low.row][low.index].node;
+    // An empty cell adds no blank line: its neighbour's content stands alone.
+    const content = blank(lower) ? upper.content : blank(upper) ? lower.content : upper.content.append(Fragment.from(lower.content));
+    const merged = upper.type.create(upper.attrs, content, upper.marks);
     const next = rows.map((r) => r.map((c) => (c.node === upper ? { ...c, node: merged } : c)));
     return rebuild(p, t, mergeDown(next, t.row, t.index), sameNode(merged));
   }),

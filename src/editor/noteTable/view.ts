@@ -17,6 +17,7 @@ const paintCell = (dom: HTMLElement, node: PMNode): void => {
   s.justifyContent = a.valign === "middle" ? "center" : a.valign === "bottom" ? "flex-end" : "flex-start";
   s.background = safeColour(a.fill) ?? ""; // a saved or pasted value that is not a plain colour is never written to CSS
   dom.classList.toggle("nt-span", Number(a.rowspan) > 1);
+  if (Number(a.rowspan) <= 1) s.height = ""; // a cell that stopped spanning must not keep the span's fixed height
   dom.setAttribute("data-rowspan", String(a.rowspan));
 };
 
@@ -25,6 +26,7 @@ export function syncSpans(table: HTMLElement): void {
   const rows = Array.from(table.querySelectorAll<HTMLElement>(":scope > .nt-row"));
   rows.forEach((row) => {
     row.style.minHeight = "";
+    row.querySelectorAll<HTMLElement>(":scope > .nt-span").forEach((c) => { c.style.height = ""; }); // measure the content, not the last height
   });
   rows.forEach((row, i) => {
     row.querySelectorAll<HTMLElement>(":scope > .nt-span").forEach((c) => {

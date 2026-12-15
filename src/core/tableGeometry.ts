@@ -53,7 +53,8 @@ export function validTable(rows: CellSpec[][], tableW: number): boolean {
 function coverAt(rows: CellSpec[][], target: number, x: number): { row: number; index: number } | null {
   if (target < 0 || target >= rows.length) return null;
   const tableW = rows[0].reduce((s, c) => s + c.w, 0); // row 0 has nothing spanned in, so it is the table width
-  const placed = layoutRows(rows, tableW);
+  const placed = walk(rows, tableW);
+  if (!placed) return null; // rows that do not line up have no cell under any x
   const px = Math.min(Math.max(x, 0), tableW - 1);
   const hit = placed.find((p) => p.row <= target && target < p.row + p.rowspan && p.x <= px && px < p.x + p.w);
   return hit ? { row: hit.row, index: hit.index } : null;

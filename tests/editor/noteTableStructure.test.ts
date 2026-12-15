@@ -126,6 +126,12 @@ describe("structure commands", () => {
     valid(e);
   });
 
+  it("mergeDown adds no blank line when the lower cell is empty", () => {
+    const e = make([row(cell(312, "aa"), cell(312, "bb")), row(cell(312, ""), cell(312, "dd"))]);
+    caretIn(e, "aa");
+    expect(e.commands.mergeDown()).toBe(true);
+    expect(nodeOf(e, "aa").childCount).toBe(1);
+  });
   it("mergeDown refuses when the x-ranges differ", () => {
     const e = make([row(cell(312, "aa"), cell(312, "bb")), row(cell(200, "cc"), cell(424, "dd"))]);
     caretIn(e, "aa");

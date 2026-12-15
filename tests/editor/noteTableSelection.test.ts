@@ -66,15 +66,38 @@ describe("CellRangeSelection", () => {
     const e = make(grid());
     const dom = (t: string): HTMLElement => e.view.nodeDOM(cellOf(e, t)) as HTMLElement;
     dom("aa").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    dom("aa").dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    dom("aa").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
     expect(e.state.selection).not.toBeInstanceOf(CellRangeSelection);
-    dom("dd").dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    dom("dd").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
     expect(e.state.selection).toBeInstanceOf(CellRangeSelection);
     expect(range(e).$anchorCell.pos).toBe(cellOf(e, "aa"));
     expect(range(e).$headCell.pos).toBe(cellOf(e, "dd"));
     dom("dd").dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    dom("bb").dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-    expect(range(e).$headCell.pos).toBe(cellOf(e, "dd")); // the drag ended with the mouse button
+    dom("bb").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
+    expect(e.state.selection).not.toBeInstanceOf(CellRangeSelection); // the drag ended with the mouse button (jsdom's own mouseup handling drops the range)
+  });
+
+  it("dragging back onto the start cell shrinks the range to a caret there", () => {
+    const e = make(grid());
+    const dom = (x: string): HTMLElement => e.view.nodeDOM(cellOf(e, x)) as HTMLElement;
+    dom("aa").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    dom("bb").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
+    expect(e.state.selection).toBeInstanceOf(CellRangeSelection);
+    dom("aa").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
+    expect(e.state.selection).not.toBeInstanceOf(CellRangeSelection);
+    expect(e.state.selection.$from.parent.textContent).toBe("aa");
+    dom("aa").dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+
+  it("a drag ends when the button is no longer down, even with no mouseup", () => {
+    const e = make(grid());
+    const dom = (x: string): HTMLElement => e.view.nodeDOM(cellOf(e, x)) as HTMLElement;
+    dom("aa").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    dom("bb").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
+    dom("dd").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 0 })); // released outside the window
+    expect(range(e).$headCell.pos).toBe(cellOf(e, "bb"));
+    dom("cc").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
+    expect(range(e).$headCell.pos).toBe(cellOf(e, "bb")); // the listener is gone
   });
 
   it("round-trips through JSON", () => {
@@ -141,6 +164,25 @@ describe("Shift+arrows", () => {
     expect(range(e).$headCell.pos).toBe(cellOf(e, "bb"));
     expect(press(e, "ArrowUp", true)).toBe(true); // top edge: stays
     expect(range(e).$headCell.pos).toBe(cellOf(e, "bb"));
+  });
+
+  it("Shift+ArrowDown on the last line of the bottom row extends the text to the cell's end", () => {
+    const e = make(grid());
+    caretGeometry.current = () => ({ x: 450, firstLine: true, lastLine: true });
+    e.commands.setTextSelection(cellOf(e, "dd") + 2);
+    expect(press(e, "ArrowDown", true)).toBe(true);
+    const s = e.state.selection;
+    expect(s).not.toBeInstanceOf(CellRangeSelection);
+    expect([s.anchor, s.head]).toEqual([cellOf(e, "dd") + 2, cellOf(e, "dd") + 4]);
+  });
+
+  it("Shift+ArrowUp on the first line of the top row extends the text to the cell's start", () => {
+    const e = make(grid());
+    caretGeometry.current = () => ({ x: 50, firstLine: true, lastLine: true });
+    e.commands.setTextSelection(cellOf(e, "aa") + 3);
+    expect(press(e, "ArrowUp", true)).toBe(true);
+    const s = e.state.selection;
+    expect([s.anchor, s.head]).toEqual([cellOf(e, "aa") + 3, cellOf(e, "aa") + 2]);
   });
 
   it("does nothing outside a table", () => {

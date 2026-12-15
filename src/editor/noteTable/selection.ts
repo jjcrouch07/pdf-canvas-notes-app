@@ -30,7 +30,9 @@ export function cellPositionsBetween($anchor: ResolvedPos, $head: ResolvedPos): 
   const h = tableOf($head);
   if (!a || !h || a.tablePos !== h.tablePos) return [];
   const at = (r: ResolvedPos) => ({ row: r.index(r.depth - 1), index: r.index() });
-  return cellsInRange(tableRows(a.table), at($anchor), at($head)).map((c) => cellPosIn(a.table, a.tablePos, c.row, c.index));
+  try {
+    return cellsInRange(tableRows(a.table), at($anchor), at($head)).map((c) => cellPosIn(a.table, a.tablePos, c.row, c.index));
+  } catch { return []; } // a table whose rows do not line up has no layout to select in
 }
 
 /**
@@ -178,8 +180,13 @@ export function rangeSelectionPlugin(): Plugin {
           if (start === null) return false;
           const doc = view.dom.ownerDocument;
           const move = (e: MouseEvent): void => {
+            if (e.buttons === 0) { stop(); return; } // the button was released outside the window: no mouseup reached us
             const over = cellUnder(view, e.target);
-            if (over === null || over === start) return;
+            if (over === null) return;
+            if (over === start) { // dragged back onto the start cell: the range shrinks back to a caret there
+              if (view.state.selection instanceof CellRangeSelection) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(start + 1))));
+              return;
+            }
             const next = CellRangeSelection.create(view.state.doc, start, over);
             if (next && !view.state.selection.eq(next)) view.dispatch(view.state.tr.setSelection(next));
           };
