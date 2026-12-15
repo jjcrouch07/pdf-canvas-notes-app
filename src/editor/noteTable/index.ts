@@ -176,7 +176,8 @@ export const NoteTable = Extension.create({
                 return false;
               }
               const placed = layoutRows(rows, TEXT_W_PX);
-              const at = (r: number, c: number) => placed.find((x) => x.row === r && x.index === c)!;
+              const byCell = new Map(placed.map((x) => [`${x.row}:${x.index}`, x] as const));
+              const at = (r: number, c: number) => byCell.get(`${r}:${c}`)!;
               const hidden = hiddenSides(placed, (p) => node.child(p.row).child(p.index).attrs.borders as CellBorders);
               let offset = pos + 1;
               node.forEach((rowNode, _o, r) => {

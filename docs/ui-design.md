@@ -189,7 +189,7 @@ table lines. While the caret is in a table, the Insert tab shows a Table group w
   already has that colour.
 - **Structure.** Insert row above or below (the new row copies that row's widths and formatting; inside a spanning cell the
   span grows). Delete row (not the last). Insert cell left or right (halves the cell it is beside) and Delete cell (a neighbour
-  takes the width). **Split into N** (2 to 8) replaces a cell with N equal cells, the content staying in the first; a
+  takes the width). **Split into N** (the menu offers 2 to 8) replaces a cell with N equal cells, the content staying in the first; a
   spanning cell becomes N spanning cells; it refuses when a piece would be under 24 px. **Merge down** needs the cell below to have
   the same x-range and appends its content after the upper cell's. **Split merged** gives the top row the content and
   the rows below empty cells. New cells inherit align, vertical align, fill and borders from the cell they came from.

@@ -89,8 +89,12 @@ function addRow(editor: Editor, ctx: Ctx): boolean {
   const rows = tableRows(ctx.table);
   const last = rows.length - 1;
   const tableW = rows[0].reduce((s, c) => s + c.w, 0);
-  const widths = layoutRows(rows, tableW).filter((p) => p.row + p.rowspan > last).sort((a, b) => a.x - b.x).map((p) => p.w);
-  const newRow = schema.nodes[ROW_NAME].create(null, widths.map((w) => schema.nodes[CELL_NAME].create({ w }, schema.nodes.paragraph.create())));
+  const covering = layoutRows(rows, tableW).filter((p) => p.row + p.rowspan > last).sort((a, b) => a.x - b.x);
+  // Same widths and formatting as the row above (insert row below does the same).
+  const newRow = schema.nodes[ROW_NAME].create(null, covering.map((p) => {
+    const { align, valign, fill, borders } = ctx.table.child(p.row).child(p.index).attrs;
+    return schema.nodes[CELL_NAME].create({ w: p.w, align, valign, fill, borders }, schema.nodes.paragraph.create());
+  }));
   const at = ctx.tablePos + ctx.table.nodeSize - 1;
   const tr = editor.state.tr.insert(at, newRow);
   tr.setSelection(TextSelection.near(tr.doc.resolve(at + 3)));
@@ -123,6 +127,7 @@ function extend(editor: Editor, key: Arrow): boolean {
   if (!ctx) return false;
   const rows = tableRows(ctx.table);
   let to: { row: number; index: number } | null;
+  let edge: number | null = null; // where a text selection goes when there is no cell further up or down
   if (selection instanceof CellRangeSelection) {
     if (key === "ArrowLeft" || key === "ArrowRight") to = neighbour(ctx, key === "ArrowLeft" ? -1 : 1);
     else {
@@ -139,9 +144,14 @@ function extend(editor: Editor, key: Arrow): boolean {
       const geo = (caretGeometry.current ?? readDom)(editor.view, ctx.tablePos, pos, here.start, here.end);
       if (!geo || !(key === "ArrowUp" ? geo.firstLine : geo.lastLine)) return false;
       to = (key === "ArrowUp" ? cellAbove : cellBelow)(rows, ctx.row, ctx.index, geo.x);
+      edge = key === "ArrowUp" ? here.start : here.end;
     }
   }
-  if (!to) return true; // at the table's edge: swallow it rather than let the caret leave the table half-selected
+  if (!to) {
+    // At the table's edge: keep the caret inside the table (never half-selected), but extend the text to the cell's start or end like a normal Shift+Up or Shift+Down.
+    if (edge !== null) editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, selection.anchor, edge)).scrollIntoView());
+    return true;
+  }
   const anchorPos = selection instanceof CellRangeSelection ? selection.$anchorCell.pos : cellPos(ctx, ctx.row, ctx.index);
   const next = CellRangeSelection.create(editor.state.doc, anchorPos, cellPos(ctx, to.row, to.index));
   if (!next) return false;

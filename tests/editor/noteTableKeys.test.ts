@@ -54,6 +54,14 @@ describe("Tab and Shift-Tab in a table", () => {
     expect(e.state.selection.$from.parent.type.name).toBe("paragraph");
     expect(e.state.selection.from).toBeGreaterThan(tableNode(e).child(0).nodeSize);
   });
+  it("Tab in the last cell copies align, fill and borders onto the new row's cells", () => {
+    const styled = { type: "noteCell", attrs: { w: 300, align: "center", valign: "middle", fill: "#ffcc00", borders: { t: false, r: true, b: true, l: false } }, content: [para("zz")] } as JSONContent;
+    const e = make({ type: "doc", content: [{ type: "noteTable", content: [row(cell(300, "aa"), styled)] }] });
+    caretIn(e, "zz", 1);
+    expect(press(e, "Tab")).toBe(true);
+    const made = tableNode(e).child(1).child(1).attrs;
+    expect(made).toMatchObject({ w: 300, align: "center", valign: "middle", fill: "#ffcc00", borders: { t: false, r: true, b: true, l: false } });
+  });
   it("the new row has no spans continued: a cell spanning into the last row is split by its width", () => {
     const e = make({ type: "doc", content: [{ type: "noteTable", content: [row(spanCell(200, "aa", 2), cell(400, "bb")), row(cell(400, "cc"))] }] });
     caretIn(e, "cc", 1);

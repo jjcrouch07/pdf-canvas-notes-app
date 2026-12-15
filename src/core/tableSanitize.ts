@@ -19,10 +19,9 @@ export function safeFontFamily(v: unknown): string | null {
 
 const oneOf = (v: unknown, allowed: string[], fallback: string): string => (typeof v === 'string' && allowed.includes(v) ? v : fallback);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const text = (v: unknown): boolean => typeof v === 'string' && v.length <= 2000;
 const safeHref = (v: unknown): boolean => typeof v === 'string' && v.length <= 2000 && /^(https?:|mailto:)/i.test(v);
 
-/** True when every attr of a mark of a known kind passes; unknown kinds pass (the schema drops types it lacks). A null attr means unset. */
+/** True when every attr of a mark of a known kind passes (comment marks never do); unknown kinds pass (the schema drops types it lacks). A null attr means unset. */
 function markOk(mark: unknown): boolean {
   if (!isObj(mark) || typeof mark.type !== 'string') return false;
   const a = isObj(mark.attrs) ? mark.attrs : {};
@@ -30,7 +29,7 @@ function markOk(mark: unknown): boolean {
   switch (mark.type) {
     case 'textStyle': return opt(a.color, (v) => safeColour(v) !== null) && opt(a.fontSize, (v) => safeFontSize(v) !== null) && opt(a.fontFamily, (v) => safeFontFamily(v) !== null);
     case 'highlight': return opt(a.color, (v) => safeColour(v) !== null);
-    case 'comment': return opt(a.id, text) && opt(a.text, text);
+    case 'comment': return false; // a comment belongs to the note it was written in: pasted cells never bring one along
     case 'link': return opt(a.href, safeHref);
     default: return true;
   }
